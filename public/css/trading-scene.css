@@ -2599,3 +2599,270 @@
 #btScene { --pop: #ffffff; }
 #btScene.night { --pop: #151d29; }
 #btScene .cf2, #btScene .cf3, #btScene .bts-menu, #btScene .bellpop { background: var(--pop); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ЗАЯВКА ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Сверху вниз: сторона · тип · «Цена» · «Сумма» · расчёт · «Стоп и тейк» ·
+   «У вас в портфеле» · кнопка. Подписи карточек слева, их числа по центру,
+   деньги строк — в одной колонке по знаку ₽. Проверка и результат живут здесь
+   же, окон поверх экрана у заявки больше нет.
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* мелкий текст сцены темнее: прежние серые не дотягивали до контраста 4,5 */
+#btScene { --mut: #465369; --dim: #64718a; --gt: #0b7d50; --rt: #bf3a22; }
+#btScene.night { --mut: #b3bfd0; --dim: #8f9db3; --gt: #5fcc9d; --rt: #ff9a83; }
+
+/* КНОПКА ВСЕГДА У НИЖНЕГО КРАЯ: колонка не прокручивается, прокручивается список
+   карточек внутри неё — и только если экран низкий. Свободное место забирает
+   последняя карточка, поэтому пустоты над кнопкой не бывает. */
+#btScene .tkt:has(> .tkt-sub-deal) { overflow: hidden; }
+#btScene .tkt-sub-deal { overflow: hidden; min-height: 0; padding-bottom: 12px; }
+#btScene .n-form { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
+/* полоса прокрутки стоит в поле карточки: появилась — ширина списка та же */
+#btScene .n-scr {
+    flex: 1 1 auto; min-height: 0; margin: 0 -6px; padding-left: 6px; overflow: hidden auto;
+    scrollbar-gutter: stable; display: flex; flex-direction: column;
+}
+#btScene .n-scr::-webkit-scrollbar { width: 6px; }
+#btScene .n-scr::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 99px; }
+#btScene .n-scr::-webkit-scrollbar-track { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { #btScene .n-scr { scrollbar-width: thin; } }
+#btScene .n-scr > *, #btScene .n-scr .tk-zone { flex: none; }
+#btScene .tkt-sub-deal .ctaw { position: static; flex: none; margin: 0; padding: 0; background: none; }
+#btScene .tkt-sub-deal .tk-zone { margin-bottom: 9px; }
+#btScene .tkt-sub-deal .wn { margin: 0 0 9px; }
+
+/* сторона и тип */
+#btScene .tkt-sub-deal .tk-side { gap: 8px; margin: 10px 0 9px; }
+#btScene .tk-side b { padding: 13px 0; font-size: 17px; border-radius: 13px; }
+#btScene .n-k {
+    margin-left: 9px; padding: 1px 6px; border-radius: 5px; font: 600 11px var(--font-num); vertical-align: 2px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); opacity: .75;
+}
+#btScene .tkt-sub-deal .tk-types { margin-bottom: 9px; }
+#btScene .tk-types b { font-size: 12.5px; font-weight: 600; padding: 6px 0; }
+
+/* шапка карточки: название слева, справка справа */
+#btScene .n-hd {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 8px 14px; border-bottom: 1px solid var(--hair); text-align: left;
+}
+#btScene .n-hd b { font: 700 13px var(--font-ui); color: var(--ink); }
+#btScene .n-hd em { font: 600 12.5px var(--font-num); font-style: normal; color: var(--mut); font-variant-numeric: tabular-nums; }
+
+/* карточки «Цена» и «Сумма»: число по центру, ₽ сразу за ним */
+#btScene .n-cell { display: flex; flex-direction: column; align-items: center; padding: 9px 14px 11px; }
+#btScene .n-big { width: 100%; max-width: 300px; display: flex; align-items: center; justify-content: space-between; }
+#btScene .n-big.n-mid { justify-content: center; }
+#btScene .n-val {
+    position: relative; display: inline-flex; align-items: baseline; color: var(--ink);
+    font: 700 38px/1.15 var(--font-num); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+#btScene label.n-val { cursor: text; }
+#btScene .n-val.lng { font-size: 30px; }
+#btScene .n-val input {
+    border: 0; padding: 0; margin: 0; background: none; text-align: center; font: inherit;
+    letter-spacing: inherit; font-variant-numeric: inherit; color: inherit; outline: none;
+}
+#btScene .n-val input[readonly] { cursor: default; }
+#btScene .n-val input::placeholder { color: var(--dim); opacity: .7; }
+#btScene .n-val small {
+    position: absolute; left: 100%; bottom: 6px; margin-left: 7px;
+    font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--mut);
+}
+/* какое поле сейчас слушает клавиатуру — видно по рамке его карточки */
+#btScene .tk-zone:has(.n-val input:focus:not([readonly])) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+#btScene #btScnFld.err .n-val, #btScene #btScnFld.err .n-sub { color: var(--rt); }
+#btScene .n-st {
+    width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--dim);
+    display: grid; place-items: center; cursor: pointer;
+}
+#btScene .n-st:hover { color: var(--ink); background: var(--gl-in); }
+#btScene .n-sub { margin-top: 3px; border: 0; background: none; padding: 0; font: 500 12.5px var(--font-ui); color: var(--mut); }
+#btScene .n-sub.r { color: var(--rt); }
+#btScene button.n-sub { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+#btScene button.n-sub:hover { color: var(--ink); }
+#btScene .n-cell .tk-pre { justify-content: center; gap: 6px; margin-top: 9px; }
+#btScene .n-cell .tk-pre b { font-size: 12px; padding: 4px 10px; }
+#btScene .n-cell .tk-sl { align-self: stretch; margin-top: 13px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+#btScene .n-cell .tk-sl u { pointer-events: none; }
+#btScene .n-cell .tk-sl input { position: absolute; left: 0; top: -10px; width: 100%; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
+#btScene .n-cell .tk-sl:has(input:focus-visible) u { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 30%, transparent); }
+
+/* расчёт */
+#btScene .n-sum { padding: 6px 14px; }
+#btScene .tkt-sub-deal .tk-row { font-size: 13px; padding: 4px 0; }
+#btScene .n-how {
+    display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; cursor: pointer;
+    font: 700 13px var(--font-ui); color: var(--ink);
+}
+#btScene .n-how svg { color: var(--dim); }
+#btScene .n-how:hover svg { color: var(--ink); }
+
+/* «У вас в портфеле»: одни и те же три колонки у шапки и у строк */
+#btScene .n-pos { display: flex; flex-direction: column; }
+#btScene .n-scr .n-pos:not(.shut) { flex: 1 0 auto; }
+#btScene .n-r3 { display: grid; grid-template-columns: 1fr 112px 104px; gap: 0; align-items: baseline; }
+#btScene .n-r3 em, #btScene .n-r3 > b + b, #btScene .n-rs b { text-align: right; }
+#btScene .n-rs { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 5px 14px; }
+#btScene .n-rs .n-r3 { padding: 3px 0; white-space: nowrap; }
+#btScene .n-rs span { font: 500 13px var(--font-ui); color: var(--mut); }
+#btScene .n-rs b { font: 600 13px var(--font-num); font-variant-numeric: tabular-nums; color: var(--mut); }
+#btScene .n-rs b.n-to { font-weight: 700; color: var(--ink); }
+#btScene .n-rs b.g { color: var(--gt); }
+#btScene .n-rs b.r { color: var(--rt); }
+
+/* «Стоп и тейк»: строка-заголовок и две равные колонки под ней */
+#btScene .n-fold { width: 100%; align-items: center; border: 0; border-bottom: 1px solid transparent; background: none; cursor: pointer; color: var(--mut); }
+#btScene .n-fold:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+#btScene .n-fr, #btScene #btScnPrCap { display: flex; align-items: center; gap: 12px; }
+#btScene .n-fr svg { margin-left: -3px; }
+#btScene .n-fr em.g { color: var(--gt); }
+#btScene .n-fr em.r { color: var(--rt); }
+#btScene .n-prz.on { display: flex; flex-direction: column; flex: 1 0 auto; }
+#btScene .n-prz.on .n-fold { border-bottom-color: var(--hair); }
+#btScene .n-prz.on .n-fold svg { transform: rotate(180deg); }
+#btScene .n-prz.on .n-fr em { display: none; }
+#btScene .n-prw { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+#btScene .n-prc { min-width: 0; padding: 6px 14px 9px; display: flex; flex-direction: column; justify-content: space-evenly; }
+#btScene .n-prc + .n-prc { border-left: 1px solid var(--hair); }
+#btScene .n-prh { height: 17px; overflow: hidden; display: flex; justify-content: space-between; font: 500 13px/16px var(--font-ui); color: var(--mut); }
+#btScene .n-prh em { font: 600 12.5px/16px var(--font-num); font-style: normal; }
+#btScene .n-prv {
+    display: flex; align-items: center; gap: 6px; height: 30px; margin: 4px 0 5px; padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 9px; cursor: text;
+}
+#btScene .n-prv:focus-within { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+#btScene .n-prv input {
+    flex: 1; min-width: 0; width: 0; border: 0; padding: 0; background: none; outline: none;
+    font: 700 17px var(--font-num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+#btScene .n-prv input::placeholder { font: 500 13px var(--font-ui); letter-spacing: 0; color: var(--dim); opacity: 1; }
+#btScene .n-prv small { font: 600 13px var(--font-num); color: var(--mut); }
+#btScene .n-prv button { display: flex; padding: 4px; border: 0; background: none; color: var(--dim); cursor: pointer; }
+#btScene .n-prv button:hover { color: var(--ink); }
+#btScene .n-prv button[hidden] { display: none; }
+#btScene .n-prk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#btScene .n-prk b {
+    padding: 3px 0; border: 1px solid var(--line); border-radius: 7px; text-align: center; white-space: nowrap;
+    font: 600 12px var(--font-num); color: var(--mut); cursor: pointer; user-select: none;
+}
+#btScene .n-prk b:hover { color: var(--ink); }
+#btScene .n-prk b.on {
+    color: var(--ink); border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+#btScene .n-prm {
+    display: flex; align-items: center; justify-content: space-between; height: 25px; margin-top: 5px; padding: 0 11px;
+    border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--mut); white-space: nowrap;
+}
+#btScene .n-prm span { font: 500 12.5px var(--font-ui); }
+#btScene .n-prm b { font: 700 13px var(--font-num); font-variant-numeric: tabular-nums; }
+#btScene .n-prm.g { background: color-mix(in srgb, var(--grn) 12%, transparent); color: var(--gt); }
+#btScene .n-prm.r { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--rt); }
+
+/* что стало с заявкой: та же высота, что у расчёта, на месте которого стоит */
+#btScene .n-sent {
+    min-height: calc(14px + var(--k, 3) * 27px); display: flex; flex-direction: column; justify-content: center;
+    border-color: color-mix(in srgb, var(--grn) 40%, transparent); background: color-mix(in srgb, var(--grn) 8%, transparent);
+}
+#btScene .n-sent .n-hd { border-bottom: 0; padding-bottom: 0; align-items: center; }
+#btScene .n-sent .n-hd b { display: flex; align-items: center; gap: 7px; }
+#btScene .n-sent .n-hd svg { flex: none; color: var(--grn); }
+#btScene .n-sent .n-hd button {
+    border: 0; background: none; padding: 0; white-space: nowrap; cursor: pointer;
+    font: 700 12.5px var(--font-ui); color: var(--rt);
+}
+#btScene .n-sent .n-hd button:hover { text-decoration: underline; }
+#btScene .n-sent .n-hd button.n-lk { color: var(--ink); }
+#btScene .n-pt { padding: 5px 14px 14px; font: 500 13px/1.4 var(--font-ui); color: var(--ink); }
+#btScene .n-pt:not(:last-child) { padding-bottom: 4px; }
+#btScene .n-pt.n-t2 { padding-top: 0; padding-bottom: 10px; font-size: 12.5px; color: var(--mut); }
+#btScene .n-pt.n-t2.r { color: var(--rt); }
+#btScene .n-sent.wait, #btScene .n-sent.off { border-color: var(--gl-in-edge); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+#btScene .n-sent.wait .n-hd svg, #btScene .n-sent.off .n-hd svg { color: var(--mut); }
+#btScene .n-sent.wait .n-hd svg { animation: nSpin 1s linear infinite; }
+@keyframes nSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #btScene .n-sent.wait .n-hd svg { animation: none; } }
+#btScene .n-sent.n-bad { border-color: color-mix(in srgb, var(--red) 40%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+#btScene .n-sent.n-bad .n-hd svg { color: var(--red); }
+#btScene .n-raw { margin: -4px 14px 10px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .n-raw summary { cursor: pointer; }
+#btScene .n-raw code { display: block; margin-top: 4px; font: 500 11.5px var(--font-num); word-break: break-word; }
+
+/* проверка перед отправкой: те же карточки, вопрос — крупно посередине */
+#btScene .n-cf { margin-top: 14px; display: flex; flex-direction: column; }
+#btScene .n-scr .n-cf { flex: 1 0 auto; }
+#btScene .n-cf .n-cell { flex: 1; justify-content: center; padding: 26px 14px 28px; }
+#btScene .n-cfs { font: 700 16px var(--font-ui); }
+#btScene .n-cfs.g { color: var(--gt); }
+#btScene .n-cfs.r { color: var(--rt); }
+#btScene .n-cf .n-val { margin: 6px 0 9px; font-size: 46px; }
+#btScene .n-cf .n-sub { margin: 0; font-size: 14px; line-height: 1.45; text-align: center; }
+#btScene .n-chk .n-sum { padding: 10px 14px; }
+#btScene .tkt-sub-deal .n-chk .tk-row { padding: 6px 0; }
+#btScene .n-chk .n-scr .n-pos { flex: none; }
+#btScene .n-chk .n-rs .n-r3 { padding: 6px 0; }
+#btScene .n-note { margin: 0; padding: 6px 4px 0; text-align: center; font: 500 13px/1.5 var(--font-ui); color: var(--mut); }
+#btScene .n-ask { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 10px; font: 500 12.5px var(--font-ui); color: var(--mut); cursor: pointer; }
+#btScene .n-ask input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#btScene .n-ask:hover { color: var(--ink); }
+#btScene .tkt-sub-deal .n-two { margin-top: 12px; flex-direction: row; gap: 8px; }
+#btScene .n-two .tk-go { flex: 1; width: auto; }
+#btScene .n-back {
+    display: flex; align-items: center; padding: 0 16px; border-radius: 13px; border: 1px solid var(--line);
+    background: none; color: var(--ink); font: 700 13.5px var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+#btScene .n-back:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* ВЫСОТА ЭКРАНА. Карточки рассчитаны на окно 900 px. На низком (1366×768,
+   1280×720) ужимаем воздух, а не буквы: «У вас в портфеле» остаётся видно без
+   прокрутки. На высоком (1080 и больше) воздух, наоборот, раздаём всем карточкам,
+   иначе вся лишняя высота доставалась бы последней */
+@media (max-height: 830px) {
+    #btScene .tkt-h:not(.dep-hd) { padding-bottom: 7px; }
+    #btScene .tkt-sub-deal .tk-side { margin: 7px 0 6px; }
+    #btScene .tkt-sub-deal .tk-side b { padding: 8px 0; font-size: 16px; }
+    #btScene .tkt-sub-deal .tk-types { margin-bottom: 6px; }
+    #btScene .tkt-sub-deal .tk-types b { padding: 4px 0; }
+    #btScene .tkt-sub-deal .tk-zone, #btScene .tkt-sub-deal .wn { margin-bottom: 6px; }
+    #btScene .n-hd { padding: 4px 14px; }
+    #btScene .n-form:not(.n-chk) .n-cell { padding: 4px 14px 7px; }
+    #btScene .n-form:not(.n-chk) .n-val { font-size: 32px; }
+    #btScene .n-form:not(.n-chk) .n-val.lng { font-size: 26px; }
+    #btScene .n-form:not(.n-chk) .n-val small { bottom: 4px; }
+    #btScene .n-sub { margin-top: 1px; }
+    #btScene .n-cell .tk-pre { margin-top: 6px; }
+    #btScene .n-cell .tk-pre b { padding: 3px 10px; }
+    #btScene .n-cell .tk-sl { margin-top: 10px; }
+    #btScene .n-sum { padding: 4px 14px; }
+    #btScene .tkt-sub-deal .n-form:not(.n-chk) .tk-row { padding: 2px 0; }
+    #btScene .n-form:not(.n-chk) .n-rs { padding: 3px 14px; }
+    #btScene .n-form:not(.n-chk) .n-rs .n-r3 { padding: 1px 0; }
+    #btScene .n-prc { padding: 3px 14px 6px; }
+    #btScene .n-sent { min-height: calc(10px + var(--k, 3) * 23px); }
+    #btScene .n-pt { padding-bottom: 9px; }
+    #btScene .n-cf .n-cell { padding: 14px 14px 16px; }
+    #btScene .tkt-sub-deal .tk-go { padding: 11px 0; }
+}
+@media (min-height: 980px) {
+    #btScene .tkt-sub-deal .tk-side { margin: 14px 0 12px; }
+    #btScene .tkt-sub-deal .tk-side b { padding: 16px 0; }
+    #btScene .tkt-sub-deal .tk-types { margin-bottom: 12px; }
+    #btScene .tkt-sub-deal .tk-types b { padding: 8px 0; }
+    #btScene .tkt-sub-deal .tk-zone, #btScene .tkt-sub-deal .wn { margin-bottom: 12px; }
+    #btScene .n-hd { padding: 10px 14px; }
+    #btScene .n-form:not(.n-chk) .n-cell { flex: 1; justify-content: center; padding: 14px 14px 16px; }
+    #btScene .n-form:not(.n-chk) .n-val { font-size: 42px; }
+    #btScene .n-form:not(.n-chk) .n-val.lng { font-size: 32px; }
+    #btScene .n-cell .tk-pre { margin-top: 13px; }
+    #btScene .n-cell .tk-sl { margin-top: 18px; }
+    #btScene .n-sum { padding: 8px 14px; }
+    #btScene .tkt-sub-deal .n-form:not(.n-chk) .tk-row { padding: 6px 0; }
+    #btScene .n-rs .n-r3 { padding: 5px 0; }
+    #btScene .n-prc { padding: 10px 14px 13px; }
+    #btScene .n-prv { height: 34px; }
+    #btScene .n-prk b { padding: 5px 0; }
+    #btScene .n-sent { min-height: calc(18px + var(--k, 3) * 31px); }
+    /* «Цена» и «Сумма» растут вместе с портфелем: лишнее делят трое */
+    #btScene .n-form:not(.n-chk) .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
+}
