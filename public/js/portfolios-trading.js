@@ -4160,7 +4160,7 @@
         var night = !sceneNight();
         try { localStorage.setItem(THEME_KEY, night ? 'dark' : 'light'); } catch (e) {}
         var el = dq('btScene'); if (el) el.classList.toggle('night', night);
-        var th = document.querySelector('#pftBar .bts-th'); if (th) th.outerHTML = scnThemeHtml();
+        document.querySelectorAll('#btScene .bts-th').forEach(function (b) { b.outerHTML = scnThemeHtml(); });
         // свечи движка перекрашиваются своими стилями — токены сцены, не сайта
         scnKMount(); scnKLv(); scnKFills();
     };
@@ -4414,14 +4414,9 @@
         var c = conn();
         // экраны trading:N — вкладки строки среды (механика и хранилище
         // раунда 1); омнибокс справа (bts-omni-s) — середину держат вкладки
-        // РАЗМЕТКА МОКАПА: .bts-b «Портфели» · .bts-star · .sc-tabs · .bts-omni
+        // РАЗМЕТКА МОКАПА: .bts-b «Портфели» · .sc-tabs · .bts-omni
         // (по центру, flex:1 max 420) · .bts-right (связь · песочница · .bts-th ·
         // ⋯ той же .bts-b · аватар). Прежние .bts-back/.bts-wlb/.bts-omni-s ушли
-        // звезда — рейка избранного (клавиша F). Живёт в ПРАВОМ кластере
-        // (владелец 2026-07-31): рейка открывается справа, кнопка — над ней
-        var star = '<button type="button" class="bts-star' + (wlOn() ? ' on' : '') + '" onclick="pftScWl()" ' +
-            'title="Полоса избранного — клавиша F" aria-label="Полоса избранного" ' +
-            'aria-pressed="' + wlOn() + '">' + IC_STAR + '</button>';
         return '<div class="bts-top" id="pftBar">' +
             '<button type="button" class="bts-b" onclick="pftSceneBack()">' + IC_BACK + '<span>Портфели</span></button>' +
             accHtml() +
@@ -4430,11 +4425,11 @@
             '<button type="button" class="bts-omni" onclick="pftFsSearch()" title="Найти бумагу">' + IC_LENS +
                 '<span>Бумага или команда</span><kbd>⌘K</kbd></button>' +
             '<span class="bts-right">' +
-                star +
                 scnLinkHtml() +
                 (RP ? '<span class="bts-sand rp">Реплей · ' + esc(RP.label) + '</span>'
                     : (c && c.sandbox ? '<span class="bts-sand">Песочница</span>' : '')) +
-                scnThemeHtml() +
+                // тема живёт внизу у «Счёта»; в реплее нижней полосы нет — она здесь
+                (RP ? scnThemeHtml() : '') +
                 '<button type="button" class="bts-b bts-dots" onclick="pftFsMenu(event)" ' +
                     'aria-label="Меню сцены" aria-haspopup="true">' + IC_DOTS3 + '</button>' +
                 '<button type="button" class="bts-av" onclick="pftFsProfile()" ' +
@@ -4538,7 +4533,7 @@
         var i = dq('btOmniIn');
         i.addEventListener('input', function () { omniInput(i.value); });
         i.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); omniClose(); return; }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!scnPopClose()) omniClose(); return; }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 var max = omniRows().length - 1;
@@ -4552,12 +4547,14 @@
         try { i.focus(); } catch (e) {}
         // клик по строке — мышь равноправна клавишам
         omniEl.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('[data-a]')) { window.pftFv(e); return; }
             var row = e.target.closest && e.target.closest('[data-omni]');
             if (row) omniGo(+row.getAttribute('data-omni'));
         });
     }
     function omniClose() {
         omni.open = false;
+        if (scnPopIs('btFvPop')) scnPopClose();
         var v = dq('btOmniVeil'); if (v) v.remove();
         var p = dq('btOmni'); if (p) p.remove();
         var b = document.querySelector('.bts-omni'); if (b) b.classList.remove('on');
@@ -4577,7 +4574,8 @@
             PF.pftFindInstruments(word).then(function (list) {
                 if (omni.q !== q || !omni.open) return;   // ответ на устаревший ввод
                 omni.busy = false;
-                omni.papers = (list || []).slice(0, 4);
+                omni.papers = (list || []).slice(0, 6);
+                omni.papers.forEach(function (p) { fvMetaPut(p.ticker, p); });
                 omniFetchPx();
                 omniPaint();
             }, function () {
@@ -4631,14 +4629,14 @@
             : { ic: '<path d="M8 3v4M8 15v6M16 3v6M16 17v4"/><rect x="5.5" y="7" width="5" height="8" rx="1"/><rect x="13.5" y="9" width="5" height="8" rx="1"/>',
                 t: 'Свечи вместо линии', em: 'вид графика', go: function () { window.pftScMode(1); } });
         out.push({ ic: sceneNight() ? ICP.sun : ICP.moon, t: sceneNight() ? 'Светлая сцена' : 'Тёмная сцена',
-            em: 'кнопка есть и вверху справа', go: function () { window.pftSceneTheme(); } });
+            em: 'кнопка есть и внизу справа', go: function () { window.pftSceneTheme(); } });
         out.push({ ic: ICP.plus, t: 'Новый экран', em: 'свои бумаги и раскладка', go: function () { window.pftScScreenAdd(); } });
         out.push(scnCmpGet().length
             ? { ic: ICP.cmp, t: 'Убрать сравнение', em: 'снять все линии с графика', go: function () { window.pftScCmpOff(); } }
             : { ic: ICP.cmp, t: 'Сравнить с индексом', em: 'IMOEX поверх свечей, до девяти линий',
                 go: function () { window.pftScCmpSet('index', 'IMOEX', 'IMOEX'); } });
-        out.push({ ic: ICP.star, t: wlOn() ? 'Скрыть полосу избранного' : 'Полоса избранного',
-            em: 'клавиша F · бумаги на цифрах 1–9', go: function () { window.pftScWl(); } });
+        out.push({ ic: ICP.star, t: fvOn() ? 'Закрыть избранное' : 'Избранное',
+            em: 'клавиша F, бумаги на цифрах 1–9', go: function () { window.pftScWl(); } });
         out.push(RP
             ? { ic: ICP.play, t: 'Выйти из реплея', em: 'вернуть живую сцену', go: function () { window.pftScRpExit(); } }
             : { ic: ICP.play, t: 'Реплей: неделя из прошлого', em: 'тренажёр — настоящая история, виртуальные деньги',
@@ -4692,7 +4690,7 @@
                     '<span class="pm" style="background:' + scnHue(p.ticker) + '">' +
                         esc(String(p.ticker).slice(0, 2).toUpperCase()) + '</span>' +
                     '<span><b>' + esc(p.name || p.ticker) + '</b> <em>' + esc(p.ticker) + '</em></span>' +
-                    (ppx > 0 ? '<span class="pr">' + fmtPx(ppx, { meta: p }) + '</span>' : '') +
+                    '<span class="pr">' + (ppx > 0 ? fmtPx(ppx, { meta: p }) + ' ₽' : '') + '</span>' + (fvTkOk(p.ticker) ? fvAdHtml(p.ticker, 'o') : '') +
                 '</div>';
                 idx++;
                 return;
@@ -4720,6 +4718,7 @@
             var it = omni.intent, tk = omni.papers[0];
             if (!tk || !tk.uid) { toast('Бумага ещё ищется — секунду', true); return; }
             omniClose();
+            fvShut(1);
             loadInstrument(target, tk.uid, function (s) {
                 s.side = it.side;
                 // черновик намерения — РЫНОЧНЫЙ: лимитка, оставшаяся в слоте с
@@ -4744,9 +4743,12 @@
     document.addEventListener('keydown', function (e) {
         if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK' && sceneLive()) {
             e.preventDefault();
+            // на ⌘K отвечает и общий поиск сайта (top-search.js): открывался под сценой
+            // и забирал курсор себе. Пока открыт терминал, клавиша только его
+            e.stopImmediatePropagation();
             omniToggle();
         }
-    });
+    }, true);
 
     // живые куски строки среды и тикета — в такт данным (freshTick, pollOb)
     function fsRepaintBits() {
@@ -5331,11 +5333,10 @@
     function scnHeadHtml(s) {
         var m = s.meta;
         var al = alertsFor(s.uid).length;
-        // звезда у имени: та же «Избранное» (stk_fav_v1), что в Портфелях и
-        // на «Рынке» — отсюда бумага попадает в рейку F и на клавиши 1–9
+        // звезда у имени: то же избранное (stk_fav_v1), что в «Портфелях» и на «Рынке»
         var fav = wlList().indexOf(m.ticker) !== -1;
         var star = '<button type="button" class="ih-fav' + (fav ? ' on' : '') + '" onclick="pftScFavTgl()" ' +
-            'title="' + (fav ? 'Убрать из «Избранного»' : 'В «Избранное» — попадёт в рейку F и на клавиши 1–9') + '" ' +
+            'title="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" ' +
             'aria-pressed="' + fav + '" aria-label="Избранное">' + svgI(IC_FAV, 17, 1.8) + '</button>';
         // строки «SBER · MOEX · лот 1 шт» под именем больше нет (владелец 2026-12-28):
         // тикер есть в «Позициях», лот — в расчёте; полностью — в подсказке имени
@@ -5380,6 +5381,7 @@
         return '<div class="bts-kmount" id="btScnK"></div>' +
             '<canvas class="bts-prof" id="btScnProf"></canvas>' +
             '<canvas class="bts-prof" id="btScnGapCv"></canvas>' +
+            '<canvas class="bts-prof" id="btScnAxCv"></canvas>' +
             '<canvas class="bts-cmp" id="btScnCmpCv"></canvas>' +
             '<div class="bts-ordt" id="btScnOrdT" onclick="pftScLv(event)"></div>' +
             '<div class="bts-ordt" id="btScnCrossT"></div>' +
@@ -5784,6 +5786,8 @@
             // прокрутка карточек переживает пересборку: на низком экране клик по
             // чипу внизу иначе отбрасывал бы к началу
             var sc = deal.querySelector('.n-scr'), top = sc ? sc.scrollTop : 0;
+            // избранное обновляет себя само: пересборка унесла бы курсор из поиска
+            if (fvOn() && dq('btFv')) { scnWipe--; fvPaint(); return; }
             deal.innerHTML = scnDealHtml(n);
             if (top && (sc = deal.querySelector('.n-scr'))) sc.scrollTop = top;
         } else {
@@ -5881,6 +5885,7 @@
     // стеклом. Значки наши (мокап рисует их символами ▤▥▦)
     function scnTktTabsHtml() {
         var v = scnTktView();
+        if (fvOn()) v = '';   // открыто избранное: ни один вид не выбран, любой вернёт к заявке
         function it(k, icon, tip) {
             return '<i class="' + (v === k ? 'on' : '') + '" role="tab" tabindex="0" ' +
                 'aria-selected="' + (v === k) + '" title="' + tip + '" onclick="pftScTkt(\'' + k + '\')">' +
@@ -5891,11 +5896,15 @@
         return '<span class="tkt-tabs" role="tablist">' +
             it('split', IC_SPLIT, 'Стакан рядом с заявкой — повторное нажатие прячет') +
             it('deal', IC_FORM, 'Заявка') +
-            it('depth', IC_BOOK, 'Стакан — книга во всю карточку') + '</span>';
+            it('depth', IC_BOOK, 'Стакан — книга во всю карточку') + '</span>' + fvBtnHtml();
     }
     window.pftScTkt = function (k) {
         var o = stageObj();
         if (RP && k !== 'deal') { toast('В реплее стакана нет — только цена плёнки', true); return; }
+        if (fvOn()) {
+            fvShut(1);
+            if (scnTktView() === k) { scnTicketRedraw(sxSlot()); return; }
+        }
         // повторное нажатие активного вида-со-стаканом прячет стакан — назад
         // к чистой заявке (владелец 2026-07-31: сплит-иконка это тумблер)
         if (scnTktView() === k) {
@@ -5920,11 +5929,28 @@
     // экран низкий, прокручивается он, а не кнопка.
     // Тело карточки отдельной функцией (владелец 2026-07-24): в сплите перерисовка
     // сделки не трогает стакан рядом — scnTicketRedraw патчит #btScnDeal
+    // чья это заявка — прямо в её заголовке (владелец 2026-12-29)
+    function scnTktName(s) {
+        return s.meta ? '<em title="' + esc(s.meta.name || s.meta.ticker) + '">' + esc(s.meta.name || s.meta.ticker) + '</em>' : '';
+    }
+    // «Стереть» у цены и суммы: набрать число заново — одно нажатие, а не выделение.
+    // Пустому полю кнопка не нужна, это решает CSS по самому полю
+    function scnClrHtml(k, lab) {
+        return '<button type="button" class="n-clr" onclick="pftScClr(event,\'' + k + '\')" aria-label="' + lab + '" title="Стереть">' + svgI(ICP.x, 13, 2) + '</button>';
+    }
+    window.pftScClr = function (ev, k) {
+        if (ev) ev.preventDefault();
+        if (k === 'px') scnSetPx('');
+        else { simpleSum = ''; scnPutVal(dq('btSxSum'), '', 1, 1); scnTicketBits(); }
+        var i = dq(k === 'px' ? 'btScnLimIn' : 'btSxSum');
+        if (i) try { i.focus(); } catch (e) {}
+    };
     function scnDealHtml(n) {
         var s = S(n);
+        if (fvOn()) return fvHeadRow() + fvShellHtml();
         // маркер свежести из шапки снят (владелец 2026-07-31): заголовок и
         // переключатель вида, больше в шапке ничего
-        var head = '<div class="tkt-h"><b class="tkt-title">Заявка</b>' + scnTktTabsHtml() + '</div>';
+        var head = '<div class="tkt-h"><b class="tkt-title">Заявка' + scnTktName(s) + '</b>' + scnTktTabsHtml() + '</div>';
         if (scnCfOn(n)) return head + scnCheckHtml(n);
         scnPxSeed(n);
         var buy = s.side !== 'sell', c = scnCalc(n);
@@ -5951,7 +5977,7 @@
         var vw = RP ? 'deal' : scnTktView();   // в реплее только «Сделка»
         // стакан на всю карточку — заголовок «Стакан» в шапке (слова «Сплит» нет)
         if (vw === 'depth') {
-            var head = '<div class="tkt-h"><b class="tkt-title">Стакан</b>' + scnTktTabsHtml() + '</div>';
+            var head = '<div class="tkt-h"><b class="tkt-title">Стакан' + scnTktName(s) + '</b>' + scnTktTabsHtml() + '</div>';
             return head + '<div class="tkt-depth" id="btScnTkDepth" onmouseover="pftScDepthHov(event)" onpointerdown="pftScDepDown(event)" ' +
                 'onmouseleave="pftScDepthHovOff()">' + scnDepthHtml(s, 1, scnDepthDeep()) + '</div>';
         }
@@ -6022,7 +6048,7 @@
                 (rp ? '' : step(-1, ICP.minus, 'Дешевле на шаг цены')) +
                 '<label class="n-val' + (v.length > 9 ? ' lng' : '') + '"><input id="btScnLimIn" type="text" inputmode="decimal" ' +
                     'autocomplete="off" spellcheck="false" value="' + esc(v) + '" style="width:' + inW(v, 2) + '" placeholder="0" ' +
-                    (rp ? 'readonly tabindex="-1" ' : '') + 'aria-label="' + lab + ', рублей за штуку"><small>₽</small></label>' +
+                    (rp ? 'readonly tabindex="-1" ' : '') + 'aria-label="' + lab + ', рублей за штуку"><small>₽' + (rp ? '' : scnClrHtml('px', 'Стереть цену')) + '</small></label>' +
                 (rp ? '' : step(1, ICP.plus, 'Дороже на шаг цены')) + '</div>' +
             '<div class="n-sub' + (scnPxFar(s) ? ' r' : '') + '" id="btScnGap">' + scnPxGap(s) + '</div>' +
             (rp ? '' : '<div class="tk-pre" id="btScnOff">' + scnOffHtml(n) + '</div>') + '</div>';
@@ -6084,7 +6110,7 @@
             '<div class="n-cell"><div class="n-big n-mid"><label class="n-val' + (v.length > 9 ? ' lng' : '') + '">' +
                 '<input id="btSxSum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="' + esc(v) + '" ' +
                     'style="width:' + inW(v, 1) + '" placeholder="0" aria-label="' + (rub ? 'Сумма в рублях' : 'Количество лотов') + '">' +
-                '<small>' + (rub ? '₽' : '') + '</small></label></div>' +
+                '<small>' + (rub ? '₽' : '') + scnClrHtml('sum', 'Стереть сумму') + '</small></label></div>' +
             '<button type="button" class="n-sub" id="btScnSwap" onclick="pftScUnit()" title="' +
                 (rub ? 'Указать в лотах' : 'Указать в рублях') + '">' + scnSwapInner(n) + '</button>' +
             // дорожка мокапа (.tk-sl): заливка <i>, бегунок <u>; двигает её
@@ -6182,6 +6208,7 @@
     };
     // с плашки черновика на графике — сразу в поле этого уровня
     function scnProtShow(k) {
+        fvShut();
         if (scnTktView() === 'depth') window.pftScTkt('split');
         if (scnCf) { scnCf = null; scnTicketRedraw(sxSlot()); }
         if (!scnProtOpen) window.pftScProtFold();
@@ -6272,11 +6299,10 @@
             pill('hist', 'История', '', 'Исполненные сделки') +
             pill('alerts', 'Алерты', ALERTS.length ? ' <em>' + ALERTS.length + '</em>' : '', 'Подписки на цену') +
             '</span>';
-        // ручка «Счёта» — ВНУТРИ полосы у правого края (.ps-acctw мокапа
-        // с margin-left:auto). Прежде она висела отдельным узлом поверх
-        // колонки заявки — от раскладки слоёв в потоке это уже пережиток
-        var acctW = S(sxSlot()).meta
-            ? '<div class="ps-acctw" id="btScnAcctW">' + scnAcctBtnHtml() + '</div>' : '';
+        // «Счёт» — пилюля того же ряда, у правого края полосы; тема рядом с ней
+        // (владелец 2026-12-29)
+        var acctW = '<span class="ps-pills ps-end">' +
+            (S(sxSlot()).meta ? '<span id="btScnAcctW">' + scnAcctBtnHtml() + '</span>' : '') + scnThemeHtml() + '</span>';
         if (!list.length) {
             // позиций ещё нет, но росток должен быть достижим — полоса-минимум
             return pills + '<em class="ps-none">пока пусто</em>' + acctW;
@@ -6304,20 +6330,14 @@
         // и отступ от ряда пилюль, а не наследует общий gap полосы
         return pills + '<span class="ps-chips">' + chips + more + '</span>' + acctW;
     }
-    // ручка «Счёта» — своим узлом ПО ЦЕНТРУ карточки заявки (владелец
-    // 2026-07-24; раньше висела в хвосте полосы позиций и к карточке не
-    // привязывалась). Обёртка .ps-acctw повторяет геометрию тикета в CSS
-    // РУЧКА СЧЁТА: «Счёт N ₽ ⌃» — сумма вернулась на ручку (владелец
-    // 2026-07-31 поверх мокапного голого «Счёт ⌃»). Число — свободные деньги:
-    // это то, чем можно торговать прямо сейчас, а стоимость позиций уже
+    // Кнопка «Счёт N ₽». Число — свободные деньги: это то, чем можно торговать прямо сейчас, а стоимость позиций уже
     // называет соседняя пилюля «Позиции»
     function scnAcctBtnHtml() {
         var free = T.pos.money;
         var acctOn = !!stageObj().layers.acct;
-        return '<button type="button" class="ps-acct' + (acctOn ? ' on' : '') + '" onclick="pftScAcct()" ' +
+        return '<button type="button" class="ps-pill' + (acctOn ? ' on' : '') + '" onclick="pftScAcct()" aria-expanded="' + acctOn + '" ' +
             'title="Деньги и итог счёта' + (free != null ? ' · свободно ' + fmtRub(free) : '') + '">' +
-            'Счёт' + (free != null ? ' <b>' + fmtRub(free) + '</b>' : '') +
-            svgI(acctOn ? ICP.down : ICP.up, 11, 2.2) + '</button>';
+            'Счёт' + (free != null ? ' <b>' + fmtRub(free) + '</b>' : '') + '</button>';
     }
     window.pftScChip = function (uid) {
         loadInstrument(sxSlot(), uid, function () {
@@ -6328,6 +6348,7 @@
     // продажа с чипа: тикет открывается сразу с долями позиции — путь
     // «увидел минус → продал» в два клика (мокап 03, пин 7)
     window.pftScChipSell = function (uid) {
+        fvShut(1);
         loadInstrument(sxSlot(), uid, function (s) {
             s.side = 'sell'; simpleSum = ''; scnUnit = '';
             saveSlots();
@@ -6875,19 +6896,771 @@
         if (el && el.textContent !== v) el.textContent = v;
     }
 
-    // ---- полоса избранного (раунд 3): рейка на F, бумаги на цифрах 1–9 ----
-    // Тот же стор, что у «Избранного» Портфелей и «Рынка» (stk_fav_v1):
-    // звезда, поставленная где угодно, сразу видна и здесь. Цены и
-    // спарклайны — дневки MOEX ISS, как у виджета «Избранное».
+    // ================= ИЗБРАННОЕ =================
+    // Макет «Было и стало» (владелец 2026-12-29). Живёт в поле заявки: звезда рядом с
+    // видами карточки или клавиша F. «Общий» — прежнее избранное сайта (stk_fav_v1), в нём
+    // есть всё: добавили бумагу в любой свой список — она и в общем, убрали из общего —
+    // убралась отовсюду. Свои списки, метки и их названия — в stk_lists_v1, он едет в
+    // облако вместе с избранным. Цвет метки — на самом тикере, подписи под тикером
+    // только о цене: до заявки, стопа, тейка или алерта меньше пяти процентов.
     function wlList() {
         try {
-            return (typeof window.stkGetFavorites === 'function')
+            return ((typeof window.stkGetFavorites === 'function')
                 ? window.stkGetFavorites()
-                : (JSON.parse(localStorage.getItem('stk_fav_v1')) || []);
+                : (JSON.parse(localStorage.getItem('stk_fav_v1')) || [])).filter(fvTkOk);
         } catch (e) { return []; }
     }
-    function wlOn() { return !!stageObj().layers.wl; }
-    // рейка двигает левый край героя (CSS-transition): движку свечей нужен
+    function fvTkOk(t) { return typeof t === 'string' && /^[\w.@+-]{1,24}$/.test(t); }
+    function fvSetAll(arr) {
+        if (typeof window.stkSetFavorites === 'function') { window.stkSetFavorites(arr); return; }
+        try { localStorage.setItem('stk_fav_v1', JSON.stringify(arr)); } catch (e) {}
+    }
+    var FV_DB = 'stk_lists_v1', FV_META = 'bt_fv_meta_v1', FV_MAX = 20;
+    var FV_MK = ['b', 'a', 'r', 'v'], FV_MN = { b: 'Куплю', a: 'Слежу', r: 'Продам', v: 'Надолго' };
+    var FV_MC = { b: 'синей', a: 'жёлтой', r: 'красной', v: 'фиолетовой' };
+    var FV_COL = { day: 'За день', week: 'За неделю', year: 'За год', my: 'Моя прибыль' };
+    //   on      открыто; q, res, busy — поиск и его выдача
+    //   mp      у какой бумаги выбирают метку ('*' — в карточке внизу), mr — правят названия
+    //   ed      поле названия списка {v, id, add}; un — что вернёт «Вернуть»
+    //   to      в какой список добавлять; ff, fk — показаны только метки, какая именно
+    //   pk, pt  какое меню открыто и о какой бумаге; drag — строка в руке
+    var FV = { on: 0, q: '', res: [], busy: 0, mp: '', mr: 0, ed: null, un: null, to: '', ff: 0, fk: '', pk: '', pt: '', drag: null, top: 0 };
+    var fvDbO = null, fvDbRaw = null;
+    function fvDb() {
+        var raw = null, o = null;
+        try { raw = localStorage.getItem(FV_DB); } catch (e) {}
+        if (fvDbO && raw === fvDbRaw) return fvDbO;
+        try { o = JSON.parse(raw || 'null'); } catch (e) {}
+        o = o && typeof o === 'object' ? o : {};
+        var out = { v: 1, lists: [], marks: {}, names: {} }, ids = {};
+        (Array.isArray(o.lists) ? o.lists : []).slice(0, FV_MAX).forEach(function (l) {
+            if (!l || !/^l[\w]{1,20}$/.test(l.id) || ids[l.id]) return;
+            ids[l.id] = 1;
+            out.lists.push({ id: l.id, n: String(l.n || 'Список').slice(0, 24),
+                t: (Array.isArray(l.t) ? l.t : []).filter(function (t, i, a) { return fvTkOk(t) && a.indexOf(t) === i; }).slice(0, 300) });
+        });
+        Object.keys(o.marks || {}).forEach(function (t) { if (fvTkOk(t) && FV_MK.indexOf(o.marks[t]) >= 0) out.marks[t] = o.marks[t]; });
+        FV_MK.forEach(function (k) { var n = o.names && String(o.names[k] || '').trim().slice(0, 10); if (n) out.names[k] = n; });
+        fvDbO = out; fvDbRaw = raw;
+        return out;
+    }
+    function fvSave() {
+        try { localStorage.setItem(FV_DB, JSON.stringify(fvDb())); } catch (e) {}
+        try { fvDbRaw = localStorage.getItem(FV_DB); } catch (e) {}
+    }
+    function fvName(k) { return fvDb().names[k] || FV_MN[k]; }
+    function fvMark(t) { var m = fvDb().marks; return m.hasOwnProperty(t) ? m[t] : ''; }
+    function fvLists() {
+        var all = wlList();
+        return [{ id: 'all', n: 'Общий', t: all }].concat(fvDb().lists.map(function (l) {
+            return { id: l.id, n: l.n, t: l.t.filter(function (t) { return all.indexOf(t) >= 0; }) };
+        }));
+    }
+    function fvById(id) { var L = fvLists(); return L.filter(function (l) { return l.id === id; })[0] || L[0]; }
+    function fvCalc() { return stageObj().layers.fvL === 'calc'; }
+    function fvCur() { return fvById(stageObj().layers.fvL); }
+    function fvTo() { return FV.to ? fvById(FV.to) : fvCur(); }
+    function fvCol() { var c = stageObj().layers.fvC; return FV_COL.hasOwnProperty(c) ? c : 'day'; }
+    function fvSort() { var v = +stageObj().layers.fvS; return v > 0 ? 1 : v < 0 ? -1 : 0; }
+    function fvKeep(k, v) { var o = stageObj(); o.layers[k] = v; saveStageRaw(o); }
+    function fvOn() { return !!FV.on && !RP; }
+
+    // ---- списки и метки ----
+    function fvSnap(t) { FV.un = { t: t, all: wlList(), db: JSON.stringify(fvDb()), ls: stageObj().layers.fvL }; }
+    function fvAdd(t, id) {
+        var all = wlList(), l = fvDb().lists.filter(function (x) { return x.id === id; })[0];
+        if (!fvTkOk(t)) return;
+        FV.un = null;
+        if (all.indexOf(t) < 0) { all.push(t); fvSetAll(all); }
+        if (l && l.t.indexOf(t) < 0) { l.t.push(t); fvSave(); }
+        fvChanged();
+    }
+    function fvDel(t, id) {
+        var own = id !== 'all', d = fvDb();
+        fvSnap(t + (own ? ' убрали из «' + fvById(id).n + '»' : ' больше не в избранном'));
+        d.lists.forEach(function (l) { if (!own || l.id === id) l.t = l.t.filter(function (x) { return x !== t; }); });
+        fvSave();
+        if (!own) fvSetAll(wlList().filter(function (x) { return x !== t; }));
+        fvChanged();
+    }
+    function fvUndo() {
+        var u = FV.un;
+        if (!u) return;
+        FV.un = null;
+        fvSetAll(u.all);
+        try { fvDbO = JSON.parse(u.db); fvSave(); } catch (e) {}
+        fvKeep('fvL', u.ls);
+        fvChanged();
+    }
+    // новый порядок списка. Общий хранится в избранном сайта, свой — у себя
+    function fvOrder(id, arr) {
+        if (id === 'all') { fvSetAll(arr); return; }
+        var l = fvDb().lists.filter(function (x) { return x.id === id; })[0];
+        if (l) { l.t = arr; fvSave(); }
+    }
+    function fvChanged() {
+        var s = S(sxSlot());
+        if (s.meta) scnSet('btScnHead', scnHeadHtml(s));
+        if (omni.open) omniPaint();
+        fvPaint(1);
+        fvPopPaint();
+    }
+    // звезда у имени бумаги — «Общий»
+    window.pftScFavTgl = function () {
+        var s = S(sxSlot()), tk = s.meta && s.meta.ticker;
+        if (!tk) return;
+        fvMetaPut(tk, s.meta);
+        if (wlList().indexOf(tk) >= 0) { fvDel(tk, 'all'); toast(tk + ' больше не в избранном'); }
+        else { fvAdd(tk, 'all'); toast(tk + ' в избранном'); }
+    };
+
+    // ---- данные: паспорт, цены, дневки ----
+    // Паспорт бумаги нужен один раз: по тикеру узнаём её номер у брокера, шаг цены и
+    // номинал. Только для показа: лотность заявки отсюда не берётся
+    var fvM = (function () {
+        var o = null, out = {};
+        try { o = JSON.parse(localStorage.getItem(FV_META) || 'null'); } catch (e) {}
+        Object.keys(o || {}).forEach(function (t) {
+            var m = o[t], u = m && normId(m.uid);
+            if (fvTkOk(t) && u) out[t] = { uid: u, name: String(m.name || '').slice(0, 80), kind: String(m.kind || ''), minInc: +m.minInc || 0, nom: +m.nom || 0 };
+        });
+        return out;
+    })();
+    var fvWait = [], fvWork = 0, fvBad = {}, fvP = {}, fvPxAt = 0, fvClAt = 0, fvPxKey = '', fvH = {}, fvHWait = [], fvHWork = 0;
+    function fvMetaPut(t, m) {
+        if (!fvTkOk(t) || !m || !m.uid) return;
+        var was = fvM[t] || {};
+        fvM[t] = { uid: m.uid, name: m.name || was.name || '', kind: String(m.kind || m.instrumentType || m.instrumentKind || was.kind || ''),
+            minInc: +m.minInc || (was.uid === m.uid ? was.minInc : 0) || 0, nom: +m.nom || (was.uid === m.uid ? was.nom : 0) || 0 };
+        clearTimeout(fvMetaPut.t);
+        fvMetaPut.t = setTimeout(function () { try { localStorage.setItem(FV_META, JSON.stringify(fvM)); } catch (e) {} }, 300);
+    }
+    function fvNeed(t) {
+        var m = fvM[t];
+        if (m && m.minInc || fvBad[t] > Date.now() || fvWait.indexOf(t) >= 0) return;
+        fvWait.push(t);
+        fvPump();
+    }
+    function fvPump() {
+        if (fvWork || !fvWait.length || !conn()) return;
+        var t = fvWait.shift(), m = fvM[t];
+        fvWork = 1;
+        (m && m.uid ? Promise.resolve(m.uid) : A().call('FindInstrument', { query: t }, { interactive: false }).then(function (d) {
+            var hit = rankInstruments((d && d.instruments) || [], t).filter(function (i) { return String(i.ticker).toUpperCase() === t.toUpperCase(); })[0];
+            if (!hit) { fvBad[t] = Infinity; return ''; }
+            fvMetaPut(t, hit);
+            return hit.uid;
+        })).then(function (uid) {
+            if (!uid) return;
+            return (instrMem[uid] ? Promise.resolve() : fetchMeta(uid, true)).then(function () { fvMetaPut(t, instrMem[uid]); });
+        }).then(null, function () { fvBad[t] = Date.now() + 60000; }).then(function () {
+            fvWork = 0;
+            fvPaintSoon();
+            fvPump();
+        });
+    }
+    function fvK(uid) {
+        if (instrMem[uid]) return bondKUid(uid);
+        var k = 1;
+        Object.keys(fvM).forEach(function (t) { if (fvM[t].uid === uid) k = bondKOf(fvM[t]); });
+        return k;
+    }
+    function fvIsCur(t) { var m = S(sxSlot()).meta; return !!m && m.ticker === t; }
+    function fvPos(t) {
+        var u = fvIsCur(t) ? S(sxSlot()).uid : (fvM[t] || {}).uid;
+        return u && (T.port.list || []).filter(function (p) { return p.uid === u || p.iuid === u; })[0] || null;
+    }
+    function fvPx(t) {
+        if (fvIsCur(t) && sxPrice(S(sxSlot())) > 0) return sxPrice(S(sxSlot()));
+        var p = fvP[(fvM[t] || {}).uid], h = fvPos(t);
+        return p && p.px || h && h.last || 0;
+    }
+    function fvClose(t) {
+        var s = S(sxSlot()), c = fvIsCur(t) && s.ob ? A().q2n(s.ob.closePrice) : 0;
+        return c > 0 ? c : (fvP[(fvM[t] || {}).uid] || {}).cl || 0;
+    }
+    function fvFmt(px, t) {
+        var m = fvIsCur(t) ? S(sxSlot()).meta : fvM[t];
+        return m && m.minInc ? fmtPx(px, { meta: m }) : px < 1 ? px.toLocaleString('ru-RU', { maximumSignificantDigits: 4 }) : fmtN(px, 2);
+    }
+    // число последнего столбца; null — ещё не знаем или его нет
+    function fvVal(t, col) {
+        var px = fvPx(t), h, b;
+        if (col === 'my') { h = fvPos(t); return h ? h.pnl : null; }
+        if (!(px > 0)) return null;
+        if (col === 'day') { b = fvClose(t); return b > 0 ? (px / b - 1) * 100 : null; }
+        h = fvH[(fvM[t] || {}).uid];
+        b = h && h.rows ? fvAgo(h.rows, col === 'week' ? 7 : 365) : 0;
+        return b > 0 ? (px / b - 1) * 100 : null;
+    }
+    // закрытие последнего дня не позже чем n дней назад
+    function fvAgo(rows, n) {
+        var t = Date.now() - n * DAY_MS, v = 0;
+        rows.forEach(function (r) { if (r.t <= t) v = r.c; });
+        return v;
+    }
+    // котировки одним запросом на всё, что видно; закрытие вчерашнего дня — раз в минуту
+    function fvFetch() {
+        var tks = {}, uids = [], now = Date.now();
+        if (!awake() || !sceneLive() || !conn()) return;
+        if (fvOn()) {
+            fvRows().forEach(function (t) { tks[t] = 1; });
+            if (S(sxSlot()).meta) { fvMetaPut(S(sxSlot()).meta.ticker, S(sxSlot()).meta); tks[S(sxSlot()).meta.ticker] = 1; }
+        }
+        Object.keys(tks).forEach(function (t) {
+            fvNeed(t);
+            var u = (fvM[t] || {}).uid;
+            if (u && uids.indexOf(u) < 0) uids.push(u);
+            if (u && (fvCol() === 'week' || fvCol() === 'year' || fvIsCur(t))) fvHist(u);
+        });
+        if (dockTab === 'alerts' && stageObj().layers.deck) ALERTS.forEach(function (a) { if (uids.indexOf(a.uid) < 0) uids.push(a.uid); });
+        if (!uids.length) return;
+        var key = uids.slice().sort().join();
+        if (now - fvPxAt < (key === fvPxKey ? 8000 : 700)) return;
+        var old = key !== fvPxKey || now - fvClAt > 60000;
+        fvPxAt = now; fvPxKey = key;
+        A().call('GetLastPrices', { instrumentId: uids }, { interactive: false }).then(function (d) {
+            fvTake((d && d.lastPrices) || [], 'px');
+        }).catch(function () { fvPxAt = 0; });
+        if (!old) return;
+        fvClAt = now;
+        A().call('GetClosePrices', { instruments: uids.map(function (u) { return { instrumentId: u }; }) }, { interactive: false }).then(function (d) {
+            fvTake((d && d.closePrices) || [], 'cl');
+        }).catch(function () { fvClAt = 0; });
+    }
+    function fvTake(list, k) {
+        list.forEach(function (x) {
+            var u = x.instrumentUid || x.figi, v = A().q2n(x.price) * fvK(u);
+            if (u && v > 0) (fvP[u] = fvP[u] || {})[k] = v;
+        });
+        fvPaintSoon();
+        if (dockTab === 'alerts') scnDockPaint();
+    }
+    // год дневных свечей: «за неделю», «за год» и ползунки карточки. Не больше двух сразу
+    function fvHist(u) {
+        var h = fvH[u], now = Date.now();
+        if (h && (h.wait || now - h.at < 300000) || fvHWait.indexOf(u) >= 0) return;
+        fvHWait.push(u);
+        fvHPump();
+    }
+    function fvHPump() {
+        while (fvHWork < 2 && fvHWait.length) (function (u) {
+            var was = fvH[u];
+            fvH[u] = { at: Date.now(), wait: 1, rows: was && was.rows };
+            fvHWork++;
+            A().call('GetCandles', { instrumentId: u, from: new Date(Date.now() - 380 * DAY_MS).toISOString(),
+                to: new Date().toISOString(), interval: 'CANDLE_INTERVAL_DAY' }, { interactive: false }).then(function (d) {
+                var q = A().q2n, k = fvK(u);
+                fvH[u] = { at: Date.now(), rows: ((d && d.candles) || []).map(function (c) {
+                    return { t: Date.parse(c.time), h: q(c.high) * k, l: q(c.low) * k, c: q(c.close) * k };
+                }).filter(function (r) { return r.t && r.c > 0; }).sort(function (a, b) { return a.t - b.t; }) };
+            }, function () { fvH[u] = { at: Date.now() - 240000, rows: was && was.rows }; }).then(function () {
+                fvHWork--;
+                fvPaintSoon();
+                fvHPump();
+            });
+        })(fvHWait.shift());
+    }
+    // что ближе всего к цене: своя заявка, стоп, тейк или алерт
+    function fvNear(t) {
+        var u = fvIsCur(t) ? S(sxSlot()).uid : (fvM[t] || {}).uid, px = fvPx(t), best = null;
+        if (!u || !(px > 0)) return null;
+        function put(v, n) {
+            var d = Math.abs(v / px - 1) * 100;
+            if (v > 0 && d < 5 && (!best || d < best.d)) best = { d: d, n: n };
+        }
+        T.orders.forEach(function (o) { if (o.instrumentUid === u && o.orderType !== 'ORDER_TYPE_MARKET') put(ordPx(o, metaSlot(u)), 'заявки'); });
+        T.stops.forEach(function (o) {
+            if (o.instrumentUid === u) put(A().q2n(o.stopPrice) * fvK(u), /TAKE_PROFIT/.test(o.stopOrderType || o.orderType || '') ? 'тейка' : 'стопа');
+        });
+        ALERTS.forEach(function (a) { if (a.uid === u) put(a.px, 'алерта'); });
+        return best;
+    }
+
+    // ---- поиск: своё находим сразу, остальное — у брокера ----
+    var fvQT = null;
+    function fvQ() { return FV.q.trim(); }
+    function fvSearch(v) {
+        FV.q = String(v).slice(0, 40);
+        FV.mp = ''; FV.res = [];
+        clearTimeout(fvQT);
+        var q = fvQ();
+        FV.busy = q.length > 1 ? 1 : 0;
+        if (FV.busy) fvQT = setTimeout(function () {
+            PF.pftFindInstruments(q).then(function (list) {
+                if (fvQ() !== q) return;
+                FV.busy = 0;
+                (list || []).slice(0, 12).forEach(function (i) {
+                    if (!fvTkOk(i.ticker) || !i.uid || FV.res.indexOf(i.ticker) >= 0) return;
+                    fvMetaPut(i.ticker, i);
+                    FV.res.push(i.ticker);
+                });
+                fvPxAt = 0;
+                fvPaint();
+            }, function () { if (fvQ() === q) { FV.busy = 0; fvPaint(); } });
+        }, 250);
+        fvPaint();
+        var l = dq('btFvLs'); if (l) l.scrollTop = 0;
+    }
+    function fvRows() {
+        var q = fvQ().toLowerCase(), out;
+        if (q) {
+            out = wlList().filter(function (t) { return (t + ' ' + ((fvM[t] || {}).name || '')).toLowerCase().indexOf(q) >= 0; });
+            FV.res.forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
+            return out.slice(0, 16);
+        }
+        if (fvCalc()) return [];
+        out = fvCur().t.slice();
+        if (FV.ff) out = out.filter(function (t) { return FV.fk ? fvMark(t) === FV.fk : fvMark(t); });
+        var dir = fvSort(), col = fvCol();
+        if (dir) {
+            var val = {};
+            out.forEach(function (t) { val[t] = fvVal(t, col); });
+            // у кого числа нет — всегда внизу
+            out.sort(function (a, b) { return val[a] === null ? (val[b] === null ? 0 : 1) : val[b] === null ? -1 : (val[b] - val[a]) * dir; });
+        }
+        return out;
+    }
+    function fvLock() { return !!(fvQ() || FV.ff || fvSort() || fvCalc()); }
+
+    // ---- разметка ----
+    var IC_FVM = '<path d="M7 4h10v16l-5-4-5 4z"/>', IC_FVL = '<path d="M4 6.5h12M4 11.5h12M4 16.5h6M17.5 13.5v6M14.5 16.5h6"/>',
+        IC_FVP = '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', IC_FVD = '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7"/>';
+    var IC_GRIP = '<svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="currentColor"><circle cx="4.5" cy="3" r="1.4"/><circle cx="9.5" cy="3" r="1.4"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="9.5" cy="8" r="1.4"/><circle cx="4.5" cy="13" r="1.4"/><circle cx="9.5" cy="13" r="1.4"/></svg>';
+    function fvBtnHtml() {
+        return RP ? '' : '<button type="button" class="n-fav' + (fvOn() ? ' on' : '') + '" onclick="pftScWl()" aria-pressed="' + fvOn() + '" ' +
+            'title="Избранное, клавиша F" aria-label="Избранное">' + svgI(ICP.star, 15, 1.8) + '</button>';
+    }
+    // кнопка: действие — в data-a, бумага или ключ — в data-t. Слушатель один, pftFv
+    function fvB(cls, a, t, lab, inner, more) {
+        return '<button type="button" class="' + cls + '" data-a="' + a + '"' + (t ? ' data-t="' + esc(t) + '"' : '') +
+            (lab ? ' title="' + esc(lab) + '" aria-label="' + esc(lab) + '"' : '') + (more || '') + '>' + inner + '</button>';
+    }
+    function fvPk(k) { return ' data-pk="' + esc(k) + '" aria-haspopup="true" aria-expanded="' + (FV.pk === k && scnPopIs('btFvPop')) + '"'; }
+    function fvTabsHtml() {
+        var e = FV.ed;
+        if (e) return '<div class="fv-new"><input id="btFvEd" type="text" maxlength="24" autocomplete="off" aria-label="Название списка" placeholder="Название, например «Облигации»" value="' + esc(e.v) + '">' +
+            fvB('ok' + (e.v.trim() ? '' : ' dis'), 'edok', '', '', e.id ? 'Сохранить' : 'Создать') + fvB('fv-ic', 'edno', '', 'Отмена', svgI(ICP.x, 15, 1.9)) + '</div>';
+        var calc = fvCalc(), cur = fvCur();
+        return '<div class="fv-tl">' + fvLists().map(function (l) {
+                var on = !calc && l.id === cur.id;
+                return fvB('fv-tab' + (on ? ' on' : ''), 'tab', l.id, '', esc(l.n) + '<em>' + l.t.length + '</em>', ' aria-pressed="' + on + '"');
+            }).join('') + fvB('fv-tab' + (calc ? ' on' : ''), 'tab', 'calc', 'Бумаги из таблицы «Расчёт»', 'Расчёт', ' aria-pressed="' + calc + '"') + '</div>' +
+            (fvDb().lists.length < FV_MAX ? fvB('fv-ic', 'new', '', 'Новый список', svgI(ICP.plus, 16, 1.9)) : '') +
+            (!calc && cur.id !== 'all' ? fvB('fv-ic end', 'more', '', 'Изменить список', IC_DOTS3, fvPk('more')) : '');
+    }
+    function fvToHtml() {
+        return fvQ() ? fvB('fv-to', 'to', '', 'В какой список добавлять', '<span>в «' + esc(fvTo().n) + '»</span>' + svgI(ICP.down, 12, 2.2), fvPk('to')) : '';
+    }
+    function fvStripHtml(t) {
+        var m = fvMark(t);
+        if (FV.mr) return '<div class="sg" role="group" aria-label="Названия меток">' + FV_MK.map(function (k) {
+                return '<input class="f-' + k + '" data-n="' + k + '" type="text" maxlength="10" aria-label="Название ' + FV_MC[k] + ' метки" value="' + esc(fvName(k)) + '">';
+            }).join('') + fvB('x', 'mrok', '', 'Готово', svgI(ICP.tick, 14, 2.2)) + '</div>';
+        return '<div class="sg" role="group" aria-label="Метка">' + FV_MK.map(function (k, i) {
+                var on = m === k, l = on ? 'Снять метку «' + fvName(k) + '»' : fvName(k) + ', клавиша ' + (i + 1);
+                return fvB('f-' + k + (on ? ' on' : ''), 'mkset', k, l, esc(fvName(k)), ' aria-pressed="' + on + '"');
+            }).join('') + fvB('x', 'mkren', '', 'Изменить названия', svgI(IC_FVP, 13, 1.9)) + fvB('x', 'mkx', '', 'Закрыть', svgI(ICP.x, 13, 1.9)) + '</div>';
+    }
+    function fvHeadHtml() {
+        var q = fvQ(), dir = fvSort(), col = fvCol(), h = '';
+        if (fvCalc() && !q) return '<div class="fv-hd c"><span></span><span class="nm">Бумага</span><span>Потенциал</span></div>';
+        if (FV.ff && !q) h = '<div class="fv-sg"><div class="sg" role="group" aria-label="Показать с меткой">' +
+            fvB('al' + (FV.fk ? '' : ' on'), 'fk', '', '', 'Все', ' aria-pressed="' + !FV.fk + '"') + FV_MK.map(function (k) {
+                var n = fvCur().t.filter(function (t) { return fvMark(t) === k; }).length;
+                return fvB('f-' + k + (FV.fk === k ? ' on' : ''), 'fk', k, fvName(k) + ': ' + n, esc(fvName(k)), ' aria-pressed="' + (FV.fk === k) + '"');
+            }).join('') + '</div></div>';
+        return h + '<div class="fv-hd"><span></span><span class="nm">Бумага' + (q ? '' :
+                fvB('fv-ff' + (FV.ff ? ' on' : ''), 'flt', '', FV.ff ? 'Показать все бумаги' : 'Показать только с меткой', svgI(IC_FVM, 14, 1.9), ' aria-pressed="' + !!FV.ff + '"')) + '</span>' +
+            '<span>Цена</span>' + fvB('fv-cl' + (dir || col !== 'day' ? ' on' : ''), 'col', '', '', (dir ? '<i class="ar' + (dir < 0 ? ' u' : '') + '"></i>' : '') +
+                FV_COL[col].replace('Моя прибыль', 'Прибыль') + svgI(ICP.down, 11, 1.9), ' title="Что показывать и как упорядочить"' + fvPk('col')) + '</div>';
+    }
+    // «плюс» с выбором списка — в поиске избранного и в верхнем поиске
+    function fvAdHtml(t, where) {
+        var to = fvTo(), y = to.t.indexOf(t) >= 0;
+        return '<span class="fv-ad">' + fvB(y ? 'y' : '', 'add', t, y ? 'Убрать из «' + to.n + '»' : 'Добавить в «' + to.n + '»', svgI(y ? ICP.tick : ICP.plus, 15, y ? 2.6 : 2)) +
+            fvB('', 'ls', t, t + ': в какие списки', svgI(ICP.down, 12, 2.2), fvPk(where + ':' + t)) + '</span>';
+    }
+    function fvMoney(v) { return (v < 0 ? '−' : v > 0 ? '+' : '') + (Math.abs(v) < 999999.5 ? fmtN(v, 0) : fmtN(v / 1e6, 2) + ' млн') + ' ₽'; }
+    function fvRowHtml(t, i, col) {
+        var q = fvQ(), m = fvM[t] || {}, px = fvPx(t), v = fvVal(t, col), mk = fvMark(t), nr = q ? null : fvNear(t);
+        var cur = fvIsCur(t), key = 'r:' + t, open = FV.mp === t || FV.pk === key && scnPopIs('btFvPop'), nm = m.name || t;
+        var sub = q ? (m.name ? '<small><u>' + esc(m.name) + '</u></small>' : '')
+            : nr ? '<small class="' + (nr.d < 0.5 ? 'nr' : '') + '">до ' + nr.n + ' ' + fmtN(nr.d, 1) + ' %</small>' : '';
+        var c = 'fv-r' + (v === null ? '' : v < 0 ? ' dn' : v > 0 ? ' up' : '') + (cur ? ' on' : '') + (q ? ' sq' : '') + (open ? ' op' : '') + (fvLock() ? ' lock' : '') + (mk ? ' m f-' + mk : '');
+        var grip = '<button type="button" class="fv-g" data-g="' + esc(t) + '" aria-label="Переместить ' + esc(t) + '" title="' +
+            (fvLock() ? '' : 'Потяните, чтобы переставить. С клавиатуры — стрелки вверх и вниз') + '"><kbd>' + (!q && i < 9 ? i + 1 : '') + '</kbd>' + IC_GRIP + '</button>';
+        if (FV.mp === t && !q) return '<div class="' + c + '" data-r="' + esc(t) + '">' + grip +
+            '<div class="fv-sr">' + fvB('fv-tk', 'mkx', '', 'Закрыть', esc(t)) + fvStripHtml(t) + '</div></div>';
+        return '<div class="' + c + '" data-r="' + esc(t) + '">' + grip +
+            fvB('fv-b', 'go', t, '', '<span class="fv-n"><b>' + esc(t) + '</b>' + sub + '</span>' +
+                '<span class="fv-p">' + (px > 0 ? fvFmt(px, t) : fvBad[t] === Infinity ? '—' : '…') + '</span>' +
+                '<span class="fv-d">' + (v === null ? '—' : col === 'my' ? fvMoney(v) : fmtSgnPct(v, 2)) + '</span>', ' title="' + esc(nm) + '" aria-pressed="' + cur + '"') +
+            (q ? fvAdHtml(t, 'r') : '<span class="fv-act">' +
+                fvB(mk ? 'set f-' + mk : '', 'mk', t, mk ? 'Метка: ' + fvName(mk) : 'Поставить метку', svgI(IC_FVM, 15, 1.9)) +
+                fvB('', 'ls', t, 'В какие списки', svgI(IC_FVL, 16, 1.9), fvPk(key)) +
+                fvB('', 'x', t, fvCur().id === 'all' ? 'Убрать из избранного' : 'Убрать из списка', svgI(ICP.x, 14, 2)) + '</span>') + '</div>';
+    }
+    function fvListHtml() {
+        var q = fvQ(), rows = fvRows(), col = fvCol();
+        if (fvCalc() && !q) return fvCalcHtml();
+        if (rows.length) return rows.map(function (t, i) { return fvRowHtml(t, i, col); }).join('') + (FV.busy ? '<p class="fv-no s">Ищем ещё…</p>' : '');
+        return '<p class="fv-no">' + (q ? (FV.busy ? 'Ищем…' : q.length < 2 ? 'Наберите хотя бы две буквы.' : 'Ничего не нашлось. Попробуйте тикер или название.')
+            : FV.ff ? 'В этом списке нет бумаг с такой меткой.'
+            : 'Здесь пока пусто. Найдите бумагу в поле выше и нажмите плюс' + (fvCur().id !== 'all' ? ' или перетащите её сюда из общего списка.' : '.')) + '</p>';
+    }
+    // «Расчёт»: акции таблицы по эшелонам с потенциалом и облигации с доходностью.
+    // Таблица грузится сама по себе (data.js) — пока её нет, спрашиваем ещё раз
+    var FV_ECH = ['Надёжные', 'Стабильные', 'Рисковые', 'Венчурные'], fvTries = 0;
+    function fvCalcHtml() {
+        var st = typeof echelonTableData !== 'undefined' && echelonTableData || [], bd = typeof bonds !== 'undefined' && bonds || [], h = '';
+        function row(t, name, v, i) {
+            if (!fvTkOk(t)) return '';
+            var val = String(v == null ? '' : v).trim(), mk = fvMark(t);
+            return '<div class="fv-r c' + (fvIsCur(t) ? ' on' : '') + (mk ? ' m f-' + mk : '') + '"><span></span>' +
+                fvB('fv-b', 'go', t, '', '<span class="fv-n"><b>' + esc(t) + '</b></span><span class="fv-d">' + (val && val !== '—' ? esc(val) : '—') + '</span>', ' title="' + esc(name || t) + '"') +
+                fvAdHtml(t, 'c') + '</div>';
+        }
+        st.forEach(function (g, i) {
+            if (g && g.length) h += '<p class="fv-cap">' + ['I', 'II', 'III', 'IV'][i] + ' эшелон, ' + (FV_ECH[i] || '').toLowerCase() + '</p>' + g.map(function (a) { return a ? row(a.t, a.n, a.target) : ''; }).join('');
+        });
+        if (bd.length) h += '<p class="fv-cap">Облигации, доходность</p>' + bd.map(function (b) { return b ? row(b.t, b.n, b.y) : ''; }).join('');
+        if (h) { fvTries = 0; return h; }
+        if (fvTries++ < 8) setTimeout(function () { if (fvOn() && fvCalc()) fvPaint(); }, 900);
+        return '<p class="fv-no">' + (fvTries > 8 ? 'Таблица «Расчёт» не загрузилась. Обновите страницу.' : 'Загружаем таблицу «Расчёт»…') + '</p>';
+    }
+    function fvCardHtml() {
+        var s = S(sxSlot()), m = s.meta;
+        if (!m) return '';
+        var t = m.ticker, px = sxPrice(s), cl = fvClose(t), mk = fvMark(t), fav = wlList().indexOf(t) >= 0, h = fvPos(t), rows = (fvH[s.uid] || {}).rows || [];
+        var d = px > 0 && cl > 0 ? px - cl : null, sg = d === null ? '' : d < 0 ? 'r' : d > 0 ? 'g' : '';
+        function rng(n, a) {
+            var lo = Infinity, hi = 0;
+            a.forEach(function (r) { lo = Math.min(lo, r.l); hi = Math.max(hi, r.h); });
+            if (px > 0 && hi) { lo = Math.min(lo, px); hi = Math.max(hi, px); }
+            var at = hi > lo && px > 0 ? (px - lo) / (hi - lo) * 100 : 50;
+            return '<div class="fv-rg"><em>' + n + '</em><span>' + (hi ? fmtPx(lo, s) : '—') + '</span><i>' + (hi ? '<u style="left:' + at.toFixed(1) + '%"></u>' : '') + '</i><span>' + (hi ? fmtPx(hi, s) : '—') + '</span></div>';
+        }
+        return '<div class="fv-dh' + (mk ? ' m f-' + mk : '') + '"><b title="' + esc(m.name || t) + '">' + esc(t) + '</b>' +
+                (FV.mp === '*' ? fvStripHtml(t) : '<div>' + fvB('fv-mb' + (mk ? ' f-' + mk : ''), 'mk', '*', '', esc(mk ? fvName(mk) : 'Метка')) +
+                    fvB('fv-st' + (fav ? ' on' : ''), 'star', t, fav ? 'Убрать из избранного' : 'Добавить в избранное', svgI(ICP.star, 16, 1.8), ' aria-pressed="' + fav + '"') + '</div>') + '</div>' +
+            '<div class="fv-pr"><b>' + (px > 0 ? fmtPx(px, s) + ' ₽' : '—') + '</b>' + (d === null ? '' : '<span class="' + sg + '">' + (d < 0 ? '−' : d > 0 ? '+' : '') + fmtPx(Math.abs(d), s) + ' ₽ · ' + fmtSgnPct(d / cl * 100, 2) + '</span>') + '</div>' +
+            rng('День', rows.slice(-1)) + rng('Год', rows.filter(function (r) { return r.t > Date.now() - 366 * DAY_MS; })) +
+            '<div class="fv-ow"><span>' + (h ? 'У вас ' + h.qty.toLocaleString('ru-RU') + ' шт по ' + fmtPx(h.avg, s) + ' ₽' : 'Этой бумаги у вас нет') + '</span>' +
+                (h ? '<b class="' + (h.pnl < 0 ? 'r' : 'g') + '">' + fmtSgn(h.pnl) + '</b>' : '') + '</div>' +
+            '<div class="fv-go">' + fvB('g', 'deal', 'buy', '', 'Купить') + fvB('r', 'deal', 'sell', '', 'Продать') + '</div>';
+    }
+    function fvShellHtml() {
+        return '<div class="fv" id="btFv" onclick="pftFv(event)" oninput="pftFvIn(event)" onkeydown="pftFvKey(event)" onpointerdown="pftFvGrab(event)">' +
+            '<div class="fv-tabs" id="btFvTabs">' + fvTabsHtml() + '</div>' +
+            '<label class="fv-q">' + svgI('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', 15, 1.9) +
+                '<input id="btFvQ" type="text" autocomplete="off" spellcheck="false" placeholder="Найти или добавить бумагу" aria-label="Найти или добавить бумагу" value="' + esc(FV.q) + '">' +
+                '<span id="btFvTo">' + fvToHtml() + '</span></label>' +
+            '<div class="fv-hw" id="btFvHd">' + fvHeadHtml() + '</div>' +
+            '<div class="fv-ls" id="btFvLs" onscroll="pftFvTop(this)">' + fvListHtml() + '</div>' +
+            '<div id="btFvUn">' + fvUnHtml() + '</div>' +
+            (S(sxSlot()).meta ? '<div class="tk-zone fv-det" id="btFvCard">' + fvCardHtml() + '</div>' : '') + '</div>';
+    }
+    function fvUnHtml() { return FV.un ? '<div class="fv-un" role="status"><span>' + esc(FV.un.t) + '</span>' + fvB('', 'un', '', '', 'Вернуть') + '</div>' : ''; }
+    function fvHeadRow() { return '<div class="tkt-h"><b class="tkt-title">Избранное</b>' + scnTktTabsHtml() + '</div>'; }
+    window.pftFvTop = function (el) { FV.top = el.scrollTop; };
+
+    // ---- перерисовка ----
+    // Каждый кусок — сам по себе: поле поиска не трогаем никогда, кусок с полем, в
+    // котором печатают, — пока не закончат (force — наше же действие)
+    function fvPaint(force) {
+        var box = dq('btFv'), ls = dq('btFvLs');
+        if (!fvOn() || !box || FV.drag) return;
+        fvFetch();
+        function set(id, html) {
+            var el = dq(id), a = document.activeElement;
+            if (!el || !force && a && a.tagName === 'INPUT' && el.contains(a)) return;
+            scnSet(id, html);
+        }
+        set('btFvTabs', fvTabsHtml()); set('btFvTo', fvToHtml()); set('btFvHd', fvHeadHtml());
+        set('btFvLs', fvListHtml()); set('btFvUn', fvUnHtml()); set('btFvCard', fvCardHtml());
+        if (ls && !ls._fv) { ls._fv = 1; ls.scrollTop = FV.top; }
+        // строку пересобрали вместе с кнопкой открытого меню — меню знает новую
+        if (scnPopIs('btFvPop')) {
+            var b = document.querySelector('#btScene [data-pk="' + FV.pk + '"]');
+            if (b) scnPop.btn = b;
+        }
+    }
+    function fvPaintSoon() {
+        if (fvPaintSoon.t) return;
+        fvPaintSoon.t = setTimeout(function () { fvPaintSoon.t = 0; fvPaint(); }, 60);
+    }
+    function fvFocus(id, sel) {
+        var i = typeof id === 'string' ? dq(id) : id;
+        if (i) try { i.focus(); if (sel) i.select(); } catch (e) {}
+    }
+
+    // ---- открыть, закрыть, выбрать бумагу ----
+    window.pftScWl = function () {
+        if (RP) { toast('В реплее одна бумага. Избранное вернётся после выхода', true); return; }
+        if (fvOn()) { fvShut(); return; }
+        var n = sxSlot();
+        if (scnCf && S(n).busy) return;   // заявка уже уходит — не прячем её
+        if (scnTktView() === 'depth') window.pftScTkt('split');
+        scnCf = null;
+        FV.on = 1; FV.q = ''; FV.res = []; FV.busy = 0; FV.mp = ''; FV.mr = 0; FV.ed = null; FV.un = null; FV.ff = 0; FV.fk = ''; FV.to = ''; FV.top = 0;
+        if (dq('btScnTicket')) scnTicketRedraw(n);
+        else if (PF.renderNoAnim) PF.renderNoAnim();
+        fvPaint();
+    };
+    // quiet — карточку сейчас перерисует тот, кто нас закрывает
+    function fvShut(quiet) {
+        if (!FV.on) return;
+        FV.on = 0;
+        if (scnPopIs('btFvPop')) scnPopClose();
+        if (quiet) return;
+        if (dq('btScnTicket')) scnTicketRedraw(sxSlot());
+        else if (sceneLive() && PF.renderNoAnim) PF.renderNoAnim();
+    }
+    // Esc: сначала меню и метка, потом поиск, последним — само избранное
+    function fvEsc() {
+        if (!fvOn()) return false;
+        if (FV.ed || FV.mp || FV.mr) { FV.ed = null; FV.mp = ''; FV.mr = 0; fvPaint(1); }
+        else if (fvQ()) { var i = dq('btFvQ'); if (i) i.value = ''; fvSearch(''); }
+        else fvShut();
+        return true;
+    }
+    // Строка или цифра открывает бумагу на графике; избранное остаётся открытым
+    window.pftScWlGo = function (tk) {
+        if (fvIsCur(tk)) return;
+        function go(uid) {
+            loadInstrument(sxSlot(), uid, function () {
+                simpleSum = ''; scnUnit = '';
+                scnActive = sxSlot();
+                if (PF.renderNoAnim) PF.renderNoAnim();
+                fvPaint();
+            });
+        }
+        if (fvM[tk]) { go(fvM[tk].uid); return; }
+        PF.pftFindInstruments(tk).then(function (list) {
+            var hit = (list || []).filter(function (p) { return String(p.ticker).toUpperCase() === String(tk).toUpperCase(); })[0];
+            if (!hit || !hit.uid) { toast('Бумаги ' + tk + ' у брокера нет', true); return; }
+            fvMetaPut(tk, hit);
+            go(hit.uid);
+        }).catch(function () { toast('Бумагу ' + tk + ' открыть не получилось, попробуйте ещё раз', true); });
+    };
+    function fvDeal(side) {
+        fvShut(1);
+        var s = S(sxSlot());
+        if (s.side !== side) window.pftSxSide(side);
+        else scnTicketRedraw(sxSlot());
+    }
+
+    // ---- меню: списки бумаги, куда добавлять, столбец, свой список ----
+    function fvPopHtml() {
+        var k = FV.pk, L = fvLists();
+        function it(a, t, on, label, small, cls) {
+            return fvB((on ? 'on ' : '') + (cls || ''), a, t, '', '<i class="bx">' + (on ? svgI(ICP.tick, 12, 3) : '') + '</i><span>' + esc(label) + '</span>' + (small != null ? '<small>' + small + '</small>' : ''), ' aria-pressed="' + !!on + '"');
+        }
+        if (k === 'more') return fvB('', 'ren', '', '', svgI(IC_FVP, 15, 1.9) + '<span>Переименовать</span>') + fvB('r', 'dell', '', '', svgI(IC_FVD, 15, 1.9) + '<span>Удалить список</span>');
+        if (k === 'to') return '<p>Куда добавлять</p>' + L.map(function (l) { return it('toset', l.id, l.id === fvTo().id, l.n, l.t.length); }).join('');
+        if (k === 'col') {
+            var c = fvCol(), s = fvSort();
+            return '<p>Показывать</p>' + Object.keys(FV_COL).map(function (z) { return it('colset', z, z === c, FV_COL[z]); }).join('') +
+                '<p class="ln">Порядок</p>' + [[0, 'Как я расставил'], [1, 'Сначала выше'], [-1, 'Сначала ниже']].map(function (z) { return it('srt', String(z[0]), z[0] === s, z[1]); }).join('');
+        }
+        return '<p>' + esc(FV.pt) + ': в каких списках</p>' + L.map(function (l) { return it('lt', l.id, l.t.indexOf(FV.pt) >= 0, l.n, l.t.length); }).join('') +
+            (L.length <= FV_MAX ? fvB('nw', 'lnew', '', '', '<i class="bx">' + svgI(ICP.plus, 15, 2) + '</i><span>Новый список</span>') : '');
+    }
+    function fvPopPaint() { if (scnPopIs('btFvPop')) scnPop.el.innerHTML = fvPopHtml(); }
+    function fvPop(btn, t) {
+        var k = btn.getAttribute('data-pk'), host = dq('btScene');
+        if (scnPopIs('btFvPop') && FV.pk === k) { scnPopClose(); return; }
+        FV.pk = k; FV.pt = t || '';
+        var el = document.createElement('div');
+        el.id = 'btFvPop';
+        el.className = 'fv-m' + (k === 'to' || k === 'col' ? ' rd' : '');
+        el.innerHTML = fvPopHtml();
+        el.onclick = window.pftFv;
+        host.appendChild(el);
+        // открывается под кнопкой, а не хватает места — над ней. Сцена бывает показана в
+        // масштабе: размеры с экрана переводим в её собственные
+        var H = host.getBoundingClientRect(), b = btn.getBoundingClientRect(), z = H.width / host.offsetWidth || 1, h = el.offsetHeight, y = (b.bottom - H.top) / z + 5;
+        if (y + h > host.offsetHeight - 8) y = Math.max(8, (b.top - H.top) / z - h - 5);
+        el.style.top = Math.round(y) + 'px';
+        el.style.right = Math.max(8, Math.round((H.right - b.right) / z)) + 'px';
+        scnPopOpen(btn, el);
+    }
+
+    // ---- нажатия ----
+    window.pftFv = function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-a]') : null;
+        if (!b) return;
+        // нажатие уже состоялось: перерисовку своего куска ждать незачем (см. scnSet)
+        scnHoldEl = scnHoldQ = null;
+        var a = b.getAttribute('data-a'), t = b.getAttribute('data-t') || '', cur = fvCur();
+        // меню закрывается само, кроме галочек списков
+        function shut() { scnPopClose(); }
+        if (a === 'go') { window.pftScWlGo(t); return; }
+        if (a === 'deal') { fvDeal(t); return; }
+        if (a === 'ls' || a === 'to' || a === 'col' || a === 'more') {
+            FV.mp = ''; FV.mr = 0;
+            fvPop(b, t);
+            fvPaint();
+            return;
+        }
+        if (a === 'lt') { if (fvById(t).t.indexOf(FV.pt) >= 0) fvDel(FV.pt, t); else fvAdd(FV.pt, t); return; }
+        if (a === 'add') { if (fvTo().t.indexOf(t) >= 0) fvDel(t, fvTo().id); else fvAdd(t, fvTo().id); return; }
+        if (a === 'x') { fvDel(t, cur.id); return; }
+        if (a === 'star') { if (wlList().indexOf(t) >= 0) fvDel(t, 'all'); else fvAdd(t, cur.id); return; }
+        if (a === 'un') { fvUndo(); return; }
+        if (a === 'tab') {
+            fvKeep('fvL', t);
+            FV.to = ''; FV.un = null; FV.mp = ''; FV.ff = 0; FV.fk = ''; FV.top = 0;
+            var i = dq('btFvQ'), l = dq('btFvLs');
+            if (i) i.value = '';
+            if (l) l.scrollTop = 0;
+            fvSearch('');
+            return;
+        }
+        if (a === 'new' || a === 'ren' || a === 'lnew') {
+            var add = a === 'lnew' ? FV.pt : '';
+            shut();
+            if (omni.open) omniClose();
+            if (!fvOn()) window.pftScWl();
+            FV.ed = a === 'ren' ? { v: cur.n, id: cur.id } : { v: '', add: add };
+            FV.mp = ''; FV.un = null;
+            fvPaint(1);
+            fvFocus('btFvEd', 1);
+            return;
+        }
+        if (a === 'edok') { fvEdOk(); return; }
+        if (a === 'edno') { FV.ed = null; fvPaint(1); return; }
+        if (a === 'dell') {
+            shut();
+            fvSnap('Список «' + cur.n + '» удалён');
+            fvDb().lists = fvDb().lists.filter(function (x) { return x.id !== cur.id; });
+            fvSave();
+            fvKeep('fvL', 'all');
+            fvChanged();
+            return;
+        }
+        if (a === 'toset') { FV.to = t; shut(); }
+        if (a === 'colset') { fvKeep('fvC', t); shut(); }
+        if (a === 'srt') { fvKeep('fvS', +t); shut(); }
+        if (a === 'flt') { FV.ff = FV.ff ? 0 : 1; FV.fk = ''; FV.mp = ''; }
+        if (a === 'fk') FV.fk = FV.fk === t ? '' : t;
+        if (a === 'mk') { FV.mp = FV.mp === t ? '' : t; FV.mr = 0; }
+        if (a === 'mkset') { fvMkSet(t); return; }
+        if (a === 'mkren') { FV.mr = 1; fvPaint(1); fvFocus(document.querySelector('#btFv .sg input'), 1); return; }
+        if (a === 'mrok') FV.mr = 0;
+        if (a === 'mkx') { FV.mp = ''; FV.mr = 0; }
+        fvPaint(1);
+    };
+    function fvMkSet(k) {
+        var t = FV.mp === '*' ? (S(sxSlot()).meta || {}).ticker : FV.mp, m = fvDb().marks;
+        if (!t || FV_MK.indexOf(k) < 0) return;
+        if (fvMark(t) === k) delete m[t]; else m[t] = k;
+        fvSave();
+        FV.mp = '';
+        fvPaint(1);
+    }
+    function fvEdOk() {
+        var e = FV.ed, n = e && e.v.trim(), d = fvDb();
+        if (!n) return;
+        FV.ed = null;
+        if (e.id) d.lists.forEach(function (l) { if (l.id === e.id) l.n = n; });
+        else {
+            var id = 'l' + Date.now().toString(36);
+            d.lists.push({ id: id, n: n, t: [] });
+            fvKeep('fvL', id);
+            FV.to = ''; FV.ff = 0; FV.top = 0;
+            var i = dq('btFvQ'); if (i) i.value = '';
+            FV.q = ''; FV.res = [];
+            fvSave();
+            if (e.add) { fvAdd(e.add, id); return; }
+        }
+        fvSave();
+        fvChanged();
+    }
+    window.pftFvIn = function (ev) {
+        var i = ev.target;
+        if (i.id === 'btFvQ') { fvSearch(i.value); return; }
+        if (i.id === 'btFvEd' && FV.ed) {
+            FV.ed.v = i.value;
+            var ok = document.querySelector('#btFv .fv-new .ok'); if (ok) ok.classList.toggle('dis', !i.value.trim());
+            return;
+        }
+        var k = i.getAttribute && i.getAttribute('data-n');
+        if (k) { var v = i.value.trim().slice(0, 10); if (v) fvDb().names[k] = v; else delete fvDb().names[k]; fvSave(); }
+    };
+    window.pftFvKey = function (ev) {
+        var t = ev.target, ent = ev.key === 'Enter', esc0 = ev.key === 'Escape';
+        function mine() { ev.preventDefault(); ev.stopPropagation(); }
+        if (t.tagName === 'INPUT') {
+            if (scnPop && esc0) return;   // сначала закроется меню
+            if (t.id === 'btFvQ' && ent) { mine(); var r = fvRows()[0]; if (fvQ() && r) window.pftScWlGo(r); }
+            if (t.id === 'btFvEd' && (ent || esc0)) { mine(); if (ent) fvEdOk(); else { FV.ed = null; fvPaint(1); } }
+            if (t.getAttribute('data-n') && (ent || esc0)) { mine(); FV.mr = 0; fvPaint(1); }
+            return;
+        }
+        var g = t.getAttribute && t.getAttribute('data-g'), up = ev.key === 'ArrowUp';
+        if (up || ev.key === 'ArrowDown') {
+            ev.stopPropagation();   // цену заявки стрелки здесь не двигают
+            if (!g || fvLock()) return;
+            ev.preventDefault();
+            var cur = fvCur(), a = cur.t.slice(), i = a.indexOf(g), j = Math.max(0, Math.min(a.length - 1, i + (up ? -1 : 1)));
+            if (i < 0 || i === j) return;
+            a.splice(i, 1); a.splice(j, 0, g);
+            fvOrder(cur.id, a);
+            fvPaint(1);
+            var b = document.querySelector('#btFvLs [data-g="' + g + '"]');
+            if (b) { fvFocus(b); b.scrollIntoView({ block: 'nearest' }); }
+        }
+    };
+    // Перетаскивание за точки слева. Над вкладкой другого списка строка ложится в него,
+    // а порядок здесь остаётся прежним. Пока тащим, список не перерисовывается
+    window.pftFvGrab = function (ev) {
+        var g = ev.target && ev.target.closest ? ev.target.closest('.fv-g') : null, ls = dq('btFvLs');
+        if (!g || !ls || ev.button || fvLock() || FV.mp) return;
+        ev.preventDefault();
+        var t = g.getAttribute('data-g'), cur = fvCur(), row = g.closest('.fv-r'), first = row.nextSibling, over = null, moved = 0;
+        FV.drag = t;
+        function tabAt(x, y) {
+            var hit = null;
+            Array.prototype.forEach.call(document.querySelectorAll('#btFvTabs .fv-tab'), function (b) {
+                var r = b.getBoundingClientRect(), id = b.getAttribute('data-t');
+                if (x >= r.left && x <= r.right && y >= r.top - 4 && y <= r.bottom + 4 && id !== cur.id && id !== 'all' && id !== 'calc') hit = b;
+            });
+            return hit;
+        }
+        function move(e) {
+            var r = ls.getBoundingClientRect(), tab = tabAt(e.clientX, e.clientY);
+            if (!moved && Math.abs(e.clientY - ev.clientY) < 4 && !tab) return;
+            if (!moved) { moved = 1; ls.classList.add('mv'); row.classList.add('drag'); }
+            if (over && over !== tab) over.classList.remove('over');
+            over = tab;
+            if (tab) { tab.classList.add('over'); ls.insertBefore(row, first); return; }
+            if (e.clientY < r.top + 18) ls.scrollTop -= 9; else if (e.clientY > r.bottom - 18) ls.scrollTop += 9;
+            if (e.clientY < r.top - 10) return;
+            var rest = Array.prototype.filter.call(ls.children, function (x) { return x !== row; });
+            var j = Math.max(0, Math.min(rest.length, Math.floor(((e.clientY - r.top) / (r.height / ls.offsetHeight || 1) + ls.scrollTop) / row.offsetHeight)));
+            if (rest[j] !== row.nextSibling) ls.insertBefore(row, rest[j] || null);
+        }
+        function done(e) {
+            ['pointermove', 'pointerup', 'pointercancel'].forEach(function (n) { document.removeEventListener(n, n === 'pointermove' ? move : done); });
+            FV.drag = null;
+            ls.classList.remove('mv'); row.classList.remove('drag');
+            if (over) over.classList.remove('over');
+            ls.__btHtml = null;   // строки стоят не так, как их ставили мы
+            if (moved && e.type === 'pointerup') {
+                if (over) { fvAdd(t, over.getAttribute('data-t')); return; }
+                fvOrder(cur.id, Array.prototype.map.call(ls.querySelectorAll('.fv-r'), function (x) { return x.getAttribute('data-r'); }));
+                FV.un = null;
+            }
+            fvPaint(1);
+        }
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', done);
+        document.addEventListener('pointercancel', done);
+    };
+
+    // списки и вид карточки меняют размер графика (CSS-transition): движку свечей нужен
     // resize ПОСЛЕ переезда, иначе холст остаётся сдвинутым (владелец
     // 2026-07-24, скрин со смещённым графиком)
     function scnKResizeSoon() {
@@ -6896,298 +7669,6 @@
             try { if (K.chart) K.chart.resize(); } catch (e) {}
         }, 520);
     }
-    // закрытие — ТОЛЬКО кликом вне рейки (владелец 2026-07-24: выбор бумаги
-    // рейку не сворачивает — листать избранное можно подряд)
-    // открытие/закрытие рейки — БЕЗ полного ре-рендера сцены (владелец
-    // 2026-07-31: «моргает блок стакана и счёта»). renderNoAnim пересобирал
-    // ВСЁ: у стакана сплита перезапускалась анимация входа, «Счёт» строился
-    // заново. Точечно: контент рейки, атрибут сцены, звезда в кластере;
-    // движку о новой ширине героя скажет его ResizeObserver + scnKResizeSoon
-    function wlSync() {
-        var sc = dq('btScene');
-        if (sc) sc.dataset.wl = wlOn() ? '1' : '0';
-        wlPaint();
-        var b = document.querySelector('.bts-right .bts-star');
-        if (b) {
-            b.classList.toggle('on', wlOn());
-            b.setAttribute('aria-pressed', String(wlOn()));
-        }
-        scnKResizeSoon();
-    }
-    function wlOutside(e) {
-        if (!wlOn()) { document.removeEventListener('click', wlOutside, true); return; }
-        var t = e.target;
-        // .bts-star — кнопка звезды (звалась .bts-wlb до переноса разметки
-        // мокапа). Промах здесь и есть «избранное не закрывается»: закрывашка
-        // в capture-фазе считала клик по самой звезде «кликом снаружи», гасила
-        // рейку и убивала кнопку до её onclick — тот включал рейку обратно
-        if (t && t.closest && (t.closest('#btScnWl') || t.closest('.bts-star'))) return;
-        document.removeEventListener('click', wlOutside, true);
-        var o = stageObj();
-        o.layers.wl = 0;
-        saveStageRaw(o);
-        wlSync();
-    }
-    window.pftScWl = function () {
-        var o = stageObj();
-        o.layers.wl = o.layers.wl ? 0 : 1;
-        saveStageRaw(o);
-        document.removeEventListener('click', wlOutside, true);
-        if (o.layers.wl) {
-            // capture: клики по холсту глушатся движком — снаружи всё равно услышим
-            setTimeout(function () { document.addEventListener('click', wlOutside, true); }, 0);
-        }
-        wlSync();
-    };
-    var wlData = {};   // ticker -> {last, d, closes[]} | 'busy' | 'err'
-    var wlUid = {};    // ticker -> uid брокера (для загрузки в сцену)
-    function wlLoad(tk) {
-        if (wlData[tk]) return;
-        wlData[tk] = 'busy';
-        var from = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
-        // через прокси (window.issUrl из core.js): прямой ISS у части пользователей режется
-        var issU = 'https://iss.moex.com/iss/engines/stock/markets/shares/securities/' + encodeURIComponent(tk) +
-            '/candles.json?iss.meta=off&interval=24&from=' + from;
-        fetch(window.issUrl ? window.issUrl(issU) : issU, { credentials: 'omit' })
-            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
-            .then(function (j) {
-                var cd = j && j.candles, cols = (cd && cd.columns) || [], data = (cd && cd.data) || [];
-                var iC = cols.indexOf('close');
-                var closes = iC < 0 ? [] : data.map(function (r2) { return +r2[iC] || 0; })
-                    .filter(function (v) { return v > 0; });
-                if (closes.length < 2) { wlData[tk] = 'err'; wlPaint(); return; }
-                wlData[tk] = {
-                    last: closes[closes.length - 1],
-                    d: (closes[closes.length - 1] / closes[closes.length - 2] - 1) * 100,
-                    closes: closes.slice(-30)
-                };
-                wlPaint();
-            }, function () { wlData[tk] = 'err'; wlPaint(); })
-            .catch(function () { wlData[tk] = 'err'; wlPaint(); });
-    }
-    // спарклайны в рейке жили один раунд (владелец 2026-07-31: «убрать графики,
-    // привести Мои/Расчёт к одинаковому отображению») — обе вкладки рисуют
-    // мокапную одноэтажную строку .wl-i: тикер и число
-    // Рейка F знает два режима: «Избранное» (стор stk_fav_v1) и «Список» —
-    // все бумаги из таблицы вкладки «Расчёт» (глобали bonds/echelonTableData,
-    // загруженные data.js): акции с потенциалом и эшелоном, облигации с
-    // доходностью. Режим персистится, тумблер живёт в шапке панели.
-    var WL_MODE_KEY = 'bts_wl_mode';
-    var wlMode = (function () {
-        try { return localStorage.getItem(WL_MODE_KEY) === 'all' ? 'all' : 'fav'; }
-        catch (e) { return 'fav'; }
-    })();
-    window.pftScWlMode = function (m) {
-        m = (m === 'all') ? 'all' : 'fav';
-        if (wlMode === m) return;
-        wlMode = m;
-        try { localStorage.setItem(WL_MODE_KEY, m); } catch (e) {}
-        wlPaint();
-    };
-    // ВНИМАНИЕ: класс .wl-h в мокапе занят ПОДПИСЬЮ РАЗДЕЛА («ОТМЕЧЕНО ЗВЕЗДОЙ»,
-    // капс-моно 8px), а не шапкой рейки — у нас он стоял на шапке и ломал сверку.
-    // Шапка теперь .wl-top, подпись раздела — .wl-h, как в мокапе.
-    // ШАПКА РЕЙКИ = ровно мокап (владелец 2026-07-31): .wl-tabs первым узлом,
-    // без обёртки .wl-top и без ✕ — закрывают звезда ★ и клик мимо (wlOutside)
-    function wlHeadHtml() {
-        return '<div class="wl-tabs" role="tablist" aria-label="Что показывать в рейке">' +
-            '<b class="' + (wlMode === 'fav' ? 'on' : '') + '" role="tab" tabindex="0" ' +
-                'aria-selected="' + (wlMode === 'fav') + '" onclick="pftScWlMode(\'fav\')">Мои</b>' +
-            '<b class="' + (wlMode === 'all' ? 'on' : '') + '" role="tab" tabindex="0" ' +
-                'aria-selected="' + (wlMode === 'all') + '" onclick="pftScWlMode(\'all\')">Расчёт</b>' +
-        '</div>';
-    }
-    // подпись раздела рейки — та же, что в мокапе: тихий капс над списком
-    function wlCapHtml(t) { return '<span class="wl-h">' + t + '</span>'; }   // = .wl-h мокапа
-    function scnWlHtml() {
-        if (!wlOn()) return '';
-        return wlHeadHtml() + (wlMode === 'all' ? scnWlAllHtml() : scnWlFavHtml());
-    }
-    function scnWlFavHtml() {
-        var favs = wlList().slice(0, 9);
-        var s = S(sxSlot());
-        if (!favs.length) {
-            return '<div class="wl-scroll"><div class="wl-none">Пока пусто. Отметьте бумагу звездой рядом с её названием, ' +
-                'и она появится здесь, на клавишах 1–9.</div></div>';
-        }
-        var rows = favs.map(function (tk, i) {
-            wlLoad(tk);
-            var d = wlData[tk];
-            var nm = '';
-            try { var c = window.stkFindCompany && window.stkFindCompany(tk); nm = (c && (c.name || c['Компания'])) || ''; } catch (e) {}
-            var on = s.meta && s.meta.ticker === tk;
-            var right = '';
-            if (d && d !== 'busy' && d !== 'err') {
-                var up = d.d >= 0;
-                right = '<em class="' + (up ? 'pos' : 'neg') + '">' + (up ? '+' : '−') +
-                    Math.abs(d.d).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' %</em>';
-            } else if (d === 'err') right = '<em>—</em>';
-            // СТРОКА МОКАПА (.wl-i) — одноэтажная, РОВНО как в «Расчёте»
-            // (владелец 2026-07-31): тикер и дневная дельта; цена и имя
-            // компании — в подсказке, клавиша-цифра — тоже
-            var live = d && d !== 'busy' && d !== 'err';
-            return '<div class="wl-i' + (on ? ' on' : '') + '" role="button" tabindex="0" ' +
-                'onclick="pftScWlGo(\'' + jsArg(tk) + '\')" title="' + esc(nm || tk) +
-                (live ? ' · ' + d.last.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽' : '') +
-                ' — график, стакан и заявка; клавиша ' + (i + 1) + '">' +
-                esc(tk) + right + '</div>';
-        }).join('');
-        // подвала-абзаца в мокапе нет: он занимал четверть рейки. Правило про
-        // звезду и клавиши переехало в подсказку самой рейки (title у заголовка).
-        return '<div class="wl-scroll">' + wlCapHtml('Отмечено звездой') + rows + '</div>';
-    }
-    // «Список»: акции и облигации из таблицы вкладки «Расчёт». data.js кладёт
-    // их в глобали echelonTableData ([[I],[II],[III],[IV]], элемент {t,n,target})
-    // и bonds ({t,n,p,y}); ссылаемся по имени (typeof-гард — таблица может ещё
-    // грузиться, тогда короткий поллинг, как в блоке ребаланса дашборда).
-    var WL_ECH_ROMAN = ['I', 'II', 'III', 'IV'];
-    var WL_ECH_NAME = ['Надёжные', 'Стабильные', 'Рисковые', 'Венчурные'];
-    // число из ячейки таблицы («390», «8 200», «13,8%», «—») → Number|null
-    function wlNum(s) {
-        if (s == null) return null;
-        var m = String(s).replace(/\s/g, '').replace(',', '.').match(/-?\d+(\.\d+)?/);
-        return m ? parseFloat(m[0]) : null;
-    }
-    // градация зелёного ПО ВЕЛИЧИНЕ: ранжируем значения внутри секции и
-    // раскидываем по 5 ступеням (0 — меньше всех, 4 — больше всех), чтобы цвет
-    // сразу подсказывал, где потенциал/доходность выше. Ранг, а не min-max —
-    // тогда выбросы (дорогая бумага) не схлопывают палитру остальных.
-    function wlGreenTiers(vals) {
-        var idx = [];
-        vals.forEach(function (v, i) { if (v != null && isFinite(v)) idx.push({ v: v, i: i }); });
-        idx.sort(function (a, b) { return a.v - b.v; });
-        var n = idx.length, out = vals.map(function () { return null; });
-        idx.forEach(function (o, rank) {
-            out[o.i] = n > 1 ? Math.round(rank / (n - 1) * 4) : 4;
-        });
-        return out;
-    }
-    var wlAllTries = 0;
-    function wlAllRetry() {
-        if (wlAllTries >= 8) return;
-        wlAllTries++;
-        setTimeout(function () { if (wlOn() && wlMode === 'all') wlPaint(); }, 700);
-    }
-    function scnWlAllHtml() {
-        var haveS = (typeof echelonTableData !== 'undefined') && echelonTableData &&
-            echelonTableData.some(function (c) { return c && c.length; });
-        var haveB = (typeof bonds !== 'undefined') && bonds && bonds.length;
-        if (!haveS && !haveB) {
-            wlAllRetry();
-            return '<div class="wl-scroll"><div class="wl-none">Загрузка списка из таблицы «Расчёта»…</div></div>';
-        }
-        wlAllTries = 0;
-        var stockRows = '';
-        if (haveS) {
-            // плоский список акций в порядке эшелонов + сквозные ступени зелёного
-            // по потенциалу (ранг по всему списку — цвет сравним между эшелонами)
-            var st = [];
-            echelonTableData.forEach(function (col, ci) {
-                (col || []).forEach(function (a) { if (a && a.t) st.push({ a: a, ci: ci }); });
-            });
-            var stTiers = wlGreenTiers(st.map(function (x) { return wlNum(x.a.target); }));
-            // эшелон вынесен в подзаголовок группы — в строках слева больше нет
-            // значка (владелец: бейджи съедали место), имя занимает всю ширину
-            var byEch = [[], [], [], []];
-            st.forEach(function (x, i) { byEch[x.ci].push({ a: x.a, tier: stTiers[i] }); });
-            var parts = [];
-            byEch.forEach(function (group, ci) {
-                if (!group.length) return;
-                parts.push(wlCapHtml(WL_ECH_ROMAN[ci] + ' эшелон · ' + WL_ECH_NAME[ci]));
-                group.forEach(function (g) {
-                    var a = g.a;
-                    var raw = (a.target == null) ? '' : String(a.target).replace(/\s*₽/, '').trim();
-                    var pot = (raw && raw !== '—')
-                        ? '<b class="wlg' + (g.tier == null ? 2 : g.tier) + '">' + esc(raw) + '</b>'
-                        : '<i class="mut">—</i>';
-                    // строка мокапа: тикер и число, имя компании — в подсказку
-                    parts.push('<div class="wl-i" role="button" tabindex="0" ' +
-                        'onclick="pftScWlGo(\'' + jsArg(a.t) + '\')" title="' + esc(a.n || a.t) + ' — в сцену">' +
-                        esc(a.t) + '<em class="pos">' + pot + '</em></div>');
-                });
-            });
-            stockRows = parts.join('');
-        }
-        var bondRows = '';
-        if (haveB) {
-            var bd = bonds.filter(function (b) { return b && b.t; });
-            var bdTiers = wlGreenTiers(bd.map(function (b) { return wlNum(b.y); }));
-            bondRows = bd.map(function (b, i) {
-                var y = (b.y != null && String(b.y) !== '') ? String(b.y).trim() : '—';
-                var yv = (y !== '—')
-                    ? '<b class="wlg' + (bdTiers[i] == null ? 2 : bdTiers[i]) + '">' + esc(y) + '</b>'
-                    : '<i class="mut">—</i>';
-                // у облигации мокап ставит метку класса маленькой плашкой .wl-i i
-                return '<div class="wl-i" role="button" tabindex="0" ' +
-                    'onclick="pftScWlGo(\'' + jsArg(b.t) + '\')" title="' + esc(b.n || b.t) + ' — в сцену">' +
-                    '<i>ОФЗ</i>' + esc(String(b.n || b.t).replace(/^ОФЗ\s*/i, '')) +
-                    '<em class="pos">' + yv + '</em></div>';
-            }).join('');
-        }
-        return '<div class="wl-scroll">' +
-            wlCapHtml('Акции · потенциал') +
-            (stockRows || '<div class="wl-none">нет данных</div>') +
-            wlCapHtml('Облигации · доходность') +
-            (bondRows || '<div class="wl-none">нет данных</div>') +
-        '</div>';
-    }
-    // звезда в шапке бумаги: тумблер того же стора stk_fav_v1 (через терминал
-    // «Рынка», если он уже загружен — его state не должен разъехаться)
-    window.pftScFavTgl = function () {
-        var s = S(sxSlot()), tk = s.meta && s.meta.ticker;
-        if (!tk) return;
-        var on;
-        if (typeof window.stkToggleFav === 'function') on = window.stkToggleFav(tk);
-        else {
-            var list = wlList(), at = list.indexOf(tk);
-            if (at === -1) { list.push(tk); on = true; }
-            else { list.splice(at, 1); on = false; }
-            try { localStorage.setItem('stk_fav_v1', JSON.stringify(list)); } catch (e) {}
-        }
-        toast(on ? tk + ' — в «Избранном»: рейка F, клавиши 1–9, Портфели и «Рынок»'
-                 : tk + ' убрана из «Избранного»');
-        scnSet('btScnHead', scnHeadHtml(s));
-        wlPaint();
-    };
-    function wlPaint() {
-        if (sceneLive()) scnSet('btScnWl', scnWlHtml());
-    }
-    // клик или цифра: тикер превращается в uid брокера один раз, дальше кэш
-    window.pftScWlGo = function (tk) {
-        // мгновенный отклик по УЖЕ активной бумаге: грузить нечего — просто
-        // раскрыть сплит (раньше клик по ней выглядел как «не работает»)
-        var cur = S(sxSlot());
-        if (cur.meta && cur.meta.ticker === tk) {
-            if (scnTktView() !== 'split') window.pftScTkt('split');
-            return;
-        }
-        function go(uid) {
-            // из рейки открывается ВСЁ сразу — график, стакан и заявка
-            // (владелец 2026-07-31): вид тикета принудительно «Сплит»
-            var o = stageObj();
-            if (o.layers.tktView !== 'split') { o.layers.tktView = 'split'; saveStageRaw(o); }
-            loadInstrument(sxSlot(), uid, function () {
-                simpleSum = ''; scnUnit = '';
-                scnActive = sxSlot();
-                // рейка ОСТАЁТСЯ (владелец 2026-07-24: листать избранное можно
-                // подряд; закрывает только клик вне рейки — wlOutside)
-                if (PF.renderNoAnim) PF.renderNoAnim();
-                scnKResizeSoon();   // смена бумаги при открытой рейке: холст по месту
-            });
-        }
-        if (wlUid[tk]) { go(wlUid[tk]); return; }
-        PF.pftFindInstruments(tk).then(function (list) {
-            var hit = null;
-            (list || []).forEach(function (p) {
-                if (!hit && String(p.ticker).toUpperCase() === String(tk).toUpperCase()) hit = p;
-            });
-            hit = hit || (list && list[0]);
-            if (!hit || !hit.uid) { toast('Бумага ' + tk + ' у брокера не нашлась', true); return; }
-            wlUid[tk] = hit.uid;
-            go(hit.uid);
-        }).catch(function () { toast('Бумага ' + tk + ' у брокера не нашлась', true); });
-    };
-
     var scnFindTarget = 0;   // слот, куда поиск положит бумагу (0 = активный)
     // свечи — дефолт сцены; линия — тот же график другим стилем
     function candlesOn() {
@@ -7209,7 +7690,7 @@
     //   home      последняя свеча на своём месте, а не пролистана
     //   lv, at    уровни справа и их места в текущем кадре; drag — линия в руке
     var K = { chart: null, host: null, uid: '', iv: '', per: '', gen: 0, last: null, from: 0, wait: 0,
-        gap: 90, home: 1, touched: 0, lv: [], cmpLv: [], at: {}, els: {}, rev: 0, n: 0 };
+        gap: 90, sc: 0, home: 1, touched: 0, lv: [], cmpLv: [], at: {}, els: {}, rev: 0, n: 0 };
     // Цена от тысячи рублей: ширину плашки на оси движок меряет без пробела между
     // разрядами, и «6 842,50» вылезала на свечи. Добавляем этот пробел сами
     function scnKWide() { return sxPrice(S(sxSlot())) >= 1000; }
@@ -8051,30 +8532,60 @@
         scnGapPaint(ax);
         scnKCmp(ax);
         scnKPlace(ax);
+        scnKAxR(ax);
         if (K.cr) { scnKOhlc(K.cr); scnKCross(K.cr); }   // курсор стоит, а шкала сменилась
         if (!K.touched && Math.abs(b.width - K.fitW) > 5) scnKFitSoon();   // колонка стала шире или уже
     }
-    // РАСКЛАДКА ПЛАШЕК. Последняя цена стоит ровно на своей линии, остальные
-    // раздвигаются от неё вверх и вниз, не ближе 26 px. Не помещаются — шаг меньше
+    // ШКАЛА СПРАВА (владелец 2026-12-29): те же числа, что слева, — у того края, где
+    // стоят последние свечи. Последняя цена живёт на ней, плашки заявок — левее.
+    // Узкому графику вторая шкала не по карману: там всё как раньше
+    function scnKSc(W) { return W < 560 ? 0 : scnKWide() ? 74 : 62; }
+    function scnKAxR(ax) {
+        var cv = dq('btScnAxCv'), mask = K.sc ? 'linear-gradient(to left, transparent ' + K.sc + 'px, #000 ' + K.sc + 'px)' : '';
+        if (!cv) return;
+        // под числами ни сетки, ни свечей: холст движка там прозрачен
+        if (K.maskSc !== mask) { K.maskSc = mask; K.host.style.webkitMaskImage = K.host.style.maskImage = mask; }
+        cv.style.display = K.sc ? '' : 'none';
+        if (!K.sc) return;
+        var ctx = scnKCanvas(cv, ax), night = sceneNight(), x = ax.W - K.sc;
+        ctx.fillStyle = night ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)';
+        ctx.fillRect(x, 0, 1, cv.clientHeight - 26);
+        ctx.fillStyle = night ? '#9aa7bb' : '#5f6d84';
+        ctx.font = '13px ' + (getComputedStyle(dq('btScene')).getPropertyValue('--font-ui') || 'sans-serif');
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        K.chart.getYAxes({ paneId: 'candle_pane' })[0].getTicks().forEach(function (t) {
+            var y = ax.y(+t.value);
+            if (t.text && y > 8 && y < ax.H - 6) ctx.fillText(t.text, ax.W - 6, y);
+        });
+    }
+    // РАСКЛАДКА ПЛАШЕК. Последняя цена стоит ровно на своей линии: на шкале справа, а
+    // если шкалы нет — в общей колонке, и остальные раздвигаются от неё вверх и вниз,
+    // не ближе 26 px. Не помещаются — шаг меньше
     var K_STEP = 26;
     function scnKPlace(ax) {
         var layer = dq('btScnOrdT'), s = S(sxSlot()), d = K.drag, changed = false, seen = {};
         if (!layer) return;
+        var T0 = 13, B0 = ax.H - 12, i, n, at = 0, own = null, sc = scnKSc(ax.W);
+        if (sc !== K.sc) { K.sc = sc; layer.style.setProperty('--sc', sc ? sc + 6 + 'px' : '0px'); requestAnimationFrame(scnKGap); }
         var lv = K.lv.concat(K.cmpLv).map(function (l) {
             var px = d && d.px > 0 && d.key === l.key ? d.px : l.px;
             return { l: l, px: px, off: px > ax.hi ? -1 : (px < ax.lo ? 1 : 0) };
         }).sort(function (a, b) { return b.px - a.px; });
-        var T0 = 13, B0 = ax.H - 12, i, n = lv.length, at = 0;
-        lv.forEach(function (z, k) {
+        lv.forEach(function (z) {
             z.y = z.off ? (z.off < 0 ? T0 + 3 : B0) : ax.y(z.px);
             z.ty = z.y;
-            if (z.l.key === 'last') at = k;
+            if (z.l.key === 'last') own = z;
         });
+        // на своей шкале последняя цена соседей не двигает
+        if (sc && own) lv = lv.filter(function (z) { return z !== own; });
+        n = lv.length;
+        at = own && !sc ? lv.indexOf(own) : n >> 1;
         var step = Math.min(K_STEP, n > 1 ? (B0 - T0) / (n - 1) : K_STEP), m = B0;
         for (i = at + 1; i < n; i++) lv[i].ty = Math.max(lv[i].ty, lv[i - 1].ty + step);
         for (i = at - 1; i >= 0; i--) lv[i].ty = Math.min(lv[i].ty, lv[i + 1].ty - step);
         for (i = n - 1; i >= 0; i--) { lv[i].ty = Math.min(lv[i].ty, m); m = lv[i].ty - step; }
         for (i = 0, m = T0; i < n; i++) { lv[i].ty = Math.max(lv[i].ty, m); m = lv[i].ty + step; }
+        if (sc && own) lv.push(own);
         K.at = {};
         var slim = ax.W < 560;   // узкий график: подписи без количества
         lv.forEach(function (z) {
@@ -8128,9 +8639,10 @@
     function scnKGap() {
         var layer = dq('btScnOrdT'), w = 0;
         if (!layer || !K.chart) return;
-        Object.keys(K.els).forEach(function (k) { w = Math.max(w, K.els[k].offsetWidth); });
-        var g = Math.ceil((w + 30) / 10) * 10;
-        if (!w || (g <= K.gap && g > K.gap - 20)) return;
+        Object.keys(K.els).forEach(function (k) { if (k !== 'last' || !K.sc) w = Math.max(w, K.els[k].offsetWidth); });
+        if (!Object.keys(K.els).length) return;
+        var g = Math.ceil(((w ? w + 30 : 8) + (K.sc ? K.sc + 6 : 0)) / 10) * 10;
+        if ((g <= K.gap && g > K.gap - 20)) return;
         K.gap = g;
         if (!K.touched) scnKFit(); else if (K.home) scnKHome();
         scnKTouch();
@@ -8145,7 +8657,7 @@
             var z = K.at[l.key], R0 = ax.W - K.gap;
             if (!z || z.off || !(l.x0 < R0 + 12)) return;
             c.strokeStyle = l.c;
-            c.beginPath(); c.moveTo(l.x0, z.y); c.lineTo(R0, z.y); c.lineTo(R0 + 12, z.ty); c.lineTo(ax.W - 6, z.ty); c.stroke();
+            c.beginPath(); c.moveTo(l.x0, z.y); c.lineTo(R0, z.y); c.lineTo(R0 + 12, z.ty); c.lineTo(ax.W - K.sc - 6, z.ty); c.stroke();
         });
         c.restore();
     }
@@ -8170,7 +8682,8 @@
         reg('btLevel', function (o) {
             var z = K.at[o.overlay.extendData], W = o.bounding.width, R0 = W - K.gap;
             if (!z || z.off) return [];
-            return [{ type: 'line', attrs: { coordinates: [{ x: 0, y: z.y }, { x: R0, y: z.y }, { x: R0 + 12, y: z.ty }, { x: W - 6, y: z.ty }] } }];
+            if (K.sc && o.overlay.extendData === 'last') return [{ type: 'line', attrs: { coordinates: [{ x: 0, y: z.y }, { x: W - K.sc, y: z.y }] } }];
+            return [{ type: 'line', attrs: { coordinates: [{ x: 0, y: z.y }, { x: R0, y: z.y }, { x: R0 + 12, y: z.ty }, { x: W - K.sc - 6, y: z.ty }] } }];
         });
         // метка своего исполнения (владелец 2026-07-23, мокап «сделки на
         // графике»): покупка — ▲ под точкой сделки, продажа — ▼ над ней,
@@ -8248,7 +8761,7 @@
         if (!el || !K.chart) return;
         // у чужой плашки свою не рисуем: из-под неё торчал бы краешек. Цена курсора
         // при этом видна слева, на оси
-        var busy = d && Object.keys(K.at).some(function (k) { return Math.abs(K.at[k].ty - d.y) < 23; });
+        var busy = d && Object.keys(K.at).some(function (k) { return (!K.sc || k === 'last') && Math.abs(K.at[k].ty - d.y) < 23; });
         if (ax && !busy && !K.wait && d && d.paneId === 'candle_pane' && isFinite(d.y)) {
             var v = ax.hi - d.y / ax.H * (ax.hi - ax.lo);
             if (v > 0) html = '<span class="px-tag r acc-ink" style="top:' + Math.round(d.y) + 'px">' + fmtPx(v, S(sxSlot())) + '</span>';
@@ -8291,6 +8804,7 @@
         px = +px;
         var n = sxSlot(), s = S(n);
         if (!(px > 0) || !s.meta || inRp(s)) return;
+        fvShut(1);
         if (kindOf(s) === 'market') s.kind = 'limit';
         s.price = String(scnSnap(px, s));
         s.pxSeed = false;
@@ -8330,6 +8844,7 @@
     // уровня» — только ЗАЖАТЬ И ПРОТЯНУТЬ по строкам своей стороны.
     window.pftScRowOrder = function (side, px) {
         var n = sxSlot(), s = S(n);
+        fvShut(1);
         scnSweepClear();
         // число в поле относилось к другой стороне: рубли покупки не лоты продажи
         if (s.side !== (side === 'bid' ? 'buy' : 'sell')) { simpleSum = ''; scnUnit = ''; }
@@ -8345,6 +8860,7 @@
     window.pftScSweepTo = function (side, px) {
         var n = sxSlot(), s = S(n);
         var sw = scnSweepCalc(s, side, px);
+        fvShut(1);
         scnSweep = { uid: s.uid, side: side, px: px };
         // сторона + лимит по краю пути + объём ЛОТАМИ пути, в той единице, что сейчас
         // выбрана (владелец 2026-12-28): сумма-нетто без комиссии теряла лот-другой,
@@ -8918,7 +9434,7 @@
             '<td>' + o.kind + '</td><td class="n"><b>' + (o.px > 0 ? dkPx(o.px, o.uid) : '—') + '</b></td>' +
             '<td class="n"><b>' + q(o.req - o.done) + '</b></td>' +
             '<td class="o">' + (o.stop ? 'ждёт цены' : q(o.done) + ' из ' + q(o.req)) + '</td>' +
-            '<td><span class="dk-st">' + (o.done > 0 ? 'Частично' : 'Активна') + '</span></td>' +
+            '<td><span class="dk-st' + (o.done > 0 ? ' part' : '') + '">' + (o.done > 0 ? 'Частично' : 'Активна') + '</span></td>' +
             '<td class="n"><button type="button" class="dk-x" onclick="' + o.off + '">Отменить</button></td></tr>';
     }
     function dockOrders() {
@@ -8982,19 +9498,22 @@
     }
     function dockAlerts() {
         if (!ALERTS.length) return dkNote('Алертов нет. Колокольчик в шапке бумаги следит за ценой.', 'Поставить алерт', 'event.stopPropagation(); pftScBell()');
-        return dkTable('al', [['Бумага'], ['Условие'], ['Цена', 'n'], ['Статус'], ['<span class="n-sr">Действие</span>']], ALERTS.map(function (a, i) {
-            return '<tr><td>' + dkTk(a.uid, a.ticker) + '</td><td>' + (a.dir === 'up' ? 'выше' : 'ниже') + '</td>' +
-                '<td class="n"><b>' + dkPx(a.px, a.uid) + '</b></td>' +
-                '<td><span class="dk-st" title="Сработает один раз">ждёт цены</span></td>' +
+        return dkTable('al', [['Бумага'], ['Сообщить, когда'], ['Сейчас', 'n'], ['Осталось', 'n'], ['<span class="n-sr">Действие</span>']], ALERTS.map(function (a, i) {
+            var now = a.uid === S(sxSlot()).uid ? sxPrice(S(sxSlot())) : (fvP[a.uid] || {}).px || 0, d = now > 0 ? Math.abs(a.px / now - 1) * 100 : null;
+            return '<tr><td>' + dkTk(a.uid, a.ticker) + '</td><td title="Сработает один раз">цена ' + (a.dir === 'up' ? 'поднимется до ' : 'опустится до ') + '<b>' + dkPx(a.px, a.uid) + '</b></td>' +
+                '<td class="n">' + (now > 0 ? dkPx(now, a.uid) : '…') + '</td>' +
+                '<td class="n' + (d !== null && d < 0.5 ? ' nr' : '') + '">' + (d === null ? '…' : fmtN(d, 1) + ' %') + '</td>' +
                 '<td class="n"><button type="button" class="dk-x" onclick="pftScAlertDrop(' + i + ')">Убрать</button></td></tr>';
         }));
     }
     // из пустого списка — сразу к делу: лимитная заявка или поле суммы
     window.pftScDockLim = function () {
+        fvShut();
         if (scnTktView() === 'depth') window.pftScTkt('deal');
         window.pftScKind(1);   // переключит на лимит и сфокусирует поле цены
     };
     window.pftScDockBuy = function () {
+        fvShut();
         if (scnTktView() === 'depth') window.pftScTkt('deal');
         var i = dq('btSxSum'); if (i) try { i.focus(); } catch (e) {}
     };
@@ -9198,6 +9717,7 @@
             // ниже кнопки — ничего: приглашение заканчивается действием
             // (владелец 2026-07-23, шпаргалка из трёх строк удалена)
             '<button type="button" onclick="pftFsSearch()">' + IC_LENS + '<span>Найти первую бумагу</span><kbd>⌘K</kbd></button>' +
+            '<button type="button" onclick="pftScWl()">' + IC_STAR + '<span>Выбрать из избранного</span><kbd>F</kbd></button>' +
         '</div>';
     }
     // ФОНОВЫЙ рендер «Портфелей» (пришли котировки избранного, новости, выплаты) сцену
@@ -9221,15 +9741,10 @@
         var n = sxSlot(), s = S(n);
         var tktVw = RP ? 'deal' : scnTktView();
         // РАСКЛАДКА: сцена — ПОТОК, а не слои друг на друге. Верхняя строка · тело (график |
-        // избранное | стакан с заявкой) · нижняя полоса. Списки и «Счёт» открываются
+        // стакан с заявкой) · нижняя полоса. Списки и «Счёт» открываются
         // этажом под графиком и поджимают только его; колонка стакана и заявки держит
         // полную высоту тела, кнопка сделки не сдвигается
-        // «ИЗБРАННОЕ» — В ПРАВОЙ ЧАСТИ (идея владельца 2026-07-31): рейка стоит
-        // МЕЖДУ графиком и колонкой заявки, а не у левого края. Так все
-        // выдвижные панели (рейка, стакан сплита, счёт) живут справа одним
-        // семейством, место им уступает всегда график, а заявка не сдвигается
-        // ни на пиксель. Кнопка ★ — в правом кластере строки среды, над местом,
-        // где рейка появляется
+        // избранное занимает место заявки в той же колонке (владелец 2026-12-29)
         var body = s.meta
             ? '<div class="bts-body">' +
                   '<div class="bts-main">' +
@@ -9239,7 +9754,6 @@
                           : '<div class="n-low"><div class="dock" id="btScnDock">' + scnDockHtml() + '</div>' +
                             '<div class="acct" id="btScnAcct">' + scnAcctHtml() + '</div></div>') +
                   '</div>' +
-                  '<aside class="bts-wl" id="btScnWl">' + scnWlHtml() + '</aside>' +
                   '<div class="tkt-col">' +
                       '<aside class="tkt' + (tktVw === 'split' ? ' tkt-x2' : '') + '" id="btScnTicket">' +
                           scnTicketHtml(n) + '</aside>' +
@@ -9247,13 +9761,15 @@
               '</div>'
             : '<div class="bts-body">' +
                   scnHelloHtml() +
-                  '<aside class="bts-wl" id="btScnWl">' + scnWlHtml() + '</aside>' +
+                  // бумаги ещё нет — её можно выбрать и из избранного
+                  (fvOn() ? '<div class="tkt-col"><aside class="tkt"><div class="tkt-sub tkt-sub-deal">' +
+                      '<div class="tkt-h"><b class="tkt-title">Избранное</b>' + fvBtnHtml() + '</div>' + fvShellHtml() + '</div></aside></div>' : '') +
               '</div>';
         // реплей: полосы позиций нет (живой брокер спит), вместо ростка планка плёнки,
         // «Счёт» закрыт — его данные из настоящего, не из прошлого
         return '<div class="bts' + (sceneNight() ? ' night' : '') + '" id="btScene" data-stage="start" ' +
             'data-tkt="' + tktVw + '" data-deck="' + (!RP && st.layers.deck ? 1 : 0) + '" ' +
-            'data-acct="' + (!RP && st.layers.acct ? 1 : 0) + '" data-wl="' + (st.layers.wl ? 1 : 0) + '">' +
+            'data-acct="' + (!RP && st.layers.acct ? 1 : 0) + '">' +
             envRowHtml() +
             body +
             (RP
@@ -9325,7 +9841,7 @@
         accPaint();
         scnSet('btScnPos', scnPosInner());
         scnSet('btScnAcctW', scnAcctBtnHtml());
-        wlPaint();   // активная строка рейки избранного ходит за бумагой сцены
+        if (fvOn()) fvPaint(); else fvFetch();   // без избранного цены нужны лишь списку алертов
     }
     // баннер обрыва (экран 11): честно называем возраст данных на экране.
     // Уже отправленные заявки живут на бирже и от нашей связи не зависят.
@@ -9406,7 +9922,7 @@
         var z = parseFloat(getComputedStyle(document.body).zoom) || 1;
         var h = (window.innerHeight - el.getBoundingClientRect().top) / z;
         if (h > 480) el.style.height = h + 'px';
-        // Сцена стала ПОТОКОМ (раскладка мокапа): открытая рейка, «Счёт» или
+        // Сцена стала ПОТОКОМ (раскладка мокапа): открытый «Счёт» или
         // росток теперь МЕНЯЮТ ширину и высоту героя, а движок графика сам
         // такого не замечает — холст остался бы прежнего размера в новом окне.
         scnKResizeSoon();
@@ -9494,7 +10010,8 @@
     }
     window.pftSxSide = function (side) {
         var n = sxSlot(), s = S(n), to = side === 'sell' ? 'sell' : 'buy';
-        if (s.side === to) return;
+        if (s.side === to) { fvShut(); return; }
+        fvShut(1);
         s.side = to;
         // единица счёта меняется вместе с задачей — прежнее число тут бессмысленно
         simpleSum = ''; scnUnit = '';
@@ -9945,6 +10462,7 @@
             if (e.key === 'Escape') { e.preventDefault(); scnCf = null; scnTicketRedraw(sxSlot()); }
             return;
         }
+        if (e.key === 'Escape' && scene && !(typing && !t.closest('#btFv')) && fvEsc()) { e.preventDefault(); return; }
         if (e.key === 'Escape') {
             if (typing && t.blur) { t.blur(); e.preventDefault(); }
             return;
@@ -9983,8 +10501,8 @@
             return;
         }
         if (typing) return;                        // в поле клавиши принадлежат полю
-        // рейка избранного (раунд 3): F — открыть/закрыть, цифры 1–9 — бумага
-        // в сцену; работают и при закрытой рейке, бумага в слоте не обязательна
+        // F — избранное, цифры 1–9 — бумага по номеру строки, и при закрытом избранном
+        // тоже. Пока выбирают метку, цифры 1–4 ставят её
         if (scene && e.code === 'KeyF' && !e.shiftKey) {
             e.preventDefault(); window.pftScWl(); return;
         }
@@ -9992,8 +10510,10 @@
             e.preventDefault(); window.pftScInd('GAPS'); return;
         }
         if (scene && /^Digit[1-9]$/.test(e.code)) {
-            var favs = wlList(), fi = +e.code.slice(5) - 1;
-            if (favs[fi]) { e.preventDefault(); window.pftScWlGo(favs[fi]); }
+            var fi = +e.code.slice(5) - 1;
+            if (fvOn() && FV.mp && !FV.mr) { e.preventDefault(); fvMkSet(FV_MK[fi]); return; }
+            var favs = RP ? [] : fvRows();
+            if (favs[fi]) { e.preventDefault(); fvNeed(favs[fi]); window.pftScWlGo(favs[fi]); }
             return;
         }
         var n = scene ? sxSlot() : hotSlot, s = S(n);
