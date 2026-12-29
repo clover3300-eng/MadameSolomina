@@ -49,10 +49,12 @@ alter table public.profiles add column if not exists tg_photo_url text;
 create unique index if not exists profiles_telegram_id_uidx
     on public.profiles (telegram_id) where telegram_id is not null;
 
--- Вход через Яндекс ID (2026-12, OAUTH_SETUP.md). Пишет колонку ТОЛЬКО сервер
--- (worker/index.js, service_role); из браузера её не сменить никому, даже
--- админу — см. guard_profile_update(): вписав чужой yandex_id, можно было бы
--- перехватывать чужие входы.
+-- telegram_id и yandex_id решают, чей это вход. Пишет их ТОЛЬКО сервер
+-- (worker/index.js, service_role) после проверки у Telegram и Яндекса. Из
+-- браузера их не сменить никому, даже админу — см. guard_profile_update():
+-- вписав чужой номер, можно было бы перехватывать чужие входы.
+
+-- Вход через Яндекс ID (2026-12, OAUTH_SETUP.md)
 alter table public.profiles add column if not exists yandex_id text;
 
 create unique index if not exists profiles_yandex_id_uidx
@@ -134,19 +136,20 @@ $$;
 
 -- ===== 5. ТРИГГЕРЫ ===========================================
 
--- 5.1 Новый пользователь в auth.users → профиль + событие «register»
+-- 5.1 Новый пользователь в auth.users → профиль + событие «register».
+-- raw_user_meta_data присылает браузер, верить ему можно только в мелочах (имя,
+-- картинка). Номер Telegram отсюда НЕ берём: его впишет сервер.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer
 set search_path = public
 as $$
 begin
-    insert into public.profiles (id, email, name, telegram_id, tg_photo_url)
+    insert into public.profiles (id, email, name, tg_photo_url)
     values (
         new.id,
         new.email,
         coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1)),
-        nullif(new.raw_user_meta_data ->> 'telegram_id', '')::bigint,
         nullif(new.raw_user_meta_data ->> 'avatar_url', '')
     )
     on conflict (id) do nothing;
@@ -182,6 +185,19 @@ create trigger on_auth_user_email_updated
     when (old.email is distinct from new.email)
     execute function public.handle_user_email_updated();
 
+-- Почта в профиле — копия auth.users. До 2026-12-29 её можно было подменить в
+-- своём профиле. Возвращаем настоящую, а подмену пишем в журнал админки:
+-- событие profile_email_restored, в нём видно, какая почта стояла.
+with wrong as (
+    select p.id, p.email as was, u.email as actual
+    from public.profiles p join auth.users u on u.id = p.id
+    where p.email is distinct from u.email
+), fixed as (
+    update public.profiles p set email = w.actual from wrong w where p.id = w.id
+)
+insert into public.app_events (user_id, event, meta)
+select id, 'profile_email_restored', jsonb_build_object('was', was, 'now', actual) from wrong;
+
 -- 5.3 Защита профиля (иерархия ролей user < admin < owner):
 --   · created_at неизменяем;
 --   · владелец через сайт неприкосновенен: его роль и бан не меняет никто
@@ -190,10 +206,10 @@ create trigger on_auth_user_email_updated
 --   · банить/разбанивать админ может только обычных пользователей,
 --     владелец — пользователей и админов;
 --   · нельзя снять роль ПОСЛЕДНЕГО владельца/админа (сервис не осиротеет);
---   · telegram_id меняется ТОЛЬКО через link_telegram()/unlink_telegram()
---     (иначе любой пользователь мог бы вписать себе чужой telegram_id
---     и перехватывать чужие входы через Telegram);
---   · yandex_id из браузера не меняется вовсе — его пишет только сервер.
+--   · email — копия auth.users: меняется только вслед за настоящей сменой
+--     почты (5.2). Иначе в свой профиль вписывают чужую;
+--   · telegram_id и yandex_id пишет только сервер. Браузеру (и админу) можно
+--     одно: отвязать СВОЙ Telegram через unlink_telegram().
 create or replace function public.guard_profile_update()
 returns trigger
 language plpgsql security definer
@@ -237,10 +253,14 @@ begin
         end if;
     end if;
 
+    if auth.uid() is not null and new.email is distinct from old.email then
+        raise exception 'Почта меняется в личном кабинете, с подтверждением по письму';
+    end if;
+
     if auth.uid() is not null
        and new.telegram_id is distinct from old.telegram_id
-       and coalesce(current_setting('app.telegram_link_verified', true), 'false') <> 'true'
-       and not public.is_admin() then
+       and not (new.telegram_id is null
+                and coalesce(current_setting('app.telegram_unlink', true), '') = 'true') then
         raise exception 'Telegram можно привязать только через проверенную привязку в личном кабинете';
     end if;
 
@@ -304,11 +324,12 @@ create policy profiles_update on public.profiles
     with check (id = auth.uid() or public.is_admin());
 
 -- страховка на случай, если триггер не создал профиль
--- (yandex_id пишет только сервер — и при вставке тоже)
+-- (роль, бан и номера для входа себе при этом не назначить)
 drop policy if exists profiles_insert on public.profiles;
 create policy profiles_insert on public.profiles
     for insert to authenticated
-    with check (id = auth.uid() and yandex_id is null);
+    with check (id = auth.uid() and role = 'user' and not banned
+                and telegram_id is null and yandex_id is null);
 
 -- --- user_data ---
 drop policy if exists user_data_select on public.user_data;
@@ -345,45 +366,35 @@ create policy app_events_insert on public.app_events
     with check (user_id = auth.uid() and not public.is_banned());
 
 
--- ===== 7. ПРИВЯЗКА TELEGRAM К СУЩЕСТВУЮЩЕМУ АККАУНТУ =========
--- Используются из личного кабинета сайта (window.supa.linkTelegram/
--- unlinkTelegram), когда пользователь УЖЕ вошёл под email — привязывают
--- его подтверждённый Telegram-id к текущему аккаунту, дальше кнопка
--- «Войти через Telegram» заходит именно в него, а не заводит отдельный.
--- set_config('app.telegram_link_verified', 'true', true) — «пропуск»
--- для guard_profile_update() выше, действует только внутри этой функции.
-
--- старая однопараметровая версия мешала бы новой (двусмысленность вызова)
+-- ===== 7. TELEGRAM: ОТВЯЗКА ОТ АККАУНТА ======================
+-- ПРИВЯЗЫВАЕТ сервер (POST /api/telegram-auth, link: true): он проверяет подпись
+-- Telegram и сам пишет telegram_id. Прежняя функция link_telegram() верила
+-- номеру из браузера, поэтому её больше нет.
 drop function if exists public.link_telegram(bigint);
+drop function if exists public.link_telegram(bigint, text);
 
-create or replace function public.link_telegram(p_telegram_id bigint, p_photo_url text default null)
-returns void
-language plpgsql security definer
-set search_path = public
-as $$
+-- Служебные адреса (…@telegram.mstelegram.local) раньше были предсказуемы, и
+-- такой аккаунт можно было занять обычной регистрацией с паролем. У настоящих
+-- пароля нет: в них входят через Telegram. Поэтому пароль снимаем у всех, а
+-- сессии закрываем только открытые паролем — вошедших через Telegram не выкинет.
+do $$
 begin
-    if auth.uid() is null then
-        raise exception 'Нужно быть авторизованным';
-    end if;
-
-    if exists (
-        select 1 from public.profiles
-        where telegram_id = p_telegram_id and id <> auth.uid()
-    ) then
-        raise exception 'Этот Telegram-аккаунт уже привязан к другому пользователю';
-    end if;
-
-    perform set_config('app.telegram_link_verified', 'true', true);
-    update public.profiles
-       set telegram_id  = p_telegram_id,
-           tg_photo_url = coalesce(p_photo_url, tg_photo_url)
-     where id = auth.uid();
-    perform set_config('app.telegram_link_verified', 'false', true);
+    delete from auth.sessions s
+     using auth.users u, auth.mfa_amr_claims c
+     where s.user_id = u.id and c.session_id = s.id
+       and c.authentication_method = 'password'
+       and u.email like '%.mstelegram.local';
+    update auth.users set encrypted_password = null
+     where email like '%.mstelegram.local' and encrypted_password is not null;
+exception when insufficient_privilege or undefined_table or undefined_column then
+    -- не роняем из-за этого всю схему, но и не молчим: видно в журнале админки
+    insert into public.app_events (event, meta)
+    values ('tech_accounts_not_cleaned', jsonb_build_object('error', sqlerrm));
 end;
 $$;
 
-grant execute on function public.link_telegram(bigint, text) to authenticated;
-
+-- set_config('app.telegram_unlink', …) — пропуск для guard_profile_update(),
+-- действует только внутри этой функции.
 create or replace function public.unlink_telegram()
 returns void
 language plpgsql security definer
@@ -394,9 +405,9 @@ begin
         raise exception 'Нужно быть авторизованным';
     end if;
 
-    perform set_config('app.telegram_link_verified', 'true', true);
+    perform set_config('app.telegram_unlink', 'true', true);
     update public.profiles set telegram_id = null, tg_photo_url = null where id = auth.uid();
-    perform set_config('app.telegram_link_verified', 'false', true);
+    perform set_config('app.telegram_unlink', 'false', true);
 end;
 $$;
 

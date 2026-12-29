@@ -224,12 +224,14 @@
         });
     }
 
-    function callTelegramAuth(payload) {
+    function callTelegramAuth(payload, token) {
+        var headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = 'Bearer ' + token;
         return fetch('/api/telegram-auth', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             body: JSON.stringify(payload)
-        }).then(function (res) { return res.json(); }, function () {
+        }).then(function (res) { return res.json(); }).catch(function () {
             return { ok: false, error: 'Нет связи с сервером' };
         });
     }
@@ -384,22 +386,22 @@
     };
 
     // Привязка Telegram к уже вошедшему аккаунту (email/пароль) — чтобы
-    // дальше кнопка «Войти через Telegram» заходила именно в него.
+    // дальше кнопка «Войти через Telegram» заходила именно в него. Номер
+    // записывает сервер: он проверяет и подпись Telegram, и нашу сессию.
     function linkTelegram() {
         if (!enabled || !S.session) return Promise.resolve({ ok: false, error: 'Нужно войти в аккаунт' });
         return captureTelegramIdentity().then(function (payload) {
-            payload.verifyOnly = true;
-            return callTelegramAuth(payload).then(function (data) {
+            payload.link = true;
+            // окно Telegram могло провисеть долго — берём токен заново
+            return client.auth.getSession().then(function (res) {
+                var session = res.data && res.data.session;
+                if (!session) return { ok: false, error: 'Нужно войти в аккаунт' };
+                return callTelegramAuth(payload, session.access_token);
+            }).then(function (data) {
                 if (!data || !data.ok) {
-                    return { ok: false, error: (data && data.error) || 'Не удалось подтвердить Telegram' };
+                    return { ok: false, error: (data && data.error) || 'Не удалось привязать Telegram' };
                 }
-                return client.rpc('link_telegram', {
-                    p_telegram_id: data.telegram.id,
-                    p_photo_url: data.telegram.photo_url || null
-                }).then(function (res2) {
-                    if (res2.error) return { ok: false, error: errRu(res2.error) };
-                    return loadProfile().then(function () { return { ok: true, telegram: data.telegram }; });
-                });
+                return loadProfile().then(function () { return { ok: true, telegram: data.telegram }; });
             });
         }, function (err) {
             return { ok: false, error: err.message };

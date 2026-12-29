@@ -142,7 +142,10 @@
         admin_notify:           { t: 'Оповещение',        c: 'adm' },
         admin_notify_del:       { t: 'Оповещение отозвано', c: 'ban' },
         admin_gate:             { t: 'Вкладки: заглушки', c: 'adm' },
-        admin_gate_notify:      { t: 'Рассылка о готовности', c: 'adm' }
+        admin_gate_notify:      { t: 'Рассылка о готовности', c: 'adm' },
+        // пишет supabase/schema.sql при обновлении базы
+        profile_email_restored: { t: 'Почта профиля исправлена', c: 'ban' },
+        tech_accounts_not_cleaned: { t: 'Чистка не удалась', c: 'ban' }
     };
     function evMeta(ev) { return EVENT_META[ev] || { t: ev, c: 'out' }; }
 
