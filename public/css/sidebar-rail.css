@@ -1,1485 +1,668 @@
 /* =====================================================================
-   САЙДБАР «ВЕРСТАК» (мокап Б, dev/mockups/sidebar-rethink-mockups.html)
+   САЙДБАР: ОДНА КОЛОНКА (десктоп, от 1024px)
    =====================================================================
-   Колонка 288px, которая ПЕРЕСТАЛА БЫТЬ СПИСКОМ. Прежний Г1 был
-   оглавлением: второй уровень раскрывался под активным разделом и
-   расталкивал остальные — «Тест» и «Админка» уезжали за нижний край, а
-   позиция раздела зависела от того, где ты сейчас. Здесь наоборот:
-     • шапка: квадрат-марка (клик — обновление страницы) + имя Georgia
-       в одну строку;
-     • КАПИТАЛ и день по всем портфелям (#sbCap) — единственные числа
-       навигации; модель их и раньше считала, а колонка выбрасывала;
-     • разделы — СТРОКИ 44px (#sbNav): все на виду и НИКОГДА не двигаются.
-       Сетка плиток снята в раунде 6: её брали ради экономии высоты, но в
-       разреженной колонке экономии не осталось, а второй язык навигации
-       (плитки поперёк над списком вдоль) остался;
-     • под волосяной чертой — второй уровень активного раздела (#sbCtx)
-       строками 34px с отступом 12px, у «Портфелей» шесть строк и «Ещё»;
-     • подвал: ряд личного — аватар кабинета, звоночек, шестерёнка «Настроек»
-       раздела и лупа поиска (поле раскрывается поверх ряда).
-
-   ЧЕГО ЗДЕСЬ НЕТ НАМЕРЕННО:
-     • аватара, имени, звоночка и переключателя темы в подвале — кабинет,
-       уведомления и тема остаются там, где живут (решение владельца:
-       колонка про деньги и разделы, а не про кабинет);
-     • линии вложенности и отвода-риски у выбранного пункта — вложенность
-       второго уровня несёт ОТСТУП 12px, единственное место в колонке, где
-       левый край намеренно не 18px;
-     • нижней карточки контекста .rbw-ctx из визарда — в сайдбаре это
-       второй «Обзор» под навигацией, а низ колонки она забирала целиком.
+   Сверху вниз: марка и кнопка свёртки, поиск, семь разделов, портфели с
+   доходностью, карточка Академии, строка кабинета. Второго уровня нет: у
+   раздела из нескольких экранов они стоят вкладками на самой странице
+   (#pgTabs внизу файла). Наполняет js/sidebar-ctx.js, поведение —
+   js/sidebar.js.
 
    ДВА СОСТОЯНИЯ, признак — body.sb-rail (ставит js/sidebar.js, а на первом
-   кадре — инлайн-скрипт под <body>):
-     • нет sb-rail — колонка 288px (умолчание);
-     • есть sb-rail — рейка 84px: кружок-иконка с подписью, ни капитала,
-       ни второго уровня. Сюда попадают «свёрнуто» и «Главная» (на
-       манифесте поверх живой карты колонка во всю высоту читалась бы
-       чужой). Сетку разделов рейка НЕ повторяет: в 84px колонка одна,
-       и сетка из одного столбца — это тот же вертикальный список.
+   кадре — инлайн-скрипт под <body>): колонка 276px или рейка 71px с теми же
+   пунктами иконками. На «Главной» сайдбара нет вовсе (css/home-register.css).
 
-   ФАЙЛ ЦЕЛИКОМ В ДЕСКТОПНОЙ МЕДИА: мобильная шторка остаётся прежней
-   (см. css/mobile.css, он идёт последним в каскаде).
+   РАЗМЕРЫ. Страница на десктопе сжата zoom 0.9 (css/desktop-zoom.css): 38px
+   здесь — это 34 видимых пикселя, 15px кегля — 13,5.
+
+   МОБИЛЬНАЯ ШТОРКА остаётся прежней (css/mobile.css, он последний в каскаде):
+   ей принадлежат #sbNav и #sbFoot, а всё новое ниже медиазапроса погашено.
    ===================================================================== */
 
-/* Командная строка, колонка второго уровня и подвал рейки существуют в разметке
-   всегда, но на мобиле их нет: шторка видит прежнюю плоскую структуру —
-   #sbRail отдаёт своих детей родителю через display:contents.
-   ЛОВУШКА ПРОЕКТА: это базовое правило гасит узел НАСМЕРТЬ — внутри десктопной
-   медиа мало задать позицию, надо вернуть и display (#sbCmd делает это сам). */
-#sbCmd, #sbCtx, #sbRailFoot { display: none; }
+#sbCmd, #sbxNav, #sbxPromo, #sbRailFoot, #sbHeadCollapse, #pgTabs, #sbHead .sb-logo-mark svg { display: none; }
 #sbRail { display: contents; }
-/* свёртка — понятие только десктопное: в мобильной шторке колонка не сужается,
-   а закрывается крестиком #sbCloseBtn */
-#sbHeadCollapse { display: none; }
-/* Личное в подвале — тоже только десктоп: на мобиле шапка сайта на месте, и
-   аватар со звоночком остаются в ней (переезд гейтит sbPersonalSync). */
-#sbPersonal { display: none; }
-/* бейдж дрейфа — деталь сетки разделов; в мобильной шторке строки плоские,
-   и метка встала бы обычным текстом в конце строки */
-#sbNav .sb-badge { display: none; }
-/* Плоский первый уровень — только десктоп. В мобильной шторке работают исходные
-   ссылки разделов, и генерируемый список стал бы вторым набором тех же пунктов. */
-#sbFlat { display: none; }
 
 @media (min-width: 1024px) {
     :root {
-        /* ===== ПОСАДКА «ВШИТАЯ» (мокап В4–В6, dev/mockups/sidebar-ref-mockups.html)
-           Колонка — не карточка и не стекло, а часть фона приложения: полотна
-           у неё больше нет, карточкой становится сам контент. Палитра — из
-           мокапа: индиговый акцент, белая карточка активного, пилюли событий. */
-        --sbr-w:      268px;       /* колонка (мокап: 268px, «как сейчас») */
-        --sbr-rail-w:  80px;       /* свёрнутая рейка (мокап В6) */
-        --sbr-card:  #FFFFFF;      /* карточка активного пункта */
-        /* «page» больше не цвет страницы (страницы-полотна нет) — это тон
-           ховера и пилюль выбора поверх прозрачной колонки */
-        --sbr-page:  rgba(16, 24, 40, 0.055);
-        --sbr-ink:   #1C202A;
-        --sbr-mut:   #6B7183;
-        --sbr-dim:   #9BA1B3;
-        --sbr-item:  #585F70;      /* обычный пункт — средне-серый (мокап --item) */
-        --sbr-line:  rgba(28, 32, 42, 0.08);
-        --sbr-sel:   #4453EF;      /* акцент: фокус, активная иконка второго уровня */
-        --sbr-sel-ic:#FFFFFF;
-        --sbr-badge-bg: #E8EAFB;   /* индиговая пилюля счёта */
-        --sbr-badge-tx: #5158E2;
-        --sbr-amb:   #C2760A;      /* янтарь: требует действия (дрейф) */
-        --sbr-amb-bg: rgba(194, 118, 10, 0.13);
-        --sbr-up:    #12A35C;      /* день портфеля в списке */
-        --sbr-dn:    #D8452B;
+        --sbr-w:      276px;
+        --sbr-rail-w:  71px;
+        --sbr-ink:   #1C202A;                  /* имена, активный пункт */
+        --sbr-item:  #4A5162;                  /* обычный пункт */
+        --sbr-mut:   #5C6375;                  /* подписи, служебные кнопки */
+        --sbr-z:     #515868;                  /* нейтральная пилюля */
+        --sbr-card:  #FFFFFF;
+        --sbr-hov:   rgba(28, 32, 42, 0.06);
+        --sbr-line:  rgba(28, 32, 42, 0.12);
+        --sbr-sh:    0 1px 2px rgba(16, 24, 40, 0.06), 0 5px 14px -6px rgba(16, 24, 40, 0.14);
+        --sbr-acc:   #4453EF;                  /* фокус и активная иконка */
+        --sbr-accf:  rgba(68, 83, 239, 0.16);
+        --sbr-onacc: #FFFFFF;
+        --sbr-up:    #0A6040;  --sbr-upb: rgba(16, 160, 96, 0.14);
+        --sbr-dn:    #A02D14;  --sbr-dnb: rgba(216, 67, 28, 0.11);
+        --sbr-am:    #7A4400;  --sbr-amb: rgba(224, 138, 16, 0.24);  --sbr-dot: #D97706;   /* янтарь — «требует действия» */
+        --sbr-tip:   #1C202A;  --sbr-tipi: #FFFFFF;
+        --sbr-mark:  #171B25;  --sbr-marki: #FFFFFF;
+        --sbr-pmc:   rgba(255, 255, 255, 0.5);
+        --sbr-pop:   #FFFFFF;
     }
-    /* Тёмная тема — те же роли из тёмных экранов мокапа (В2/В5): активная
-       карточка — ступень светлоты поверхности, не тень. */
     body.dark-mode {
-        --sbr-card:  #232836;
-        --sbr-page:  rgba(255, 255, 255, 0.06);
         --sbr-ink:   #E9EDF6;
-        --sbr-mut:   #9AA2B5;
-        --sbr-dim:   #68718A;
-        --sbr-item:  #A2A9BC;
-        --sbr-line:  rgba(233, 237, 246, 0.09);
-        --sbr-sel:   #8E9BFF;
-        --sbr-sel-ic:#12151D;
-        --sbr-badge-bg: rgba(120, 132, 255, 0.17);
-        --sbr-badge-tx: #9AA4FF;
-        --sbr-amb:   #E0A458;
-        --sbr-amb-bg: rgba(230, 160, 60, 0.15);
-        --sbr-up:    #3FD08B;
-        --sbr-dn:    #FF7A5C;
+        --sbr-item:  #B3BACB;
+        --sbr-mut:   #98A1B6;
+        --sbr-z:     #A9B2C5;
+        --sbr-card:  #232C40;
+        --sbr-hov:   rgba(233, 237, 246, 0.07);
+        --sbr-line:  rgba(233, 237, 246, 0.13);
+        --sbr-sh:    0 1px 2px rgba(0, 0, 0, 0.3);
+        --sbr-acc:   #9BA6FF;
+        --sbr-accf:  rgba(155, 166, 255, 0.2);
+        --sbr-onacc: #0F172A;
+        --sbr-up:    #5FD6A0;  --sbr-upb: rgba(34, 197, 138, 0.16);
+        --sbr-dn:    #FF9C80;  --sbr-dnb: rgba(255, 106, 69, 0.16);
+        --sbr-am:    #F2B75A;  --sbr-amb: rgba(240, 160, 48, 0.2);   --sbr-dot: #F0A030;
+        --sbr-tip:   #E9EDF6;  --sbr-tipi: #171B25;
+        --sbr-mark:  #E9EDF6;  --sbr-marki: #171B25;
+        --sbr-pmc:   rgba(233, 237, 246, 0.045);
+        --sbr-pop:   #1C2436;
     }
 
-    /* ---------- Оболочка ---------- */
-    /* sb-peek (hover-peek) больше никто не ставит — вариантов селектора под
-       него здесь нет; правила в site-layout.css остались нейтральными. */
-    /* ВОЗДУХ ВОКРУГ ВШИТОЙ КОЛОНКИ (мокап В4–В6): колонка не прижата к кромке
-       окна — слева у неё поле 14px, сверху и снизу 20px (в мокапе сцена держит
-       22px со всех сторон). Поле добавляется К ширине грид-колонки, а не
-       вычитается из колонки: --sbr-w остаётся честной шириной самой колонки.
-       «Главная» ниже переопределяет свои значения, как и раньше. */
+    /* ---------- Место в сетке страницы ----------
+       14px слева — поле до края окна, оно добавляется К ширине колонки. */
     body:not(.sb-collapsed) #appShell,
-    body.sb-collapsed #appShell {
-        grid-template-columns: calc(var(--sbr-w) + 14px) minmax(0, 1fr);
-    }
-    body.sb-rail #appShell {
-        grid-template-columns: calc(var(--sbr-rail-w) + 14px) minmax(0, 1fr);
-    }
+    body.sb-collapsed #appShell { grid-template-columns: calc(var(--sbr-w) + 14px) minmax(0, 1fr); }
+    body.sb-rail #appShell { grid-template-columns: calc(var(--sbr-rail-w) + 14px) minmax(0, 1fr); }
     body:not(.sb-collapsed),
     body.sb-collapsed { --sb-w: calc(var(--sbr-w) + 14px); }
     body.sb-rail { --sb-w: calc(var(--sbr-rail-w) + 14px); }
 
-    /* Сайдбар печатается поверх контента. 60 — выше карточек вкладок и ниже
-       FAB-ов/шторок (1250+). Селектор в два id намеренно: свои 50 сайдбару уже
-       назначают tab-gates.css и home-register.css (`body.gx-on #sideBar`). */
-    #appShell > #sideBar { position: relative; z-index: 60; padding: 0; }
-    body:not(.tab-home) #appShell > #sideBar { padding: 20px 0 20px 14px; }
+    /* 60 — выше карточек вкладок и ниже FAB-ов и шторок (1250+). Два id в
+       селекторе намеренно: свои 50 сайдбару назначают tab-gates.css и
+       home-register.css. */
+    #appShell > #sideBar { position: relative; z-index: 60; padding: 20px 0 13px 14px; }
 
-    /* ---------- Корпус: ВШИТЫЙ (мокап В4–В6) ----------
-       Колонка сидит прямо на фоне приложения: ни заливки, ни стекла, ни
-       кромки — тон фона и есть её полотно, карточность забирает контент.
-       Прежнее стекло с blur снято вместе с правой границей. */
-    #sbPanel {
+    /* Колонка вшита в фон страницы: ни заливки, ни кромки. По 8px с боков
+       корпус выпущен наружу, чтобы тень активной строки не срезалась. */
+    #sbPanel,
+    body.dark-mode #sbPanel {
         flex-direction: row;
-        width: var(--sbr-w);
         flex: 1 1 auto;
+        box-sizing: border-box;
         height: 100%;
+        margin: 0 -8px;
+        padding: 0 8px;
         background: transparent;
         border-radius: 0;
-        border-right: 0;
         box-shadow: none;
         overflow: hidden;
-        transition: width 0.26s ease;
         color: var(--sbr-ink);
         font-family: var(--font-ui, 'Inter', sans-serif);
+        transition: width 0.26s ease;
     }
-    body.dark-mode #sbPanel { background: transparent; }
     body:not(.sb-collapsed) #sbPanel,
-    body.sb-collapsed #sbPanel { width: var(--sbr-w); }
-    body.sb-rail #sbPanel { width: var(--sbr-rail-w); }
-
-    /* нижняя карточка-подвал десктопу не нужна: подвал живёт внизу колонки */
-    #sbFoot { display: none; }
-
-    /* ЛОВУШКА: #sbPanel — row-флекс, а у флекс-элемента в главной оси
-       min-width:auto. Рейка отказывалась сжиматься ниже min-content своего
-       содержимого (335px при корпусе 268) и просто уезжала под overflow:hidden:
-       подписи разделов и пункты второго уровня раскладывались по невидимому
-       холсту и обрезались справа. min-width:0 возвращает им честную ширину. */
+    body.sb-collapsed #sbPanel { width: calc(var(--sbr-w) + 16px); }
+    body.sb-rail #sbPanel { width: calc(var(--sbr-rail-w) + 16px); }
     #sbRail {
         display: flex;
         flex-direction: column;
-        box-sizing: border-box;
-        width: auto;
         flex: 1 1 auto;
-        min-width: 0;
+        min-width: 0;                 /* иначе флекс-элемент не сжимается ниже содержимого */
         min-height: 0;
     }
-    #sbNav, #sbHead { box-sizing: border-box; min-width: 0; }
+    /* мобильная разметка: источник подписей и видимости, на десктопе не рисуется */
+    #sbNav, #sbFoot { display: none; }
 
-    /* ---------- Шапка: квадрат-марка + имя в одну строку ----------
-       Разметка не трогается: .sb-logo-name уже состоит из двух span'ов
-       («Madame » + «Solomi'na») — им достаточно сменить кегль и тон. */
+    /* ---------- Общие кнопки и обводка фокуса ---------- */
+    #sideBar button { font-family: inherit; }
+    #sideBar :is(a, button, .sb-logo-mark):focus-visible { outline: 2px solid var(--sbr-acc); outline-offset: -2px; }
+    #sideBar .nofv:focus-visible { outline: none; }
+    .sbx-g { border: 0; background: transparent; color: var(--sbr-mut); cursor: pointer; }
+    .sbx-g:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
+
+    /* ---------- Шапка ---------- */
     #sbHead {
-        flex: 0 0 auto;
-        padding: 16px 16px 0;
-        border-bottom: 0;
-        margin-bottom: 0;
+        flex: none;
+        gap: 11px;
+        margin: 0;
+        padding: 0 4px;
+        border: 0;
         justify-content: flex-start;
     }
-    #sbHead #sbLogo { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 auto; }
-    /* Кнопка свёртки у имени. Тон — как у прочих служебных кнопок колонки
-       (.sbc-btn в подвале), чтобы не спорить с маркой за внимание. */
+    #sbHead #sbLogo { display: flex; align-items: center; gap: 11px; flex: 1 1 auto; min-width: 0; }
+    #sbHead .sb-logo-mark,
+    body.dark-mode #sbHead .sb-logo-mark {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 38px; height: 38px;
+        border-radius: 11px;
+        background: var(--sbr-mark);
+        color: var(--sbr-marki);
+        font-family: var(--font-title, Georgia, serif);
+        font-size: 18px;
+        font-weight: 400;
+        box-shadow: none;
+        cursor: pointer;
+    }
+    #sbHead .sb-logo-text { display: flex; flex-direction: column; min-width: 0; opacity: 1 !important; }
+    #sbHead .sb-logo-name {
+        display: block;
+        overflow: hidden;
+        font-family: inherit;
+        font-size: 15.5px;
+        letter-spacing: 0;
+        line-height: 20px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--sbr-ink);
+    }
+    #sbHead .sb-logo-name span:first-child { font-weight: 400 !important; }
+    #sbHead .sb-logo-name span:last-child { font-weight: 700 !important; }
+    #sbHead .sb-logo-sub {
+        display: block;
+        font-family: var(--font-num, 'JetBrains Mono', monospace);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        line-height: 14px;
+        text-transform: uppercase;
+        color: var(--sbr-mut);
+    }
     #sbHeadCollapse {
         display: grid;
         place-items: center;
         flex: none;
-        width: 28px; height: 28px;
-        margin-left: 6px;
+        width: 33px; height: 33px;
         padding: 0;
         border: 0;
         border-radius: 9px;
         background: transparent;
-        color: var(--sbr-dim);
+        color: var(--sbr-mut);
         cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease;
     }
-    #sbHeadCollapse svg {
-        width: 16px; height: 16px;
-        fill: none; stroke: currentColor; stroke-width: 1.9;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    #sbHeadCollapse:hover { background: var(--sbr-page); color: var(--sbr-ink); }
-    #sbHeadCollapse:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-    /* в рейке рядом с маркой места нет — разворачивает подвал */
-    body.sb-rail #sbHeadCollapse { display: none; }
-    #sbHead .sb-logo-mark,
-    body.dark-mode #sbHead .sb-logo-mark {
-        flex: none;
-        width: 34px; height: 34px;
-        border-radius: 10px;
-        display: grid;
-        place-items: center;
-        background: #171A22;
-        color: #FFFFFF;
-        font-family: var(--font-title, Georgia, serif);
-        font-size: 17px;
-        font-weight: 400;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-                    0 1px 2px rgba(16, 24, 40, 0.2);
-    }
-    /* тёмная: тёмный знак на тёмном поле пропадает — инвертируем (мокап В5) */
-    body.dark-mode #sbHead .sb-logo-mark {
-        background: #E9EDF6;
-        color: #12151D;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
-    #sbHead .sb-logo-text { display: flex; flex-direction: column; opacity: 1 !important; min-width: 0; line-height: 1.12; }
-    /* Марка ДВУМЯ этажами (мокап В4–В6): имя 14px Inter — «Madame» лёгким
-       начертанием, «Solomi'na» жирным, — а под ним надстрочник TERMINAL
-       моноширинной капителью. Инлайновые font-weight разметки (300/800)
-       совпадают с мокапом и остаются как есть. */
-    #sbHead .sb-logo-name {
-        display: block;
-        font-family: var(--font-ui, 'Inter', sans-serif);
-        font-size: 14px;
-        font-weight: 800;
-        letter-spacing: -0.01em;
-        line-height: 1.12;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: var(--sbr-ink);
-    }
-    #sbHead .sb-logo-sub {
-        display: block;
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-size: 9.5px;
-        font-weight: 600;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: var(--sbr-dim);
-    }
+    #sbHeadCollapse:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
 
-    /* Квадрат с «M» — кнопка обновления страницы (клик по имени по-прежнему
-       ведёт на Главную), поэтому у него своя реакция на наведение */
-    #sbHead .sb-logo-mark { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-    #sbHead .sb-logo-mark:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -6px rgba(20, 27, 45, 0.45); }
-    #sbHead .sb-logo-mark:active { transform: translateY(0); }
-    #sbHead .sb-logo-mark:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-
-    /* ---------- КОМАНДНАЯ СТРОКА (#sbCmd) ----------
-       На этом месте были табло капитала и слот на шесть виджетов — снято
-       целиком: витрина данных наверху навигации дублировала страницу и говорила
-       чужим языком. Теперь здесь ВХОД: то же поле палитры (js/top-search.js),
-       что раньше пряталось лупой в подвале, стоит открытым.
-       Поле — не карточка: заливка --sbr-page та же, что у пилюли выбора, но
-       здесь она означает «сюда можно писать», а не «вы здесь», и спорить ей не
-       с кем: пилюль в этом месте колонки нет. */
-    #sbCmd {
-        display: block;            /* базовое правило выше гасит узел на мобиле */
-        position: relative;
-        flex: 0 0 auto;
-        margin: 16px 12px 0;
-        font-family: var(--font-ui, 'Inter', sans-serif);
-    }
-    /* кнопка живёт только в рейке 80px — там полю негде развернуться */
+    /* ---------- Поиск ---------- */
+    #sbCmd { display: block; flex: none; margin: 13px 0 0; }
     #sbCmdBtn { display: none; }
-    /* Поле — белая пилюля с волосяной рамкой (мокап): на прозрачной колонке
-       заливка «page» перестала существовать, полем поверх фона стоит карточка. */
     #sbSearchField {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         box-sizing: border-box;
-        width: 100%;
-        height: 36px;
-        padding: 0 10px;
-        border-radius: 10px;
+        height: 38px;
+        padding: 0 8px 0 11px;
+        border-radius: 11px;
         background: var(--sbr-card);
-        border: 1px solid var(--sbr-line);
-        color: var(--sbr-dim);
-        transition: box-shadow 0.15s ease, border-color 0.15s ease;
+        box-shadow: 0 0 0 1px var(--sbr-line);
+        color: var(--sbr-mut);
+        cursor: text;
     }
-    body.dark-mode #sbSearchField { background: rgba(255, 255, 255, 0.05); }
-    #sbCmd:hover #sbSearchField { border-color: var(--sbr-dim); }
-    /* палитра развёрнута — поле держит фокусную рамку, пока она открыта */
-    #sbCmd.on #sbSearchField {
-        border-color: transparent;
-        box-shadow: inset 0 0 0 1.5px var(--sbr-sel);
-    }
-    #sbSearchField > svg {
-        flex: none;
-        width: 15px; height: 15px;
-        fill: none; stroke: currentColor; stroke-width: 2;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    #sbCmd.on #sbSearchField > svg { color: var(--sbr-sel); }
-    #sbSearchInput {
+    #sbCmd.on #sbSearchField { box-shadow: 0 0 0 2px var(--sbr-acc); }
+    #sbSearchField > svg { flex: none; margin: 0 2px; }      /* текст поля стоит по одной линии с подписями строк */
+    #sbSearchField #sbSearchInput {
         flex: 1 1 auto;
-        min-width: 0;
-        margin: 0;
-        padding: 0;
-        border: 0;
+        width: 0; min-width: 0;
+        margin: 0; padding: 0;
+        border: 0; outline: 0;
         background: transparent;
-        font-family: inherit;
-        font-size: 12.5px;
-        font-weight: 500;
+        font-family: inherit !important;      /* цифровой шрифт полям назначает portfolio-tables.css, тоже !important */
+        font-size: 14.5px;
         color: var(--sbr-ink);
-        outline: none;
     }
-    #sbSearchInput::placeholder { color: var(--sbr-dim); }
-    /* Подсказка горячей клавиши. Пропадает, как только в поле пишут: сообщать
-       «нажми ⌘K» тому, кто уже внутри поля, незачем. */
+    #sbSearchInput::placeholder { color: var(--sbr-mut); opacity: 1; }
     #sbCmdKey {
         flex: none;
-        padding: 2px 5px;
+        padding: 0 7px;
         border-radius: 6px;
-        background: transparent;
-        box-shadow: 0 0 0 1px var(--sbr-line);
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-size: 10px;
-        font-weight: 600;
-        color: var(--sbr-dim);
+        background: var(--sbr-hov);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 22px;
+        color: var(--sbr-z);
     }
     #sbCmd.on #sbCmdKey { display: none; }
 
-    /* ---------- Разделы: СТРОКИ, а не сетка (раунд 6, редакции 4–5) ----------
-       Сетку плиток брали в раунде 3 ради одного — семь разделов занимали
-       списком ~320px, а сеткой 150px. В разреженной колонке (шаг строки 34px,
-       промежутки 22px) доведённая сетка сама выросла до 182px, а пять разделов
-       строками занимают 238px: экономии не осталось, осталась только плата
-       вторым языком навигации — плитки поперёк над списком вдоль.
-       Строка выигрывает не только языком: имя раздела получает 190px вместо 78
-       (в ячейке «Академия Ребалансировки» жила только в подсказке), мишень
-       становится 252×44 вместо 86×74, а справа появляется место под счётчик.
-       ГЛАВНОЕ ТРЕБОВАНИЕ РАУНДА 3 СОБЛЮДЕНО: разделы НЕ ДВИГАЮТСЯ при смене
-       активного — второй уровень по-прежнему живёт своим блоком #sbCtx под
-       чертой, а не раскрывается аккордеоном между разделами. Дело было не в
-       сетке, а в том, где стоит второй уровень.
-       .sb-group по-прежнему display:contents — иначе «Расчёт» и «Рынок» ушли бы
-       в лишнюю обёртку и выпали из общего шага. */
-    #sbNav {
-        position: relative;
-        flex: 0 0 auto;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        overflow: visible;
-        padding: 16px 12px 12px;
-    }
-    #sbNav .sb-group { display: contents; }
-    /* ПЛОСКИЙ СПИСОК ЖИВЁТ ВНУТРИ #sbNav. display:contents отдаёт его строки
-       прямо во флекс колонки — значит все правила #sbNav .sb-item ниже
-       достаются им без единого нового селектора.
-       Исходные ссылки разделов на десктопе СКРЫТЫ, но остаются в разметке: по
-       ним генератор читает подписи (их переименовывает админка), иконки,
-       адреса и видимость по роли. Прятать их через display:none безопасно —
-       генератор смотрит на style/hidden самих узлов, а не на то, видны ли они. */
-    #sbFlat { display: contents; }
-    /* СКРЫТИЕ ЧЕРЕЗ !important — не лень, а единственный короткий путь. Правило
-       display:flex для строк написано парой «#sbNav .sb-item, body.dark-mode
-       #sbNav .sb-item», и его тёмная половина имеет специфичность (1 id, 2
-       класса, 1 элемент) — выше любой разумной записи «спрячь прямых детей».
-       Догонять её пришлось бы селектором вроде
-       «body #sbNav > .sb-item[data-tab][href]», который читается хуже, чем
-       честное important. Группы («Рынок», «Расчёт») скрываются и без него —
-       у .sb-group такой пары нет, — но пишем одинаково, чтобы правило не
-       выглядело выборочным. */
-    body #sbNav > .sb-item,
-    body #sbNav > .sb-group { display: none !important; }
-    /* волосяная черта между уровнями — только когда второй уровень есть */
-    body.sb-ctx #sbNav::after {
-        content: '';
-        position: absolute;
-        left: 18px; right: 18px; bottom: 0;
-        height: 1px;
-        background: var(--sbr-line);
-    }
-
-    /* СТРОКА РАЗДЕЛА В ПОЛНЫЙ ГОЛОС (редакция 5): 44px, имя 14,5px тоном чернил,
-       иконка 20px в круге 30px. Разделы и подвкладки одно время стояли в едином
-       шаге 36px — и уровни перестали различаться: единый шаг хорош для одного
-       уровня, для двух он стирает разницу между «куда я иду» и «что там внутри».
-       Ранг несут ЧЕТЫРЕ шкалы разом — рост (44 против 34), кегль (14,5 против
-       12,5), тон (--sbr-ink против --sbr-mut) и иконка (20 против 14): вес и
-       цвет читаются только при сравнении двух строк, величина — с расстояния.
-       Имя раздела становится вторым по величине текстом колонки: крупнее только
-       число капитала. */
-    #sbNav .sb-item,
-    body.dark-mode #sbNav .sb-item {
-        display: flex;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 10px;
-        width: auto;
-        min-width: 0;
-        height: 38px;
-        padding: 0 10px;
-        border-radius: 10px;
-        background: transparent;
-        /* строка 38px, кегль 13,5 — ровно мокап В4; обычный пункт — средне-серый
-           --sbr-item, приглушённее чернил, но темнее прежнего mut */
-        color: var(--sbr-item);
-        font-family: var(--font-ui, 'Inter', sans-serif);
-        font-size: 13.5px;
-        font-weight: 600;
-        letter-spacing: -0.005em;
-        text-align: left;
-    }
-    /* КРУЖКОВ БОЛЬШЕ НЕТ (мокап В4–В6): иконка — голый глиф 18px тоном mut,
-       у активного пункта — чернила. Язык маркировки один: белая карточка. */
-    #sbNav .sb-item > svg {
-        flex: none;
-        box-sizing: border-box;
-        width: 18px; height: 18px;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        color: var(--sbr-mut);
-    }
-    /* Имя раздела в 190px строки. Переименование из админки (js/tab-gates.js)
-       больше не ломает подпись: «Академия Ребалансировки» помещается целиком —
-       в ячейке сетки ей доставалось 78px и она жила только в подсказке.
-       Многоточие и sbTitleSync оставлены на случай ещё более длинных имён. */
-    #sbNav .sb-label {
-        flex: 1 1 auto;
+    /* ---------- Прокручиваемая середина ---------- */
+    #sbxNav {
         display: block;
-        max-width: 100%;
-        min-width: 0;
-        padding: 0;
-        opacity: 1 !important;          /* фейд подписей был механикой peek */
-        line-height: 1.2;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: inherit;
-    }
-    /* риска активного раздела была языком рейки; здесь маркер — пилюля и кружок */
-    #sbNav .sb-item::before { display: none; }
-    /* Ховер держит всю строку (решение 29.07 про размер мишени в силе). */
-    #sbNav .sb-item:hover,
-    body.dark-mode #sbNav .sb-item:hover {
-        background: var(--sbr-page);
-        color: var(--sbr-ink);
-    }
-    #sbNav .sb-item:hover > svg { color: var(--sbr-ink); }
-    /* АКТИВНЫЙ РАЗДЕЛ — БЕЛАЯ КАРТОЧКА С МЯГКОЙ ТЕНЬЮ (мокап В4): заливок,
-       кружков и левых полос нет, карточка — единственный маркер. В тёмной теме
-       карточка — ступень светлоты поверхности (#232836), тень глуше. */
-    #sbNav .sb-item.active,
-    body.dark-mode #sbNav .sb-item.active {
-        background: var(--sbr-card);
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 5px 14px -6px rgba(16, 24, 40, 0.12);
-    }
-    body.dark-mode #sbNav .sb-item.active {
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 5px 14px -6px rgba(0, 0, 0, 0.5);
-    }
-    #sbNav .sb-item.active > svg { color: var(--sbr-ink); }
-    #sbNav .sb-item.active .sb-label { color: var(--sbr-ink); font-weight: 600; }
-    /* Тёмная тема ОБЯЗАТЕЛЬНА в списке селекторов: правило приглушения выше
-       написано парой «#sbNav .sb-item, body.dark-mode #sbNav .sb-item», и его
-       тёмная половина специфичнее одиночной .active — без этой строки активный
-       раздел в тёмной теме оставался бы приглушённым. */
-    #sbNav .sb-item.active,
-    body.dark-mode #sbNav .sb-item.active { color: var(--sbr-ink); }
-    /* КЛАВИАТУРА: по колонке ходят стрелки (onSbKey в js/sidebar.js), и фокус
-       обязан быть виден — иначе ход есть, а где ты стоишь, непонятно. Обводка
-       та же, что у второго уровня и табло: один язык выделения на всю колонку. */
-    #sbNav .sb-item:focus-visible {
-        outline: 2px solid var(--sbr-sel);
-        outline-offset: -1px;
-    }
-    /* второй уровень уехал в #sbCtx — шевроны и inline-подпункты не нужны */
-    #sbNav .sb-chev,
-    #sbNav .sb-subs { display: none; }
-
-    /* Счётчик в строке первого уровня — ИНДИГОВАЯ ПИЛЮЛЯ (мокап): счёт — не
-       тревога; тревога (дрейф) — янтарная, см. .sb-badge ниже. */
-    #sbNav .sb-n {
-        flex: none;
-        margin-left: auto;
-        min-width: 20px; height: 19px;
-        padding: 0 6px;
-        box-sizing: border-box;
-        border-radius: 999px;
-        display: grid;
-        place-items: center;
-        background: var(--sbr-badge-bg);
-        color: var(--sbr-badge-tx);
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        font-weight: 700;
-        line-height: 1;
-    }
-    /* ---------- «ЕЩЁ» — ОДЕТАЯ СТРОКА-КНОПКА (мокап, раунд 4) ----------
-       Не голая капитель и не тихая строка: рамка-призрак, три точки, счёт
-       скрытых разделов пилюлей, шеврон-переворот. Раскрытые пункты ложатся в
-       «карман» .sb-morebox с лёгкой заливкой, подпись меняется на «Свернуть». */
-    #sbNav .sb-more,
-    body.dark-mode #sbNav .sb-more {
-        height: 34px;
-        margin: 10px 0 2px;
-        padding: 0 10px;
-        border: 1px solid var(--sbr-line);
-        border-radius: 10px;
-        color: var(--sbr-mut);
-        font-size: 12.5px;
-        font-weight: 600;
-    }
-    #sbNav .sb-more:hover,
-    body.dark-mode #sbNav .sb-more:hover { background: var(--sbr-page); color: var(--sbr-ink); }
-    #sbNav .sb-more .sb-mdots { width: 16px; height: 16px; }
-    #sbNav .sb-more .sb-mdots circle { fill: currentColor; stroke: none; }
-    #sbNav .sb-more .sb-cnt {
-        flex: none;
-        min-width: 20px; height: 19px;
-        padding: 0 6px;
-        box-sizing: border-box;
-        border-radius: 999px;
-        display: grid;
-        place-items: center;
-        background: color-mix(in srgb, var(--sbr-mut) 13%, transparent);
-        color: var(--sbr-mut);
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        font-weight: 700;
-        line-height: 1;
-    }
-    #sbNav .sb-more .sb-mch { width: 13px; height: 13px; color: var(--sbr-dim); transition: transform 0.16s ease; }
-    #sbNav .sb-more.open .sb-mch { transform: rotate(180deg); }
-    /* «карман» раскрытых пунктов */
-    #sbNav .sb-morebox {
-        margin: 2px 0;
-        padding: 3px;
-        border-radius: 12px;
-        background: rgba(28, 32, 42, 0.04);
-    }
-    body.dark-mode #sbNav .sb-morebox { background: rgba(255, 255, 255, 0.05); }
-    #sbNav .sb-morebox .sb-item { height: 34px; font-size: 13px; border-radius: 9px; }
-    /* в рейке 80px «Ещё» и карман не показываются (мокап В6) */
-    body.sb-rail #sbNav .sb-more,
-    body.sb-rail #sbNav .sb-morebox { display: none; }
-
-    /* Список открытых портфелей живёт ВТОРЫМ УРОВНЕМ (#sbCtx, .sbc-it с
-       цветной точкой) — раскрытие под «Моими портфелями» в первом уровне
-       откатано по просьбе владельца 2026-08-04. */
-
-    /* Метка дрейфа у «Ребаланса» — ЯНТАРНАЯ ПИЛЮЛЯ в ряду с индиговыми (мокап):
-       не кружок на иконке, а счёт у правого края. Янтарь, а не красный
-       (доведение 2026-07-29): дрейф — повод зайти в мастер, не поломка.
-       Узел, счёт и PF.DRIFT_THR прежние — меняется только одежда. */
-    #sbNav .sb-item { position: relative; }
-    #sbNav .sb-badge {
-        display: grid;             /* базовое правило выше гасит метку на мобиле */
-        place-items: center;
-        position: static;
-        flex: none;
-        margin-left: auto;
-        min-width: 20px; height: 19px;
-        padding: 0 6px;
-        box-sizing: border-box;
-        border: 0;
-        border-radius: 999px;
-        background: var(--sbr-amb-bg);
-        color: var(--sbr-amb);
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        font-weight: 700;
-        line-height: 1;
-        text-align: center;
-    }
-    /* бейдж и счётчик в одной строке: авто-отступ достаётся первому */
-    #sbNav .sb-badge ~ .sb-n { margin-left: 6px; }
-
-    /* ---------- Второй уровень: блок ПОД СЕТКОЙ ----------
-       Узел #sbCtx ставит js/sidebar-ctx.js сразу за #sbNav (в разметке он
-       лежит снаружи #sbRail). Под активный раздел он больше НЕ подвешен: в
-       сетке у строки нет своего кружка, от которого можно было бы вести
-       линию вложенности, — заголовок блока называет раздел словом.
-       Прокручивается здесь именно он: сетка выше зафиксирована. */
-    #sbCtx {
-        display: none;
-        position: relative;
         flex: 1 1 auto;
         min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
+        margin: 7px -8px 0;
+        padding: 4px 8px 7px;
+        overflow: hidden auto;
         scrollbar-width: none;
-        margin: 0;
-        /* Левый край текста прежний (12 + 8 в .sbc-list + 10 у строки = 30px,
-           то есть 18px базы плюс 12px вложенности), а ПРАВЫЙ выровнен с первым
-           уровнем: у #sbNav инсет 12px, и до 2026-08-04 второй уровень заходил
-           на 4px правее — правый край колонки был рваным. */
-        padding: 6px 12px 6px;
-        font-family: var(--font-ui, 'Inter', sans-serif);
-        color: var(--sbr-ink);
     }
-    #sbCtx::-webkit-scrollbar { display: none; }
-    body.sb-ctx #sbCtx { display: block; }
-    /* шапка блока не рендерится (имя раздела пишет первая .sbc-grp),
-       подвал уехал в #sbRailFoot — см. js/sidebar-ctx.js.
-       ВЛОЖЕННОСТЬ НЕСЁТ ОТСТУП (раунд 6): 12px вправо — единственное место,
-       где левый край колонки намеренно не 18px. Линию вложенности не
-       возвращаем: она была снята вместе с переездом в сетку, и без неё
-       отступ читается спокойнее. */
-    #sbCtx .sbc-list {
-        overflow: visible;
-        /* 8px здесь + 12px у #sbCtx = те же 20px вложенности, что и раньше */
-        padding: 0 0 0 8px;
-        -webkit-mask-image: none;
+    #sbxNav::-webkit-scrollbar { display: none; }
+    #sbxNav.more {
+        -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent);
+        mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent);
     }
-    /* ---- ОПТИЧЕСКИЙ ЗАЗОР КОЛОНКА↔КОНТЕНТ (2026-08-04) ----
-       Слева контент отделяли ДВА отступа подряд: собственный инсет сайдбара до
-       края его колонки и боковой padding панели — итого 52px против 40px
-       справа, и колонка визуально «отставала» от контента (замечено владельцем).
-       Панель отдаёт слева ровно столько, сколько добирает сайдбар, и просветы
-       по краям экрана становятся одинаковыми.
-       Инсет у двух состояний РАЗНЫЙ: у раскрытой колонки строки отбиты 12px от
-       её края, у свёрнутой рейки иконка 40px стоит по центру 80px — то есть
-       20px. Держим его переменной, чтобы компенсацию считали все панели одним
-       правилом (#panel-portfolios со своим !important — в css/portfolios.css). */
-    body:not(.sb-rail) { --sb-gapfix: 12px; }
-    body.sb-rail { --sb-gapfix: 20px; }
-    .tab-panel { padding-left: calc(40px - var(--sb-gapfix, 0px)); }
-}
-/* ================================================================
-   ВТОРОЙ УРОВЕНЬ КОЛОНКИ И ШАПКА — С 1024px, А НЕ С 1440px
-   (правка 2026-08-05). Блок ниже описывает строки #sbCtx (.sbc-*), подвал
-   профиля, поведение рейки, палитру поиска и снятие шапки сайта. Он стоял под
-   min-width:1440, тогда как САМА колонка живёт с 1024 (блок выше) — в вилке
-   1024…1440 пользователь видел полуфабрикат: строки портфелей без стилей
-   (глаз и крестик всегда торчали, шрифты и высоты чужие) и ВТОРУЮ марку
-   «Madame Solomi'na» с поиском в шапке сайта. Ширина-зависимой тут была ровно
-   одна величина — боковой padding панели; она осталась в своём 1440-блоке ниже.
-   ================================================================ */
-@media (min-width: 1024px) {
+    .sbx-list { display: flex; flex-direction: column; gap: 2px; }
+    .sbx-list.pf { gap: 1px; }
+    .sbx-line { height: 1px; margin: 9px 11px; background: var(--sbr-line); }
 
-    /* Строка второго уровня ТИШЕ строки раздела по всем шкалам сразу: 34 против
-       44px, 12,5 против 14,5px, --sbr-mut против --sbr-ink, глиф 14 против 20.
-       Иначе уровни различались бы только весом, а вес виден лишь при сравнении. */
-    .sbc-it {
+    /* ---------- Строка ---------- */
+    .sbx-row {
         position: relative;
         display: flex;
         align-items: center;
         gap: 10px;
+        box-sizing: border-box;
         width: 100%;
-        margin: 0;
-        height: 34px;
-        padding: 0 10px;
+        height: 38px;
+        padding: 0 11px;
         border: 0;
-        border-radius: 9px;
+        border-radius: 11px;
         background: transparent;
-        font-family: var(--font-ui, 'Inter', sans-serif);
-        font-size: 12.5px;
+        color: var(--sbr-item);
+        font-size: 15px;
         font-weight: 500;
-        letter-spacing: 0.01em;
         line-height: 1.2;
         text-align: left;
         text-decoration: none;
-        color: var(--sbr-mut);
         cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-        transition: background 0.15s ease, color 0.15s ease;
     }
-    .sbc-it > svg {
-        width: 14px; height: 14px; flex: none;
-        fill: none; stroke: currentColor; stroke-width: 1.8;
-        stroke-linecap: round; stroke-linejoin: round;
-        /* .6 вместо .65: в шаге 34px между глифами 20px воздуха вместо 12, и
-           частокола, из-за которого иконки однажды предлагалось снять совсем,
-           больше нет — виноват был шаг, а не глиф */
-        opacity: 0.6;
-    }
-    .sbc-tx { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sbc-it:hover { background: var(--sbr-page); color: var(--sbr-ink); }
-    /* ВЫБОР = тонированная пилюля цвета страницы. Отвод-риска к линии
-       вложенности снят вместе с самой линией: подвешивать не к чему. */
-    .sbc-it.on {
-        /* чистый цвет страницы, как и у активного раздела — зелень из пилюль
-           снята по просьбе владельца */
-        background: var(--sbr-page);
-        color: var(--sbr-ink);
-        font-weight: 600;
-        box-shadow: none;
-    }
-    .sbc-it.on > svg { opacity: 1; color: var(--sbr-sel); }
-    .sbc-it:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: -2px; }
-    /* Кольцо фокуса НЕ ОСТАЁТСЯ ПОСЛЕ МЫШИ. Список пересобирается целиком при
-       каждом изменении, и sbCtxSync возвращает фокус на прежнюю строку через
-       .focus(); программный фокус Chrome считает «как с клавиатуры» и рисует
-       обводку — после клика по глазу строка так и стояла обведённой. Метку
-       ставит сам sbCtxSync, когда видит, что последним был указатель. */
-    .sbc-it.nofv:focus-visible { outline: none; }
-
-    /* СЧЁТЧИК И СУММА — ОДНИМ ГОЛОСОМ. Стояли в одной колонке справа, но разным
-       кеглем, весом и тоном (10/600/dim против 10,5/500/mut) и читались двумя
-       сортами данных. Правило проекта: одна колонка — одна ширина, выключка и
-       вес. Цветным в навигации остаётся только .sbc-chg, и именно потому, что
-       оно там единственное. */
-    .sbc-n,
-    .sbc-val {
-        margin-left: auto;
-        flex: none;
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        /* табличные цифры: «405 307 ₽» и «18 233 322 ₽» встают в одну колонку,
-           и правый край перестаёт зависеть от того, какие цифры в числе */
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        font-weight: 600;
-        color: var(--sbr-mut);
-    }
-    .sbc-val + .sbc-chg { margin-left: 6px; }
-    /* ДОХОДНОСТЬ ПОРТФЕЛЯ ЗА ВСЁ ВРЕМЯ — тихая пилюля в тоне знака (2026-08-04).
-       В колонке она стоит на месте суммы, поэтому и ширина колонки прежняя;
-       табличные цифры держат правый край, а тон подложки делает знак читаемым
-       без крика — тот же приём, что у дельты на карточке портфеля. */
-    .sbc-ret {
-        margin-left: auto;
-        flex: none;
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        line-height: 1;
-        padding: 3px 7px;
-        border-radius: 7px;
-        color: #12A35C;
-        background: rgba(18, 163, 92, 0.11);
-    }
-    .sbc-ret.neg { color: #DC2626; background: rgba(220, 38, 38, 0.1); }
-    body.dark-mode .sbc-ret { color: #34D399; background: rgba(52, 211, 153, 0.14); }
-    body.dark-mode .sbc-ret.neg { color: #F87171; background: rgba(248, 113, 113, 0.14); }
-    /* приглушённый портфель — и пилюля приглушена вместе с ним */
-    .sbc-it.dim .sbc-ret { opacity: 0.55; }
-    /* точке дано ровно то же место 15px, что и глифу строки: имена всех строк
-       второго уровня стоят на одной вертикали */
-    /* ТОЧКА ПОРТФЕЛЯ — С ГАЛО (мокап В4–В5): 8px ядро и кольцо 3px того же цвета
-       в 16% прозрачности. Цвет приходит из модели переменной --pc (itemHtml в
-       js/sidebar-ctx.js), а не заливкой в style: голому background нельзя было
-       бы посчитать кольцо. Гало съедает 3px с каждой стороны, поэтому слот
-       остаётся прежним 15px — имена строк стоят на той же вертикали. */
-    .sbc-dot {
-        width: 8px; height: 8px;
-        border-radius: 50%;
-        flex: none;
-        margin: 0 3.5px;
-        background: var(--pc, var(--sbr-sel));
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc, var(--sbr-sel)) 16%, transparent);
-    }
-    /* СКРЫТЫЙ ПОРТФЕЛЬ: та же точка того же цвета, но выросшая в кружок с
-       перечёркнутым глазом. Метка стоит слева, где и так была единственная
-       графика строки, и ничего не отнимает у числа справа. Слот прежний —
-       15px, поэтому имена всех строк перечня по-прежнему на одной вертикали. */
-    .sbc-dot.off {
-        width: 15px; height: 15px;
-        margin: 0 0;
-        display: grid;
-        place-items: center;
-        color: #fff;
-        /* гало у скрытого НЕ рисуем: кружок и так вырос до слота, кольцо
-           вылезло бы за него и толкнуло имя */
-        box-shadow: none;
-    }
-    .sbc-dot.off svg {
-        width: 9px; height: 9px;
-        fill: none; stroke: currentColor; stroke-width: 2.6;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    /* приглушённое имя скрытого портфеля остаётся (класс dim у строки), но сама
-       метка не бледнеет: состояние должно читаться, а не прятаться вместе с ним */
-    .sbc-it.dim .sbc-dot.off { opacity: 1; }
-    /* дневное изменение — единственное цветное число в навигации; по наведению
-       уступает место крестику (данных нет — просто пусто, ничего не выдумываем) */
-    .sbc-chg {
-        margin-left: auto;
-        flex: none;
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        color: #16A34A;
-    }
-    .sbc-chg.neg { color: #DC2626; }
-    body.dark-mode .sbc-chg { color: #34D399; }
-    body.dark-mode .sbc-chg.neg { color: #F87171; }
-    /* ---- кластер действий строки-портфеля: глаз (скрыть) + крестик (закрыть) ----
-       Две отдельные иконки в конце строки читались как случайно оброненные глифы.
-       Здесь они — ОДИН контрол: под курсором за ними всплывает пилюля цвета поля
-       колонки с волосяной рамкой, как у остальных кнопок рейки, и мягко въезжает.
-       Кластер встаёт РОВНО НА МЕСТО суммы (её и дневное изменение hover прячет,
-       см. ниже): 46px кластера против ~46px суммы — правый край и имя портфеля
-       остаются на месте. В покое кластера НЕТ в потоке вовсе (display:none, а не
-       нулевая ширина): иначе он тащил бы за собой 9px зазора строки. */
-    /* Кластер стоит АБСОЛЮТОМ у правого края, а место под него держит
-       .sbc-it.acts своим padding-right. Раньше он жил в потоке и появлялся по
-       ховеру (display:none в покое), но у скрытого портфеля глаз виден ВСЕГДА —
-       и тогда он отжимал сумму влево, ломая колонку чисел ровно на тех строках,
-       где и так было тесно. Теперь правый край суммы одинаков у всех строк
-       перечня, а кластер ничего не двигает ни в покое, ни под курсором. */
-    .sbc-acts {
-        display: none;
-        position: absolute;
-        /* ВЫРАВНИВАЕМ ГЛИФ, А НЕ КОРОБКУ. Совпадение рамок давало видимый
-           перекос: глиф 12px сидит по центру мишени 19px, то есть на 3,5px
-           внутри неё, плюс 2px паддинга пилюли — крестик обрывался на 5,5px
-           раньше правого края колонки сумм. 4px возвращают его на место. */
-        right: 4px;
-        top: 50%;
-        transform: translateY(-50%);
-        flex: none;
-        align-items: center;
-        gap: 2px;
-        border-radius: 9px;
-    }
-    /* КАДРЫ ОБЯЗАНЫ НЕСТИ И ЦЕНТРОВКУ. Кластер стоит на top:50% и поднимается
-       обратно через translateY(-50%); анимация с fill-mode:both дописывает
-       СВОЙ transform в конце («none») и центровку стирала — пилюля съезжала на
-       половину своей высоты вниз и вылезала из строки. Оба кадра держат -50%. */
-    @keyframes sbcActIn {
-        from { opacity: 0; transform: translate(4px, -50%); }
-        to   { opacity: 1; transform: translateY(-50%); }
-    }
-    .sbc-it:hover .sbc-acts {
-        display: flex;
-        padding: 2px;
+    .sbx-ic { flex: none; display: grid; place-items: center; width: 22px; }
+    .sbx-tx { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sbx-row svg .f { fill: transparent; }
+    .sbx-row:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
+    .sbx-row.on, .sbx-row.on:hover, .sbx-wrap.on {
         background: var(--sbr-card);
-        box-shadow: 0 0 0 1px var(--sbr-line), 0 1px 2px rgba(16, 24, 40, 0.05);
-    }
-    .sbc-it:hover .sbc-acts { animation: sbcActIn 0.16s ease both; }
-    body.dark-mode .sbc-it:hover .sbc-acts { box-shadow: 0 0 0 1px var(--sbr-line); }
-    /* .has-off больше не нужен: постоянной метки справа нет, о скрытости
-       говорит точка слева (.sbc-dot.off). Кластер одинаков у всех строк —
-       появляется по наведению и уходит вместе с ним. */
-    .sbc-x,
-    .sbc-eye {
-        flex: none;
-        width: 19px; height: 19px;
-        display: grid;
-        place-items: center;
-        border-radius: 7px;
-        color: var(--sbr-dim);
-        transition: background 0.13s ease, color 0.13s ease;
-    }
-    /* ОДИН КАЛИБР У ОБОИХ ГЛИФОВ. Глаз был 12,5px штрихом 1,9, крестик — 11px
-       штрихом 2,4: в одной пилюле они читались разновеликими, и кластер
-       выглядел собранным наспех. Теперь оба 12px и одного веса. */
-    .sbc-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-    .sbc-eye svg {
-        width: 12px; height: 12px;
-        fill: none; stroke: currentColor; stroke-width: 2.2;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    .sbc-x:hover { background: var(--sbr-line); color: var(--sbr-ink); }
-    /* глаз тонируется янтарём уже под курсором — цвет действия виден до клика */
-    .sbc-eye:hover { background: rgba(217, 119, 6, 0.13); color: #B45309; }
-    /* Скрытый портфель: глаз остаётся на виду янтарной пилюлей — это уже не
-       кнопка «по наведению», а МЕТКА состояния (тем же кликом портфель и
-       возвращают). Тот же сигнал, что янтарная точка на кнопке «Видимость» в
-       шапке: иначе скрытый портфель молча тонет приглушённой строкой. */
-    .sbc-eye.off { background: rgba(217, 119, 6, 0.13); color: #B45309; }
-    .sbc-eye.off:hover { background: rgba(217, 119, 6, 0.22); color: #92400E; }
-    body.dark-mode .sbc-eye:hover,
-    body.dark-mode .sbc-eye.off { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
-    body.dark-mode .sbc-eye.off:hover { background: rgba(245, 158, 11, 0.26); color: #FCD34D; }
-    /* сумма и дневное изменение уступают место кластеру: показываем ЛИБО состояние
-       портфеля, ЛИБО действия над ним — вместе они не помещаются в 288px без того,
-       чтобы срезать имя до двух букв */
-    .sbc-it:hover .sbc-chg,
-    .sbc-it:hover .sbc-ret,
-    .sbc-it:hover .sbc-val { display: none; }
-    .sbc-it.gh { color: var(--sbr-dim); font-weight: 600; }
-    .sbc-it.dim .sbc-tx { opacity: 0.6; }
-    /* «Ещё: …» — свёрнутый хвост длинного списка. Тише пунктов: это не пункт,
-       а обещание показать остальные; шеврон разворачивается вместе со списком */
-    .sbc-it.more { color: var(--sbr-dim); font-weight: 500; }
-    .sbc-it.more > svg { transition: transform 0.16s ease; }
-    .sbc-it.more.open > svg { transform: rotate(180deg); }
-
-    /* Подпись группы — ТОЛЬКО ТЕКСТ. Линия-хвост до правого края снята: вместе
-       с чертой под разделами она давала три горизонтали на 90px, а отделять
-       группу и так умеет отступ сверху (20px против 6 снизу). */
-    .sbc-grp {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        padding: 20px 10px 6px;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        color: var(--sbr-dim);
-    }
-
-    /* третий уровень — экраны «Торговли»: вложенность даёт отступ, не заливка */
-    .sbc-it.lvl3 {
-        margin-left: 22px;
-        width: calc(100% - 22px);
-        padding-left: 12px;
-        font-size: 11.5px;
-    }
-    .sbc-it.lvl3::after {
-        content: '';
-        position: absolute;
-        left: 0; top: 7px; bottom: 7px;
-        width: 1.5px;
-        border-radius: 1px;
-        background: var(--sbr-line);
-    }
-    .sbc-it.lvl3.on::after { background: var(--sbr-sel); }
-
-    /* ---------- МАНИФЕСТ «ЗАЧЕМ РЕБАЛАНСИРОВАТЬ» («Академия») ----------
-       Единственный второй уровень, где не список, а текст: у раздела нет
-       подвкладок, и слот пустовал, а на странице манифест теснил списки.
-       Разметку рисует whyHtml (js/sidebar-ctx.js) — там же и почему голосов
-       ровно четыре. Блок тянется на всю высоту слота, карточка-вход прижата к
-       низу: воздух собирается между тезисами и действием. */
-    .sbc-why {
-        display: flex;
-        flex-direction: column;
-        min-height: 100%;
-        padding: 0 6px 2px;
-    }
-    .sbc-why-t {
-        /* шрифт — из общего списка заголовков typography-tokens.css */
-        margin: 15px 4px 0;
-        font-size: 16px;
-        font-weight: 400;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
+        box-shadow: var(--sbr-sh);
         color: var(--sbr-ink);
+        font-weight: 600;
     }
-    .sbc-why-rule {
-        width: 30px; height: 1px;
-        margin: 11px 4px;
-        background: var(--sbr-ink);
-        opacity: 0.5;
-    }
-    .sbc-why-lead {
-        margin: 0 4px 12px;
-        font-size: 11.5px;
-        line-height: 1.5;
-        color: var(--sbr-mut);
-    }
-    .sbc-th {
+    :is(.sbx-row.on, .sbx-row.in) .sbx-ic { color: var(--sbr-acc); }
+    :is(.sbx-row.on, .sbx-row.in) .sbx-ic .f { fill: var(--sbr-accf); }
+    .sbx-sig {
         flex: none;
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        padding: 10px 4px;
-        border-top: 1px solid var(--sbr-line);
-    }
-    .sbc-th .n {
-        flex: none;
-        width: 16px;
-        /* римская цифра — серифом, как в манифесте: она часть типографики */
-        font-family: var(--font-title, Georgia, serif);
-        font-size: 11px;
-        letter-spacing: 0.06em;
-        color: var(--sbr-dim);
-    }
-    .sbc-th b {
+        padding: 0 9px;
+        border-radius: 8px;
+        background: var(--sbr-amb);
+        color: var(--sbr-am);
         font-size: 12px;
         font-weight: 600;
-        line-height: 1.32;
+        line-height: 22px;
+        white-space: nowrap;
+    }
+
+    /* ---------- Портфели ---------- */
+    .sbx-head {
+        display: flex;
+        align-items: center;
+        height: 33px;
+        margin: 15px 0 2px;
+        padding-right: 3px;
+        border-radius: 11px;
         color: var(--sbr-ink);
     }
-    /* вход в шторку — карточка в прежнем языке табло капитала: тот же фон,
-       тот же радиус. Тихую строку с шевроном можно было вовсе не заметить, а
-       это единственный вход в академию, пока колонка развёрнута. */
-    .sbc-acad {
+    .sbx-head:hover { background: var(--sbr-hov); }
+    .sbx-head.on, .sbx-head.on:hover { background: var(--sbr-card); box-shadow: var(--sbr-sh); }
+    .sbx-head a {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        height: 100%;
+        padding-left: 11px;
+        border-radius: 11px;
+        color: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.2;
+        text-decoration: none;
+    }
+    :is(.sbx-head.on, .sbx-head.in) a svg { color: var(--sbr-acc); }
+    .sbx-per, .sbx-cap {
         flex: none;
         display: flex;
         align-items: center;
-        gap: 11px;
-        width: calc(100% - 4px);
-        margin: auto 2px 2px;
-        padding: 10px 12px 10px 10px;
-        border: 0;
-        border-radius: 14px;
-        background: var(--sbr-page);
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-        transition: background 0.15s ease;
+        gap: 3px;
+        height: 27px;
+        padding: 0 7px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: var(--sbr-mut);
     }
-    .sbc-acad:hover { background: color-mix(in srgb, var(--sbr-sel) 8%, var(--sbr-page)); }
-    .sbc-acad:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-    .sbc-acad .ic {
+    .sbx-pf { height: 36px; }
+    .sbx-wrap { position: relative; border-radius: 11px; color: var(--sbr-item); }
+    .sbx-wrap:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
+    .sbx-wrap.on:hover { background: var(--sbr-card); }
+    .sbx-wrap > .sbx-pf, .sbx-wrap > .sbx-pf:hover { background: transparent; color: inherit; font-weight: inherit; }
+    .sbx-wrap { font-weight: 500; }
+    /* плитка с буквой: цвет портфеля приходит в --c, буква и заливка — его тона */
+    .sbx-tile {
         flex: none;
         display: grid;
         place-items: center;
-        width: 34px; height: 34px;
-        border-radius: 11px;
-        background: var(--sbr-sel);
-        color: #ffffff;
+        box-sizing: border-box;
+        width: 22px; height: 22px;
+        border-radius: 7px;
+        background: color-mix(in srgb, var(--c) 21%, transparent);
+        color: color-mix(in oklab, var(--c) 58%, #000);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
     }
-    body.dark-mode .sbc-acad .ic { color: #0A0E15; }
-    .sbc-acad .ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .sbc-acad .tx { flex: 1 1 auto; min-width: 0; }
-    .sbc-acad b {
-        display: block;
-        font-size: 12.5px;
-        font-weight: 700;
-        line-height: 1.25;
-        color: var(--sbr-ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    .sbx-tile.two { font-size: 11px; font-weight: 700; }
+    body.dark-mode .sbx-tile {
+        background: color-mix(in srgb, var(--c) 30%, transparent);
+        color: color-mix(in oklab, var(--c) 42%, #fff);
     }
-    /* стрелка стоит в подписи, а не отдельным шевроном справа: рядом с именем
-       ей не хватало 17px, и «Академия ребалансировки» обрезалась */
-    .sbc-acad i {
-        display: block;
-        margin-top: 2px;
-        font-style: normal;
-        font-size: 10.5px;
-        line-height: 1.35;
-        color: var(--sbr-dim);
-    }
-    .sbc-acad i svg {
-        width: 11px; height: 11px;
-        margin-left: 3px;
-        vertical-align: -1px;
-        fill: none; stroke: var(--sbr-sel); stroke-width: 2.2;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-
-    /* ---------- Подвал: ОДНА СТРОКА ПРОФИЛЯ (мокап В4–В6) ----------
-       Профиль слева (аватар + имя/роль), справа — ОТДЕЛЬНЫЙ звоночек и
-       ОТДЕЛЬНАЯ шестерёнка. Их содержимое — поповеры по клику (меню кабинета,
-       #nfPanel), постоянной панели нет, поэтому и сворачивать нечего. */
-    #sbRailFoot {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        box-sizing: border-box;      /* иначе паддинги вылезают за корпус */
-        width: auto;
-        margin-top: auto;
-        flex: 0 0 auto;
-        padding: 10px 16px 14px;
-        border-top: 1px solid var(--sbr-line);
-    }
-    #sbRailFoot .sbc-it { font-size: 12px; }
-    /* КНОПКИ РАЗВОРОТА В ПОДВАЛЕ БОЛЬШЕ НЕТ НИГДЕ (мокап, раунд 3): свёртка —
-       двойной шеврон в шапке, разворот рейки — клик по марке «M» (markExpands
-       в js/sidebar.js). Ряд .sbf-main остаётся в разметке пустой командой. */
-    #sbRailFoot .sbf-main { display: none; }
-
-    /* ---------- Личное: аватар · имя/роль · звоночек · шестерёнка ----------
-       Порядок мокапа против порядка DOM держат order'ы: слот отдаёт своих
-       детей ряду (display:contents), имя #sbUserName встаёт между аватаром и
-       звоночком. */
-    #sbPersonal {
-        position: relative;
-        display: flex;         /* базовое правило выше гасит ряд на мобиле */
-        align-items: center;
-        gap: 8px;
-        min-height: 34px;
-    }
-    #sbPersonalSlot { display: contents; }
-    #sbPersonalSlot #topProfileBtn {
-        order: 1;
-        position: relative;
-        width: 28px; height: 28px;
-        min-width: 28px;
-        margin: 0;
+    .sbx-tile.slot, body.dark-mode .sbx-tile.slot { border: 1px dashed var(--sbr-mut); background: none; color: inherit; }
+    .sbx-pill {
         flex: none;
+        padding: 0 8px;
+        border-radius: 8px;
+        background: var(--sbr-hov);
+        color: var(--sbr-z);
+        font-family: var(--font-num, 'JetBrains Mono', monospace);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        line-height: 22px;
+        white-space: nowrap;
     }
-    /* точка-статус «сессия жива» на аватаре (мокап): зелёная, с ободком цвета
-       карточки; класс authed ставит userSync (js/sidebar-ctx.js) */
+    .sbx-pill.up { background: var(--sbr-upb); color: var(--sbr-up); }
+    .sbx-pill.dn { background: var(--sbr-dnb); color: var(--sbr-dn); }
+    .sbx-nil { flex: none; color: var(--sbr-mut); font-size: 12px; font-weight: 400; }
+    .sbx-skel { flex: none; width: 55px; height: 13px; border-radius: 7px; background: var(--sbr-line); }
+    /* глаз всплывает у имени, доходность остаётся на месте */
+    .sbx-eye {
+        position: absolute;
+        right: 73px; top: 4px;
+        display: grid;
+        place-items: center;
+        width: 27px; height: 27px;
+        padding: 0;
+        border-radius: 8px;
+        opacity: 0;
+    }
+    .sbx-wrap:hover .sbx-eye, .sbx-wrap:has(:focus-visible) .sbx-eye, .sbx-wrap.off .sbx-eye { opacity: 1; }
+    .sbx-wrap:not(.nil):hover .sbx-tx, .sbx-wrap:not(.nil):has(:focus-visible) .sbx-tx, .sbx-wrap.off .sbx-tx { padding-right: 29px; }
+    /* скрыт из общих цифр: серая плитка, тихое имя и зачёркнутый глаз */
+    .sbx-wrap.off .sbx-tx { color: var(--sbr-mut); }
+    .off .sbx-tile, .sbx-row.off .sbx-tile,
+    body.dark-mode .off .sbx-tile, body.dark-mode .sbx-row.off .sbx-tile { background: var(--sbr-hov); color: var(--sbr-z); }
+
+    /* портфелей ещё нет */
+    .sbx-empty { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; padding: 0 11px; }
+    .sbx-empty b { font-size: 14px; font-weight: 600; }
+    .sbx-empty span { color: var(--sbr-mut); font-size: 13.5px; line-height: 19px; }
+    .sbx-cta, .sbx-ln {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        height: 38px;
+        border: 0;
+        border-radius: 11px;
+        font-size: 14.5px;
+        cursor: pointer;
+    }
+    .sbx-cta { background: var(--sbr-mark); color: var(--sbr-marki); font-weight: 600; }
+    .sbx-cta:hover { opacity: 0.9; }
+    .sbx-ln { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-line); color: var(--sbr-ink); font-weight: 500; }
+    .sbx-ln:hover { box-shadow: inset 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
+
+    /* ---------- Карточка Академии ---------- */
+    #sbxPromo { display: block; position: relative; flex: none; margin-top: 11px; }
+    #sbxPromo:empty, #sbxPromo.none { display: none; }
+    .sbx-card {
+        display: flex;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px 15px;
+        border: 0;
+        border-radius: 15px;
+        background: var(--sbr-pmc);
+        box-shadow: inset 0 0 0 1px var(--sbr-line);
+        color: var(--sbr-ink);
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.16s, box-shadow 0.16s;
+    }
+    #sbxPromo:hover .sbx-card { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
+    .sbx-card-b { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .sbx-card-t {
+        padding-right: 24px;
+        font-family: var(--font-title, Georgia, serif);
+        font-size: 18px;
+        letter-spacing: -0.01em;
+        line-height: 23px;
+        white-space: nowrap;
+    }
+    .sbx-card-s { margin-top: 2px; color: var(--sbr-mut); font-size: 13.5px; line-height: 19px; }
+    /* доля акций ушла за план; под курсором возвращается — в этом вся ребалансировка */
+    .sbx-bar { position: relative; display: flex; gap: 2px; height: 24px; margin-top: 13px; font-size: 12px; line-height: 24px; white-space: nowrap; }
+    .sbx-bar i { font-style: normal; box-sizing: border-box; }
+    .sbx-bar i:first-child {
+        flex: none;
+        width: 64%;
+        padding-left: 9px;
+        border-radius: 7px 3px 3px 7px;
+        background: var(--sbr-acc);
+        color: var(--sbr-onacc);
+        font-weight: 500;
+        transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .sbx-bar i:nth-child(2) { flex: 1 1 auto; min-width: 0; padding-right: 9px; border-radius: 3px 7px 7px 3px; background: var(--sbr-accf); text-align: right; }
+    .sbx-bar u { position: absolute; left: 50%; top: -4px; width: 2px; height: 34px; margin-left: -1px; border-radius: 1px; background: var(--sbr-ink); box-shadow: 0 0 0 1.5px var(--sbr-pop); }
+    #sbxPromo:hover .sbx-bar i:first-child, .sbx-card:focus-visible .sbx-bar i:first-child { width: 50%; }
+    .sbx-plan { margin-top: 8px; color: var(--sbr-mut); font-size: 12px; line-height: 14px; text-align: center; }
+    .sbx-steps { display: flex; gap: 4px; margin: 14px 0 4px; }
+    .sbx-steps i { flex: 1; height: 7px; border-radius: 4px; background: var(--sbr-accf); }
+    .sbx-steps i.on { background: var(--sbr-acc); }
+    .sbx-go { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--sbr-acc); font-size: 14px; font-weight: 600; line-height: 19px; }
+    .sbx-go svg { transition: transform 0.2s; }
+    #sbxPromo:hover .sbx-go svg { transform: translateX(3px); }
+    .sbx-x { position: absolute; right: 8px; top: 10px; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border-radius: 8px; }
+    .sbx-cap-ic, .sbx-card-t.low { display: none; }
+    /* места по высоте мало — одна строка с иконкой */
+    #sbxPromo.low .sbx-card { align-items: center; gap: 11px; padding: 12px 36px 12px 12px; }
+    #sbxPromo.low .sbx-cap-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sbr-accf); color: var(--sbr-acc); }
+    #sbxPromo.low .sbx-card-t { display: none; }
+    #sbxPromo.low .sbx-card-t.low { display: block; padding: 0; font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; line-height: 19px; }
+    #sbxPromo.low .sbx-card-s { margin: 0; line-height: 18px; }
+    #sbxPromo.low :is(.sbx-bar, .sbx-plan, .sbx-steps, .sbx-go) { display: none; }
+    #sbxPromo.low .sbx-x { top: calc(50% - 13.5px); }
+
+    /* ---------- Подвал ---------- */
+    #sbRailFoot { display: block; flex: none; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--sbr-line); }
+    #sbPersonal { position: relative; display: flex; align-items: center; gap: 2px; min-height: 42px; }
+    #sbPersonalSlot { display: contents; }
+    #sbPersonalSlot #topProfileBtn { position: relative; order: 1; flex: none; width: 33px; height: 33px; min-width: 33px; margin: 0 0 0 4px; }
+    /* зелёная точка: сессия жива */
     #sbPersonal.authed #topProfileBtn::after {
         content: '';
         position: absolute;
         right: -1px; bottom: -1px;
         width: 9px; height: 9px;
         border-radius: 50%;
-        background: var(--sbr-up);
+        background: #12A35C;
         border: 2px solid var(--sbr-card);
     }
-    /* имя и роль — из userSync (js/sidebar-ctx.js) */
     #sbUserName {
         order: 2;
         flex: 1 1 auto;
         min-width: 0;
         display: flex;
         flex-direction: column;
-        line-height: 1.15;
+        justify-content: center;
+        align-self: stretch;
+        padding: 0 6px 0 11px;
+        border-radius: 11px;
+        cursor: pointer;
     }
-    #sbUserName b {
-        font-size: 12.5px;
-        font-weight: 700;
-        color: var(--sbr-ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    #sbUserName span {
-        font-size: 10.5px;
-        color: var(--sbr-dim);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    #sbPersonalSlot #nfBell {
-        order: 3;
-        position: relative;
-        width: 32px; height: 32px;
-        min-width: 32px;
-        margin: 0;
-        flex: none;
-    }
-    #sbPersonalSlot #nfBell svg { width: 17px; height: 17px; }
-    /* шестерёнка «Настроек» раздела — отдельная кнопка у правого края;
-       видимость и адрес перехода ставит footSync (js/sidebar-ctx.js) */
+    #sbUserName:hover { background: var(--sbr-hov); }
+    #sbUserName :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #sbUserName b { font-size: 14.5px; font-weight: 600; line-height: 19px; }
+    #sbUserName span { color: var(--sbr-mut); font-size: 12px; line-height: 16px; }
+    #sbPersonalSlot #nfBell { position: relative; order: 3; flex: none; width: 36px; height: 36px; min-width: 36px; margin: 0; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--sbr-mut); }
+    #sbPersonalSlot #nfBell:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
+    #sbPersonalSlot #nfBell svg { width: 19px; height: 19px; }
     #sbSettingsBtn {
         order: 4;
         flex: none;
-        width: 32px; height: 32px;
         display: grid;
         place-items: center;
-        margin-left: 0;
+        width: 36px; height: 36px;
         padding: 0;
         border: 0;
-        border-radius: 9px;
+        border-radius: 10px;
         background: transparent;
         color: var(--sbr-mut);
         cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease, opacity 0.14s ease;
     }
     #sbSettingsBtn[hidden] { display: none; }
-    #sbSettingsBtn svg {
-        width: 16px; height: 16px;
-        fill: none; stroke: currentColor; stroke-width: 1.7;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    #sbSettingsBtn:hover { background: var(--sbr-page); color: var(--sbr-ink); }
-    #sbSettingsBtn:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-    /* открытые «Настройки» помечаются так же, как активная подвкладка списка */
-    #sbSettingsBtn.on { background: var(--sbr-page); color: var(--sbr-sel); }
-    /* ЛУПЫ И РАСКРЫВАЮЩЕГОСЯ ПОЛЯ В ПОДВАЛЕ БОЛЬШЕ НЕТ. Поиск переехал наверх
-       колонки открытым полем (#sbCmd выше), и второй вход в ту же палитру был бы
-       дублем. Вместе с лупой ушла вся механика раскрытия clip-path'ом поверх
-       аватара и правила #sbPersonal.open. Шестерёнка «Настроек» осталась и
-       встала к правому краю сама — теперь ей никто не мешает.
-*/
+    #sbSettingsBtn:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
+    #sbSettingsBtn.on { background: var(--sbr-card); box-shadow: var(--sbr-sh); color: var(--sbr-acc); }
+    #sbRailFoot.guest #sbPersonal { display: none; }
+    #sbxGuest { display: flex; flex-direction: column; gap: 11px; color: var(--sbr-mut); font-size: 13.5px; line-height: 19px; }
+    #sbRailFoot:not(.guest) #sbxGuest { display: none; }
 
-    .sbc-btn {
-        width: 32px; height: 32px;
-        flex: none;
-        display: grid;
-        place-items: center;
-        border: 0;
-        border-radius: 9px;
-        background: transparent;
-        color: var(--sbr-dim);
-        cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease;
-    }
-    .sbc-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .sbc-btn:hover { background: var(--sbr-page); color: var(--sbr-ink); }
-    .sbc-btn:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-    /* шеврон смотрит туда, куда поедет колонка */
-    body:not(.sb-rail) #sbRailFoot .sbc-btn svg { transform: rotate(180deg); }
-
-    /* =================================================================
-       СВЁРНУТОЕ СОСТОЯНИЕ — рейка 80px (мокап В6 «Свёрнутый вшитый»).
-       Сюда же попадает «Главная»: колонка во всю высоту на манифесте
-       поверх живой карты читалась бы чужой (признак ставит sidebar.js).
-
-       Рейка ИКОННАЯ: плитки 40px без подписей, активный раздел — та же
-       белая карточка, что в колонке; счётчики сжимаются в точки тех же
-       цветов (индиго = счёт, янтарь = дрейф). Прежние кружки с подписями
-       сняты вместе с зелёной заливкой — язык маркировки один на оба
-       состояния. Отдельной стрелки разворота нет: колонку возвращает клик
-       по марке «M» (markExpands в js/sidebar.js).
-       ================================================================= */
-    body.sb-rail #sbHead { padding: 16px 0 0; justify-content: center; }
-    body.sb-rail #sbHead #sbLogo { justify-content: center; gap: 0; }
-    body.sb-rail #sbHead .sb-logo-text { display: none; }
-    /* В СВЁРНУТОЙ РЕЙКЕ КАПИТАЛА НЕТ. Чип «1,46 млн / +0,8%» из мокапа Б+3 был
-       реализован и снят по просьбе владельца: свёрнутая рейка — это выбор
-       «покажи только разделы», и пилюля с суммой спорила бы с ним. Состояние в
-       84px по-прежнему держит бейдж дрейфа на кружке «Ребаланса». */
-    body.sb-rail #sbCap { display: none; }
-    /* сетка разворачивается обратно в столбец: в 84px «сетка» из одного
-       столбца — это и есть вертикальный список, только с лишним понятием */
-    body.sb-rail #sbNav {
-        display: flex;
-        flex-direction: column;
-        flex: 0 0 auto;
-        overflow: visible;
-        align-items: center;
-        gap: 2px;
-        padding: 14px 0 10px;
-    }
-    body.sb-rail #sbNav::after { display: none; }
-    body.sb-rail #sbNav .sb-item,
-    body.dark-mode.sb-rail #sbNav .sb-item {
-        flex-direction: row;
-        flex-wrap: nowrap;
-        align-items: center;
-        justify-content: center;
-        gap: 0;
-        width: 40px;
-        height: 38px;
-        padding: 0;
-        border-radius: 10px;
-        color: var(--sbr-item);
-        background: transparent;
-    }
-    /* иконка — тот же голый глиф 18px, что и в колонке */
-    body.sb-rail #sbNav .sb-item > svg {
-        width: 18px; height: 18px;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        color: var(--sbr-mut);
-    }
-    /* ПОДПИСЕЙ В РЕЙКЕ НЕТ (мокап В3/В6): рейка иконная, имя раздела — в
-       подсказке (title держит sbTitleSync в js/sidebar.js). */
-    body.sb-rail #sbNav .sb-label { display: none; }
-    body.sb-rail #sbNav .sb-item:hover,
-    body.dark-mode.sb-rail #sbNav .sb-item:hover { background: var(--sbr-page); }
-    body.sb-rail #sbNav .sb-item:hover > svg { color: var(--sbr-ink); }
-    /* активный — та же белая карточка, что в колонке */
-    body.sb-rail #sbNav .sb-item.active,
-    body.dark-mode.sb-rail #sbNav .sb-item.active {
-        background: var(--sbr-card);
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 5px 14px -6px rgba(16, 24, 40, 0.12);
-    }
-    body.dark-mode.sb-rail #sbNav .sb-item.active {
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 5px 14px -6px rgba(0, 0, 0, 0.5);
-    }
-    body.sb-rail #sbNav .sb-item.active > svg { color: var(--sbr-ink); }
-    body.sb-rail #sbNav .sb-item::before { display: none; }
-    /* счётчики сжимаются в ТОЧКИ тех же цветов (мокап): индиго = счёт,
-       янтарь = требует действия; число остаётся в подсказке строки */
-    body.sb-rail #sbNav .sb-n,
-    body.sb-rail #sbNav .sb-badge {
-        position: absolute;
-        top: 7px; right: 7px;
-        min-width: 0;
-        width: 6px; height: 6px;
-        padding: 0;
-        margin: 0;
-        border-radius: 50%;
-        overflow: hidden;
-        font-size: 0;
-        line-height: 0;
-        background: var(--sbr-badge-tx);
-    }
-    body.sb-rail #sbNav .sb-badge { background: var(--sbr-amb); }
-    body.sb-rail #sbCtx { display: none; }
-    /* подвал рейки: столбик звоночек · шестерёнка · аватар (мокап В6) над
-       волосяной чертой; никаких кнопок разворота — колонку возвращает марка */
-    body.sb-rail #sbRailFoot {
-        position: relative;
-        align-items: center;
-        justify-content: center;
-        padding: 10px 0 14px;
-        gap: 6px;
-        border-top: 0;
-    }
-    body.sb-rail #sbRailFoot::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 50%;
-        transform: translateX(-50%);
-        width: 28px; height: 1px;
-        background: var(--sbr-line);
-    }
-    /* Просвет 10px, а не 6: аватар — сплошной круг 28px без внутренних полей, а
-       звоночек — глиф 17px в мишени 32px, то есть у него ~7px своего воздуха с
-       каждой стороны. При равном gap глифы стояли на разном расстоянии, и
-       звоночек читался приклеенным к аватару. */
-    body.sb-rail #sbPersonal {
-        flex-direction: column;
-        gap: 10px;
-        min-height: 0;
-    }
-    /* имени в рейке нет, а аватар уезжает В НИЗ столбика (мокап В6: звоночек ·
-       шестерёнка · аватар) — слот отдан ряду через display:contents, порядок
-       правит order */
-    body.sb-rail #sbUserName { display: none; }
-    body.sb-rail #sbPersonalSlot #topProfileBtn { order: 5; }
-    /* В РЕЙКЕ 80px КОМАНДНАЯ СТРОКА СВОРАЧИВАЕТСЯ В КНОПКУ. Полю нужна ширина,
-       а рейка её как раз и не даёт: кнопка сперва разворачивает колонку и уже
-       в ней открывает палитру (sbSearchToggle в js/sidebar.js). Кнопка — та же
-       белая пилюля с волосяной рамкой, что и поле (мокап В6). */
-    body.sb-rail #sbCmd { margin: 12px 0 0; display: grid; place-items: center; }
+    /* ---------- Рейка ---------- */
+    body.sb-rail #sbRail { align-items: center; }
+    body.sb-rail #sbHead { padding: 0; }
+    body.sb-rail #sbHead :is(.sb-logo-text, #sbHeadCollapse) { display: none; }
+    body.sb-rail #sbHead .sb-logo-mark { width: 40px; height: 40px; font-size: 19px; }
+    /* марка разворачивает колонку: под курсором показывает, что сделает */
+    body.sb-rail #sbRail:hover .sb-logo-mark span, body.sb-rail .sb-logo-mark:focus-visible span { display: none; }
+    body.sb-rail #sbRail:hover .sb-logo-mark svg, body.sb-rail .sb-logo-mark:focus-visible svg { display: block; }
     body.sb-rail #sbSearchField { display: none; }
     body.sb-rail #sbCmdBtn {
         display: grid;
         place-items: center;
-        box-sizing: border-box;
-        width: 40px; height: 36px;
+        width: 44px; height: 38px;
         padding: 0;
-        border: 1px solid var(--sbr-line);
-        border-radius: 10px;
+        border: 0;
+        border-radius: 11px;
         background: var(--sbr-card);
-        color: var(--sbr-dim);
+        box-shadow: 0 0 0 1px var(--sbr-line);
+        color: var(--sbr-mut);
         cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-    body.dark-mode.sb-rail #sbCmdBtn { background: rgba(255, 255, 255, 0.05); }
-    body.sb-rail #sbCmdBtn svg {
-        width: 15px; height: 15px;
-        fill: none; stroke: currentColor; stroke-width: 1.9;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
-    body.sb-rail #sbCmdBtn:hover { border-color: var(--sbr-dim); color: var(--sbr-ink); }
-    body.sb-rail #sbCmdBtn:focus-visible { outline: 2px solid var(--sbr-sel); outline-offset: 2px; }
-    body.sb-rail #sbPersonalSlot #topProfileBtn { width: 28px; height: 28px; min-width: 28px; }
-    body.sb-rail #sbPersonalSlot #nfBell { width: 32px; height: 32px; min-width: 32px; }
-    /* На «Главной» шапка сайта жива и личное живёт в ней — ряд в подвале пуст,
-       и лупа рядом с пустотой была бы вторым поиском на одном экране */
-    body.tab-home #sbPersonal { display: none; }
-    /* На «Главной» поиск живёт в шапке сайта — второй в рейке был бы дублем */
-    body.tab-home #sbCmd { display: none; }
+    body.sb-rail #sbCmdBtn:hover { color: var(--sbr-ink); box-shadow: 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
+    body.sb-rail #sbxNav { box-sizing: border-box; width: calc(var(--sbr-rail-w) + 16px); margin-top: 7px; }
+    body.sb-rail .sbx-list { align-items: center; }
+    body.sb-rail .sbx-row { justify-content: center; width: 44px; height: 42px; padding: 0; }
+    body.sb-rail .sbx-pf { height: 40px; }
+    body.sb-rail .sbx-line { width: 27px; margin: 9px auto; }
+    body.sb-rail .sbx-tile { width: 27px; height: 27px; border-radius: 8px; font-size: 14.5px; }
+    body.sb-rail .sbx-tile.two { font-size: 12.5px; }
+    .sbx-dot { position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--sbr-dot); }
+    body.sb-rail #sbRailFoot { border: 0; margin-top: 4px; }
+    body.sb-rail #sbPersonal { flex-direction: column; gap: 5px; }
+    body.sb-rail #sbUserName { display: none; }
+    body.sb-rail #sbPersonalSlot #topProfileBtn { order: 5; margin: 4px 0; }
 
-    /* «Главная» (экран «Добро пожаловать») — рейка остаётся компактной парящей
-       карточкой по содержимому, ровно как была: сплошная полоса во весь экран
-       поверх манифеста читалась чужой. */
-    body.tab-home #appShell {
-        grid-template-columns: calc(var(--sbr-rail-w) + 14px) minmax(0, 1fr);
+    /* ---------- Подсказка (одна на всю колонку, лежит в <body>) ---------- */
+    #sbxTip {
+        position: fixed;
+        z-index: 1300;
+        left: 0; top: 0;
+        max-width: 420px;
+        box-sizing: border-box;
+        padding: 8px 11px;
+        border-radius: 9px;
+        background: var(--sbr-tip);
+        color: var(--sbr-tipi);
+        font-family: var(--font-ui, 'Inter', sans-serif);
+        font-size: 13.5px;
+        line-height: 18px;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.12s, visibility 0s 0.12s;
     }
-    body.tab-home #appShell > #sideBar { padding: 14px 0 14px 14px; }
-    /* корпус в базе стал прозрачным (вшитая посадка) — карточке «Главной»
-       заливку возвращаем явно; пилюли и активная плитка на белом поле берут
-       СПЛОШНОЙ серый (полупрозрачный page на карточке тонул бы) */
-    body.tab-home #sbPanel {
-        flex: 0 1 auto;
-        height: auto;
-        border-radius: 20px;
-        border-right: 0;
-        background: var(--sbr-card);
-        --sbr-page: #F1F3F8;
-        box-shadow: 0 10px 30px rgba(20, 27, 45, 0.10);
-    }
-    /* белая карточка активного на белой карточке рейки невидима — на «Главной»
-       активную плитку метит пилюля цвета страницы, без тени */
-    body.tab-home #sbNav .sb-item.active,
-    body.dark-mode.tab-home #sbNav .sb-item.active {
-        background: var(--sbr-page);
-        box-shadow: none;
-    }
-    body.dark-mode.tab-home #sbPanel { box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); }
+    #sbxTip.on { opacity: 1; visibility: visible; transition: opacity 0.12s; }
+    #sbxTip > * { display: block; width: fit-content; }
+    #sbxTip b { font-weight: 500; }
+    #sbxTip span { opacity: 0.86; }
 
-    /* ---------- «Главная»: рейка СВЕТЛАЯ в обеих темах ----------
-       Просьба владельца. Общая инверсия «сайдбар светлый всегда» была отменена
-       в раунде 2 и не возвращается — здесь исключение ровно для экрана
-       «Добро пожаловать»: манифест лежит поверх живой карты, сам по себе
-       тёмный, и тёмная карточка-рейка на нём тонула. Светлая читается тем же
-       предметом, каким была до появления тёмной темы.
-       Токены переобъявляем НА КОРПУСЕ — всё внутри наследует их само; отдельно
-       откатываем те правила тёмной темы, где цвет прибит гвоздями. */
-    body.dark-mode.tab-home #sbPanel {
-        --sbr-card:  #FFFFFF;
-        --sbr-page:  #F1F3F8;
-        --sbr-ink:   #1C202A;
-        --sbr-mut:   #6B7183;
-        --sbr-dim:   #9BA1B3;
-        --sbr-item:  #585F70;
-        --sbr-line:  rgba(28, 32, 42, 0.08);
-        --sbr-sel:   #4453EF;
-        --sbr-sel-ic:#FFFFFF;
-        --sbr-badge-bg: #E8EAFB;
-        --sbr-badge-tx: #5158E2;
-        --sbr-amb:   #C2760A;
-        --sbr-amb-bg: rgba(194, 118, 10, 0.13);
-        --sbr-up:    #12A35C;
-        --sbr-dn:    #D8452B;
-        background: var(--sbr-card);
+    /* ---------- Вкладки страницы ----------
+       Стоят в первом ряду сетки (на «Главной» его занимает шапка): страница под
+       ними получает меньше высоты и прокручивается отдельно. --sb-page-x — левый
+       край вкладок, и страницы под ними выровнены по нему же. z-index — над
+       фоновым свечением (.aurora-container). */
+    #pgTabs {
+        position: relative; z-index: 1;
+        grid-column: 2; grid-row: 1;
+        display: flex;
+        gap: 27px;
+        padding: 15px 27px 0 var(--sb-page-x);
+        font-family: var(--font-ui, 'Inter', sans-serif);
     }
-    /* марка: на светлом поле снова тёмный знак */
-    body.dark-mode.tab-home #sbHead .sb-logo-mark {
-        background: #171A22;
-        color: #FFFFFF;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-                    0 1px 2px rgba(16, 24, 40, 0.2);
+    #pgTabs[hidden], body.tab-home #pgTabs { display: none; }
+    #pgTabs a {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 40px;
+        color: var(--sbr-mut);
+        font-size: 16.5px;
+        font-weight: 500;
+        line-height: 1.2;
+        text-decoration: none;
+        white-space: nowrap;
     }
-    /* зелёный/красный тёмной темы подняты под тёмное поле — на белом они блёклые.
-       Правила табло (.sbcap-*) ушли вместе с ним; остался знак дня у строк. */
-    body.dark-mode.tab-home .sbc-chg { color: #16A34A; }
-    body.dark-mode.tab-home .sbc-chg.neg { color: #DC2626; }
+    #pgTabs a:hover { color: var(--sbr-ink); }
+    #pgTabs a.on { color: var(--sbr-ink); font-weight: 600; }
+    #pgTabs a.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--sbr-acc); }
+    #pgTabs a:focus-visible { outline: 2px solid var(--sbr-acc); outline-offset: 2px; border-radius: 6px; }
+    /* терминал и мастер ребаланса на весь экран — вкладки уходят вместе с колонкой */
+    body:has(#pftBar) #pgTabs, body:has(#rbwBar) #pgTabs { display: none; }
+    /* таблицы терминала считают высоту от окна — отдаём вкладкам их 55px */
+    body.pg-tabs :is(.stk-scroll, .bnd-scroll) { max-height: calc(var(--real-vh, 100vh) / 0.9 - 265px); }
 
-    /* ---------- Марка на странице ровно ОДНА ----------
-       Развёрнутая колонка сама пишет «Madame Solomi'na» — вторая такая же в
-       топ-баре была бы эхом в 30px от первой. Поэтому в этом состоянии марку
-       в шапке гасим, а вместе с ней и чёрточку-разделитель с отступом крошки:
-       иначе строка начиналась бы с висящей палки.
-       В рейке (свёрнуто и «Главная») сайдбар показывает только квадрат «M» —
-       там марка в шапке единственная и остаётся. */
-    body:not(.sb-rail) #topBarTitle { display: none; }
-    body:not(.sb-rail) #topBarCrumb { margin-left: 0 !important; }
-    body:not(.sb-rail) #topBarCrumb::before { display: none; }
+    /* ---------- Зазор колонка — страница ----------
+       Слева страницу отбивают и колонка, и собственный padding панели — вместе
+       выходило шире, чем справа. Панель отдаёт столько, сколько добирает сайдбар
+       (#panel-portfolios со своим !important — в css/portfolios.css). */
+    body:not(.sb-rail) { --sb-gapfix: 12px; }
+    body.sb-rail { --sb-gapfix: 20px; }
+    body { --sb-page-r: 30px; --sb-page-x: calc(var(--sb-page-r) - var(--sb-gapfix)); }
+    .tab-panel { padding-left: calc(40px - var(--sb-gapfix, 0px)); }
+    /* страницы с вкладками начинаются там же, где вкладки («Портфели» — в portfolios.css) */
+    #panel-market.tab-panel, #panel-portfolio.tab-panel { padding-left: var(--sb-page-x); padding-right: var(--sb-page-r); }
+    #panel-market-stocks.tab-panel, #panel-calc .cx9 .c9-ct { padding-left: var(--sb-page-x); }
 
-    /* ---------- Шапка сайта: ряд подвкладок «Портфелей» уехал в колонку ---------- */
-    /* Слот середины больше не наполняется (см. renderTopBarMarket) — глушим,
-       чтобы пустой flex-элемент не съедал ширину у крошки и кластера действий. */
+    /* ---------- Шапки сайта на десктопе нет — кроме «Главной» ----------
+       Всё, что в ней жило, — в колонке: раздел, аватар, звоночек, поиск.
+       Верхние кромки колонки и страницы совпадают, свой отступ панели несут сами. */
+    body:not(.tab-home) #headerWrapper { display: none; }
+    body:not(.tab-home) #contentArea { padding-top: 0; }
+    /* слот ряда подвкладок «Портфелей» больше не наполняется */
     #topBarPfMarket { display: none !important; }
 
-    /* ================================================================
-       ШАПКИ САЙТА НА ДЕСКТОПЕ БОЛЬШЕ НЕТ — кроме «Главной»
-       (просьба владельца 2026-07-28). Всё, что в ней жило, разошлось:
-         • раздел и подвкладка — их и так показывает колонка;
-         • аватар и звоночек — в подвал колонки (sbPersonalSync);
-         • поиск — лупа в том же подвале;
-         • тема — кнопка #themeFab в правом нижнем углу, она была там и раньше;
-         • «Добавить виджет» и «Раскладки» — угловая панель «Портфелей» (#pfActMar);
-         • выгрузка Excel/CSV — слот #cstPage углового столбика.
-       На «Главной» шапка остаётся: там нет ни разделов, ни колонки во всю
-       высоту, и марка с кабинетом живут именно в ней.
-       ================================================================ */
-    body:not(.tab-home) #headerWrapper { display: none; }
-    /* Контент занимал место под шапкой отступом — снимаем вместе с ней.
-       НОЛЬ, А НЕ 18 (доведение 2026-08-04): вшитая колонка и контент стоят на
-       одном фоне, и их верхние кромки обязаны совпадать — марка «Madame
-       Solomi'na» стояла на 22px выше первой карточки вкладки. Свой верхний
-       отступ (~20px) вкладки несут сами. */
-    body:not(.tab-home) #contentArea { padding-top: 0; }
-
-    /* ---------- Палитра поиска, открытая из подвала ----------
-       Та же палитра (#searchPalette), но пришвартована к сайдбару и без своего
-       поля ввода: печатают в поле подвала, иначе полей было бы два. */
-    /* Палитра швартуется К ПОЛЮ. Поле переехало из подвала наверх колонки, и
-       вместе с ним палитра — с нижнего края к верхнему: раскрываться внизу от
-       строки, стоящей вверху, значило бы уводить взгляд через весь экран.
-       72px сверху = 18 отступа + 38 поля + 16 зазора. */
-    body.sbs-open #searchOverlay {
-        align-items: flex-start;
-        justify-content: flex-start;
-        padding: 0;
-    }
+    /* ---------- Палитра поиска, открытая из колонки ----------
+       Та же палитра (#searchPalette), но без своего поля: печатают в поле
+       колонки, а результаты раскрываются сразу под ним. */
+    body.sbs-open #searchOverlay { align-items: flex-start; justify-content: flex-start; padding: 0; }
     body.sbs-open #searchPalette {
         position: fixed;
-        left: calc(var(--sb-w, 288px) + 14px);
-        top: 72px;
-        bottom: auto; right: auto;
-        width: 420px;
-        max-width: calc(100vw - var(--sb-w, 288px) - 28px);
+        left: 14px; top: 117px;
+        right: auto; bottom: auto;
+        width: 400px;
         transform: none !important;
         transform-origin: left top;
     }
     body.sbs-open #searchBox { display: none; }
-    /* ПУСТАЯ ПАЛИТРА НЕ ПОКАЗЫВАЕТСЯ (фикс 2026-08-04). Своё поле у палитры в
-       этом режиме скрыто, а список результатов появляется только с первым
-       введённым символом — до него от карточки оставались две рамки, и рядом с
-       колонкой вспыхивала тёмная полоса в 1px шириной 420. Показываем палитру
-       ровно тогда, когда ей есть что показать. */
-    body.sbs-open #searchPalette:not(:has(#searchResults.show)) {
-        opacity: 0; pointer-events: none;
+    /* пустая палитра не показывается: до первой буквы от неё были бы одни рамки */
+    body.sbs-open #searchPalette:not(:has(#searchResults.show)) { opacity: 0; pointer-events: none; }
+    .search-res-item.nav { padding-top: 7px; padding-bottom: 7px; }
+    .search-res-badge.nav { height: 30px; background: rgba(255, 255, 255, 0.08); color: #c9d3e6; }
+
+    @media (prefers-reduced-motion: reduce) {
+        #sbPanel, .sbx-card, .sbx-bar i:first-child, .sbx-go svg, #sbxTip { transition: none; }
     }
 }
 
-/* базовый боковой padding панели на широких экранах (был в общем 1440-блоке) */
 @media (min-width: 1440px) {
     .tab-panel { padding-left: calc(56px - var(--sb-gapfix, 0px)); }
+    body { --sb-page-r: 40px; }
 }
+@media (min-width: 1800px) { body { --sb-page-r: 56px; } }

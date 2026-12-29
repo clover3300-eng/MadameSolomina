@@ -255,7 +255,7 @@
     <link rel="stylesheet" href="css/calc-r5.css?v=12">
     <link rel="stylesheet" href="css/calc-mode.css?v=12">
     <link rel="stylesheet" href="css/calc-r6.css?v=11">
-    <link rel="stylesheet" href="css/calc-r7.css?v=1">
+    <link rel="stylesheet" href="css/calc-r7.css?v=2">
     <!-- R9 «Полки»: calc-r9.css сгенерирован из мокапа calc3, mount — посадка -->
     <link rel="stylesheet" href="css/calc-r9.css?v=1">
     <link rel="stylesheet" href="css/calc-r9-mount.css?v=1">
@@ -266,19 +266,18 @@
     <link rel="stylesheet" href="css/notifications.css?v=3">
     <link rel="stylesheet" href="css/tab-gates.css?v=5">
     <link rel="stylesheet" href="css/admin.css?v=14">
-    <link rel="stylesheet" href="css/rebalance-r6.css?v=22">
+    <link rel="stylesheet" href="css/rebalance-r6.css?v=23">
     <link rel="stylesheet" href="css/typography-tokens.css?v=16">
-    <link rel="stylesheet" href="css/portfolios-r7.css?v=116">
+    <link rel="stylesheet" href="css/portfolios-r7.css?v=117">
     <link rel="stylesheet" href="css/broker.css?v=67">
     <link rel="stylesheet" href="css/trading-scene.css?v=99">
     <link rel="stylesheet" href="css/rebalance-wizard.css?v=21">
     <link rel="stylesheet" href="css/desktop-zoom.css?v=5">
-    <!-- Сайдбар «Подъём»: рейка 76px + колонка второго уровня (мокап В3-б).
-         Идёт ПОСЛЕ site-layout.css — перебивает и его базовые правила рейки,
-         и блок body.dark-mode (рейка светлая в обеих темах), но ДО mobile.css -->
-    <link rel="stylesheet" href="css/sidebar-rail.css?v=56">
+    <!-- Сайдбар десктопа: колонка, рейка, вкладки страниц. Идёт ПОСЛЕ
+         site-layout.css (перебивает его базовые правила), но ДО mobile.css -->
+    <link rel="stylesheet" href="css/sidebar-rail.css?v=57">
     <!-- Мобильный слой (≤1023px) — всегда ПОСЛЕДНИЙ, перебивает всё -->
-    <link rel="stylesheet" href="css/mobile.css?v=29">
+    <link rel="stylesheet" href="css/mobile.css?v=30">
     
     <!-- ВСЕ скрипты здесь — defer, и это несущее требование, а не уборка.
          Без defer классический <script> в <head> ПАРСЕР-БЛОКИРУЮЩИЙ: браузер
@@ -332,7 +331,7 @@
             // tab-home навешивает webapp-tabs на DCL, а switchTab дальше сам
             // снимет его через toggle(), если стартовая вкладка не Главная
             // sb-rail — «сайдбар показан рейкой». На Главной это первый кадр:
-            // без него колонка 268px мелькала бы во всю ширину до DCL
+            // без него колонка мелькала бы во всю ширину до DCL
             if (r.contains('boot-home')) document.body.classList.add('tab-home', 'sb-rail');
         } catch (e) {}
     })();
@@ -361,18 +360,17 @@
     <!-- ===== LEFT SIDEBAR (desktop) / DRAWER (mobile) ===== -->
     <nav id="sideBar" aria-label="Основная навигация">
         <div id="sbPanel">
-        <!-- Рейка разделов (76px на десктопе). На мобиле #sbRail — display:contents,
-             то есть шторка видит прежнюю плоскую структуру #sbHead + #sbNav и
-             ничего про рейку не знает (css/sidebar-rail.css, css/mobile.css). -->
+        <!-- На мобиле #sbRail — display:contents: шторка видит прежнюю плоскую
+             структуру #sbHead + #sbNav (css/sidebar-rail.css, css/mobile.css). -->
         <div id="sbRail">
         <div id="sbHead">
-            <div id="sbLogo" onclick="switchTab('home')" title="На главную">
+            <div id="sbLogo" onclick="switchTab('home')">
                 <!-- квадрат-марка — кнопка обновления страницы (sbReload гасит
                      всплытие, чтобы не сработал переход на Главную с #sbLogo) -->
                 <div class="sb-logo-mark" role="button" tabindex="0"
-                     title="Обновить страницу" aria-label="Обновить страницу"
+                     aria-label="Обновить страницу" data-tk="mark" data-ts="b"
                      onclick="return sbReload(event)"
-                     onkeydown="if(event.key==='Enter'||event.key===' ')return sbReload(event)">M</div>
+                     onkeydown="if(event.key==='Enter'||event.key===' ')return sbReload(event)"><span>M</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg></div>
                 <div class="sb-logo-text">
                     <span class="sb-logo-name"><span style="font-weight:300;">Madame </span><span style="font-weight:800;">Solomi'na</span></span>
                     <span class="sb-logo-sub">Terminal</span>
@@ -381,55 +379,35 @@
             <button id="sbCloseBtn" onclick="closeSidebarDrawer()" aria-label="Закрыть меню">
                 <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
-            <!-- Свернуть колонку прямо из шапки: та же команда, что у шеврона в
-                 подвале, но под рукой у имени. Только десктоп и только в
-                 развёрнутом виде — в рейке 84px рядом с маркой места нет,
-                 разворачивает по-прежнему подвал (css/sidebar-rail.css). -->
+            <!-- Свернуть колонку в рейку; разворачивает её марка «M» или Ctrl/⌘ B -->
             <button type="button" id="sbHeadCollapse" onclick="toggleSidebarCollapse()"
-                    title="Свернуть в рейку" aria-label="Свернуть в рейку">
-                <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+                    aria-label="Свернуть колонку" data-tk="fold" data-ts="b">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
             </button>
         </div>
-        <!-- Капитал и день по ВСЕМ портфелям (мокап Б «Верстак»): наполняет
-             js/sidebar-ctx.js из PF.sbCapModel(). Пока «Портфели» не загружены
-             лениво (#pfLazySrc), источника нет — узел остаётся пустым и не
-             занимает места (#sbCap:empty). Числа не выдумываем. -->
-        <!-- КОМАНДНАЯ СТРОКА. Верх колонки занимал слот на шесть виджетов —
-             плитка дашборда, пересаженная в навигацию. Снят целиком: наверху
-             сайдбара имеют право стоять навигация, вход или события, а витрина
-             данных дублировала страницу (капитал стоял ещё и в KPI-карточке, и
-             в «Сводных показателях»). Место отдано ВХОДУ.
-             Своей реализации поиска здесь нет: это ВТОРОЕ поле той же палитры
+        <!-- ПОИСК. Своей реализации здесь нет: это второе поле общей палитры
              (js/top-search.js) — oninput/onkeydown зовут её обработчики, а
-             результаты рисуются в общий #searchResults. Раньше это же поле жило
-             в подвале и раскрывалось лупой поверх аватара; лупа снята, поле
-             стоит открытым — самая частая вещь в терминале больше не спрятана
-             в дальнем углу. В рейке 84px поля нет, там его заменяет кнопка. -->
+             результаты рисуются в #searchResults. Кроме бумаг строка находит
+             разделы, портфели и действия (sbFind, js/sidebar-ctx.js). В рейке
+             поля нет, там его заменяет кнопка. -->
         <div id="sbCmd">
-            <button type="button" id="sbCmdBtn" onclick="sbSearchToggle(event)" title="Поиск" aria-label="Поиск">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <button type="button" id="sbCmdBtn" onclick="sbSearchToggle(event)" aria-label="Поиск" data-n="find" data-tk="find" data-ts="r">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
             </button>
-            <div id="sbSearchField">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="sbSearchInput" placeholder="Бумага, портфель, действие…"
-                       autocomplete="off" aria-label="Поиск по бумагам"
+            <label id="sbSearchField">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+                <input type="text" id="sbSearchInput" placeholder="Бумага или раздел"
+                       autocomplete="off" aria-label="Поиск по бумагам, портфелям и разделам"
                        onfocus="sbSearchOpen()"
                        oninput="handleTopSearchInput(event)" onkeydown="handleTopSearchKeydown(event)">
-                <span id="sbCmdKey" aria-hidden="true">⌘K</span>
-            </div>
+                <kbd id="sbCmdKey" aria-hidden="true">Ctrl K</kbd>
+            </label>
         </div>
         <div id="sbNav">
-            <!-- ПЛОСКАЯ НАВИГАЦИЯ. Сюда js/sidebar-ctx.js рисует первый уровень
-                 одним списком: подвкладки «Портфелей» (Обзор, Мои портфели,
-                 Ребаланс, Торговля) поднялись к настоящим вкладкам (Рынок,
-                 Расчёт, Академия), редкое уехало в «Ещё». display:contents —
-                 дети становятся элементами флекса #sbNav, поэтому все стили
-                 #sbNav .sb-item достаются им бесплатно.
-                 Ссылки разделов НИЖЕ никуда не делись: они остаются источником
-                 правды (подписи переименовывает админка через tab-gates,
-                 видимость гейтит роль) и работают в мобильной шторке — там
-                 сгенерированного списка нет вовсе. На десктопе они скрыты. -->
-            <div id="sbFlat"></div>
+            <!-- ИСХОДНЫЕ ССЫЛКИ РАЗДЕЛОВ. По ним живёт мобильная шторка; на десктопе
+                 они скрыты, а колонку рисует js/sidebar-ctx.js в #sbxNav — но подписи
+                 (их меняет админка), «Админку» по роли и свои вкладки он узнаёт
+                 отсюда, поэтому убирать их нельзя. -->
             <!-- Пункты — настоящие ссылки: Cmd/Ctrl/средний клик открывает раздел в новой
                  вкладке браузера (SPA-фолбэк вернёт index.html, route-hash восстановит),
                  обычный клик перехватывают sbGo/sbGoParent/sbGoSub (sidebar.js) -->
@@ -498,38 +476,26 @@
                 <span class="sb-label">Админка</span>
             </a>
         </div>
-        <!-- «Свернуть» внизу рейки — видна только когда колонки второго уровня
-             нет (у раздела её либо не бывает, либо она свёрнута) -->
+        <!-- Десктоп: разделы и портфели, карточка Академии, подвал (js/sidebar-ctx.js) -->
+        <div id="sbxNav"></div>
+        <div id="sbxPromo"></div>
         <div id="sbRailFoot">
-            <!-- строка раздела: «Настройки» (слот наполняет sidebar-ctx.js) + свёртка -->
-            <div class="sbf-main">
-                <button type="button" class="sbc-btn" onclick="toggleSidebarCollapse()" title="Развернуть колонку разделов" aria-label="Развернуть колонку разделов">
-                    <svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
-                </button>
-            </div>
+            <!-- гостю вместо кабинета — приглашение войти -->
+            <div id="sbxGuest"></div>
             <!-- ЛИЧНОЕ: аватар кабинета и звоночек ПЕРЕЕЗЖАЮТ сюда из шапки сайта
                  физически (sbPersonalSync в js/sidebar.js) — на «Главной» шапка
-                 остаётся и они возвращаются в неё. Лупы здесь БОЛЬШЕ НЕТ: поиск
-                 переехал наверх колонки открытым полем (#sbCmd), и второй вход в
-                 ту же палитру был бы дублем. -->
+                 остаётся, и они возвращаются в неё. Порядок ряда (аватар · имя ·
+                 звоночек · шестерёнка) держат order'ы в css/sidebar-rail.css -->
             <div id="sbPersonal">
                 <div id="sbPersonalSlot"></div>
-                <!-- Имя и роль (мокап В4–В6): наполняет userSync (js/sidebar-ctx.js)
-                     из window.supa; порядок ряда (аватар · имя · звоночек ·
-                     шестерёнка) держат order'ы в css/sidebar-rail.css -->
-                <div id="sbUserName"></div>
-                <!-- «Настройки» раздела: шестерёнка у правого края (было широкой
-                     строкой в верхнем ряду подвала). data-act/data-key и видимость
-                     ставит footSync в js/sidebar-ctx.js — у разных разделов свои
-                     настройки, а у большинства их нет вовсе. -->
-                <button type="button" id="sbSettingsBtn" hidden title="Настройки" aria-label="Настройки">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg>
+                <!-- имя открывает кабинет так же, как аватар рядом: мишень шире -->
+                <div id="sbUserName" onclick="pmOpenHub()"></div>
+                <button type="button" id="sbSettingsBtn" hidden aria-label="Настройки портфелей" data-act="settings" data-tk="gear" data-ts="t">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
             </div>
         </div>
         </div><!-- /sbRail -->
-        <!-- Второй уровень активного раздела; наполняет js/sidebar-ctx.js -->
-        <div id="sbCtx" aria-label="Разделы"></div>
         </div><!-- /sbPanel -->
         <div id="sbFoot">
             <button class="sb-item" id="sbCollapseBtn" onclick="toggleSidebarCollapse()" title="Свернуть меню">
@@ -654,6 +620,10 @@
         </div>
     </div>
     </div><!-- /headerWrapper -->
+
+    <!-- Вкладки страницы у разделов из нескольких экранов: «Сделки», «Аналитика»,
+         «Рынок», «Расчёт» (десктоп; js/sidebar-ctx.js) -->
+    <nav id="pgTabs" hidden></nav>
 
     <!-- ===================== CONTENT AREA ===================== -->
     <div id="contentArea">
@@ -1879,11 +1849,8 @@
     </div>
 
     <!-- ===== ДВЕ КОЛОНКИ: кандидаты·облигации и кандидаты·акции.
-         Манифест «Зачем ребалансировать» ПЕРЕЕХАЛ во второй уровень сайдбара
-         (#sbCtx, рисует js/sidebar-ctx.js): у «Академии» этот слот пустовал, а
-         страница от третьей колонки только теснилась. Он там — ДОБАВКА, а не
-         переезд: в рейке 84px и на мобиле второго уровня нет, поэтому вход в
-         шторку #rbxAcademy возвращается в витрину вкладки (см. rbxTopSync).
+         Разборы («Зачем ребалансировать») живут в шторке #rbxAcademy: вход в неё
+         — кнопка в витрине вкладки (rbxTopSync) и карточка в сайдбаре.
          У каждой таблицы свой заголовок-«витрина» (.rbx-bh): серифное название,
          тихий счётчик, KPI из бывшего героя и инструменты списка справа. ===== -->
     <div class="rbx-grid">
@@ -2749,16 +2716,16 @@
 <script src="js/page-transition.js?v=4" defer></script>
 <script src="js/core.js?v=17" defer></script>
 <script src="js/calculator-ui.js?v=5" defer></script>
-<script src="js/data.js?v=11" defer></script>
-<script src="js/rebalance.js?v=16" defer></script>
+<script src="js/data.js?v=12" defer></script>
+<script src="js/rebalance.js?v=17" defer></script>
 <script src="js/company.js?v=2" defer></script>
 <script src="js/portfolio.js?v=17" defer></script>
 <script src="js/init.js?v=7" defer></script>
 <script src="js/registration.js?v=3" defer></script>
 <script src="js/menu-controller.js?v=1" defer></script>
 <script src="js/vanguard-test.js?v=1" defer></script>
-<script src="js/webapp-tabs.js?v=39" defer></script>
-<script src="js/top-search.js?v=2" defer></script>
+<script src="js/webapp-tabs.js?v=40" defer></script>
+<script src="js/top-search.js?v=3" defer></script>
 <script src="js/income-chart.js?v=1" defer></script>
 <script src="js/backtest.js?v=11" defer></script>
 <script src="js/app-state.js?v=10" defer></script>
@@ -2766,12 +2733,12 @@
 <script src="js/calc-mode.js?v=12" defer></script>
 <script src="js/calc-r6.js?v=12" defer></script>
 <script src="js/calc-r7.js?v=1" defer></script>
-<script src="js/calc-r9.js?v=1" defer></script>
+<script src="js/calc-r9.js?v=2" defer></script>
 <script src="js/dashboard.js?v=6" defer></script>
-<script src="js/sidebar.js?v=23" defer></script>
-<!-- Колонка второго уровня: строго ПОСЛЕ sidebar.js (пользуется sbNavSub и
-     дёргается из его sbSyncActive) -->
-<script src="js/sidebar-ctx.js?v=40" defer></script>
+<script src="js/sidebar.js?v=24" defer></script>
+<!-- Колонка сайдбара и вкладки страниц: после sidebar.js (дёргается из его
+     sbSyncActive) -->
+<script src="js/sidebar-ctx.js?v=41" defer></script>
 <script src="js/stock-terminal.js?v=14" defer></script>
 <script src="js/bond-terminal.js?v=10" defer></script>
 <script src="js/table-tooltip.js?v=3" defer></script>
@@ -2781,7 +2748,7 @@
 <!-- «Портфели» грузятся ЛЕНИВО при первом входе на вкладку или импорте из расчёта —
      ensurePortfoliosJs в webapp-tabs.js. src — ЦЕПОЧКА файлов (исполняются по
      порядку, последним ВСЕГДА portfolios.js с интеграцией); актуальные ?v живут здесь -->
-<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=21","js/portfolios-dash.js?v=58","js/portfolios-widgets.js?v=63","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=49","js/portfolios-cards.js?v=31","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=140","js/portfolios-broker-pf.js?v=3","js/portfolios-chart.js?v=15","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=32","js/portfolios.js?v=199"]}</script>
+<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=22","js/portfolios-dash.js?v=58","js/portfolios-widgets.js?v=63","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=50","js/portfolios-cards.js?v=32","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=141","js/portfolios-broker-pf.js?v=3","js/portfolios-chart.js?v=15","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=33","js/portfolios.js?v=200"]}</script>
 <!-- Стеклянный столбик правого нижнего угла: обязан идти ДО site-bg.js и
      profile-menu.js — их кнопки аппендятся в его капсулу #cornerStack -->
 <script src="js/corner-stack.js?v=2" defer></script>
@@ -2803,11 +2770,11 @@
 <script src="js/broker-proxy-config.js?v=2" defer></script>
 <script src="js/broker-api.js?v=14" defer></script>
 <script src="js/broker-connect.js?v=9" defer></script>
-<script src="js/profile-menu.js?v=31" defer></script>
+<script src="js/profile-menu.js?v=32" defer></script>
 <script src="js/notifications.js?v=4" defer></script>
-<script src="js/tab-gates.js?v=7" defer></script>
+<script src="js/tab-gates.js?v=8" defer></script>
 <script src="js/sums-privacy.js?v=4" defer></script>
-<script src="js/cloud-sync.js?v=16" defer></script>
+<script src="js/cloud-sync.js?v=17" defer></script>
 <script src="js/admin.js?v=16" defer></script>
 <script src="js/route-hash.js?v=5" defer></script>
 </body>

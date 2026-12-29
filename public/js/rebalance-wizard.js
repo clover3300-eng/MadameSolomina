@@ -59,59 +59,24 @@
        порогу — иначе колонка и страница противоречили бы друг другу. */
     PF.DRIFT_THR = 3;
 
-    /* Сколько портфелей просят ребаланса — для бейджа на «Ребалансе» в сайдбаре
-       («Верстак», js/sidebar-ctx.js). Портфель из одного класса не дрейфует по
+    /* Какие портфели просят ребаланса и на сколько п.п. ушли от цели — для метки
+       у «Ребаланса» в сайдбаре и подсказки к ней (js/sidebar-ctx.js), от большего
+       расхождения к меньшему. Портфель из одного класса не дрейфует по
        определению: менять внутри класса нечего, обмена между классами нет. */
-    PF.pfDriftCount = function () {
+    PF.pfDriftList = function () {
+        var out = [];
         try {
-            return ((PF.store && PF.store.items) || []).filter(function (p) {
-                if (!hasTarget(p)) return false;
-                var c = PF.calcPf(p);
-                if (!(c.stockVal > 0 && c.bondVal > 0)) return false;
-                return Math.abs(c.bondPct - targetBond(p)) >= PF.DRIFT_THR;
-            }).length;
-        } catch (e) { return 0; }
-    };
-
-    /* Самое большое расхождение среди тех же портфелей — для подсказки на
-       метке («Ребаланс · дрейф 4,1 п.п. в 1 портфеле»). Метка носит СЧЁТ, а
-       величину показывает только наведение: сетка остаётся навигацией.
-       Правила отбора те же, что у pfDriftCount, — цель явная, оба класса
-       ненулевые; нечего показать ⇒ null, а не 0 (ноль сказал бы «дрейфа нет»,
-       хотя на деле его не из чего считать). */
-    PF.pfDriftMax = function () {
-        try {
-            var max = null;
             ((PF.store && PF.store.items) || []).forEach(function (p) {
                 if (!hasTarget(p)) return;
                 var c = PF.calcPf(p);
                 if (!(c.stockVal > 0 && c.bondVal > 0)) return;
                 var d = Math.abs(c.bondPct - targetBond(p));
-                if (d >= PF.DRIFT_THR && (max === null || d > max)) max = d;
+                if (d >= PF.DRIFT_THR) out.push({ id: p.id, d: Math.round(d * 10) / 10 });
             });
-            return max;
-        } catch (e) { return null; }
+        } catch (e) { return []; }
+        return out.sort(function (a, b) { return b.d - a.d; });
     };
-
-    /* Целевые доли классов по ВСЕМ портфелям — насечка на полосе табло.
-       Взвешиваем по стоимости: цель портфеля на 900 тысяч весит больше цели
-       портфеля на 30. Считаем только по тем, у кого цель задана, и от их же
-       суммы: подмешивать бесцелевой портфель в знаменатель значит занижать
-       цель тем сильнее, чем больше денег лежит вне мастера. */
-    PF.pfTargetMix = function () {
-        try {
-            var base = 0, tb = 0;
-            ((PF.store && PF.store.items) || []).forEach(function (p) {
-                if (!hasTarget(p)) return;
-                var v = PF.calcPf(p).value;
-                if (!(v > 0)) return;
-                base += v; tb += v * targetBond(p) / 100;
-            });
-            if (!(base > 0)) return null;
-            var bond = tb / base * 100;
-            return { bond: bond, stock: 100 - bond };
-        } catch (e) { return null; }
-    };
+    PF.pfDriftCount = function () { return PF.pfDriftList().length; };
 
     /* ─────────── форматтеры / утилиты (переиспользуем PF) ─────────── */
     var fmtRub = PF.fmtRub, fmtPrice = PF.fmtPrice, fmtPct = PF.fmtPct, fmtQty = PF.fmtQty;

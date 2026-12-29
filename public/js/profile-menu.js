@@ -893,7 +893,7 @@
     }
     function wipeLocalData() {
         var keys = appDataKeys().concat([
-            'home_profile_v1', LS_TOKEN, 'supa_sync_meta_v1', 'supa_seen_ping_v1',
+            'home_profile_v1', LS_TOKEN, 'supa_sync_meta_v1', 'supa_seen_ping_v1', 'sb_pf_v1',
             // подключение брокера: метаданные, журнал, кэш инструментов (см. broker-api.js)
             'broker_conn_local_v1', 'broker_journal_local_v1', 'broker_instr_cache_v1'
         ]);

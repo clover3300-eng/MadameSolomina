@@ -1,719 +1,541 @@
-// ===== ДИНАМИКА КОЛОНКИ САЙДБАРА (мокап Б «Верстак») =====
-// Модуль наполняет три узла:
-//   (данных верх колонки больше не показывает — там командная строка #sbCmd;
-//    табло капитала и слот виджетов сняты целиком)
-//   #sbCtx  — второй уровень АКТИВНОГО раздела: подвкладки «Портфелей», экраны
-//             «Торговли» третьим уровнем и открытые вкладки-портфели;
-//   бейдж на «Ребалансе» в сетке разделов — сколько портфелей просят ребаланса.
+// ===== КОЛОНКА САЙДБАРА И ВКЛАДКИ СТРАНИЦ (десктоп, от 1024px) =====
+// Модуль рисует четыре узла:
+//   #sbxNav   — разделы и портфели (в свёрнутом виде — та же навигация рейкой);
+//   #sbxPromo — карточка «Академия ребалансировки» над подвалом;
+//   #sbxGuest — приглашение войти вместо строки кабинета (только гость);
+//   #pgTabs   — вкладки страницы у разделов, где экранов несколько.
 //
-// Блок второго уровня стоит ПОД СЕТКОЙ разделов, а не под своей строкой:
-// в сетке 4×2 у пункта нет «своего» кружка, от которого можно вести линию
-// вложенности, — раздел называет первый заголовок блока.
+// РАЗДЕЛОВ СЕМЬ, ЭКРАНОВ БОЛЬШЕ. Похожее объединено: «Торговля» и «Операции» —
+// это «Сделки», «Показатели» и «Отчёты» — «Аналитика», «Индекс» и «Терминал» —
+// «Рынок», а подбор, риск-профиль и проверка на истории — «Расчёт». Экраны
+// раздела стоят вкладками НА СТРАНИЦЕ, раздел помнит последнюю открытую.
 //
-// Разделы без второго уровня блока не получают вовсе — он просто не
-// показывается (класс body.sb-ctx ставит sbCtxSync).
+// АДРЕСА НЕ ИЗМЕНИЛИСЬ: пункт колонки — это та же вкладка сайта (switchTab) или
+// та же подвкладка «Портфелей» (pfxGoTab), поэтому ссылки, «назад» и F5 работают
+// как раньше (js/route-hash.js).
 //
-// Данные не выдумываются: модель «Портфелей» отдаёт PF.sbSideModel()
-// (portfolios-tabs.js) и она же решает, есть ли честное число под шапку;
-// «Расчёт» и «Рынок» зеркалят СВОИ ЖЕ пункты .sb-sub из разметки, включая их
-// видимость (подвкладки результатов появляются после первого расчёта).
+// ИСХОДНЫЕ ССЫЛКИ #sbNav ОСТАЮТСЯ В РАЗМЕТКЕ: по ним живёт мобильная шторка, и по
+// ним же мы узнаём, что показывать, — «Админку» прячет роль (js/admin.js), свои
+// вкладки добавляет админка (js/tab-gates.js), «Готовый портфель» появляется
+// после расчёта (js/calc-mode.js).
+//
+// ЧИСЛА. Модуль «Портфелей» ленивый (ensurePortfoliosJs), поэтому доходности и
+// метка ребаланса запоминаются в браузере и на любой странице видны сразу, а
+// через секунду-другую после загрузки сверяются с живыми ценами.
 (function () {
+    'use strict';
     var MQ = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : { matches: false };
     function wide() { return MQ.matches; }
+    function $(id) { return document.getElementById(id); }
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
     }
-    // Размер и штрих задаём ещё и АТРИБУТАМИ: до применения CSS (первый кадр,
-    // FOUC) безатрибутный SVG рендерится дефолтными 300×150 с чёрной заливкой —
-    // в превью это выглядело гигантским чёрным глазом. CSS атрибуты перебивает.
-    var SVG_ATTRS = ' width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-    function svg(d) {
-        return '<svg viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true">' + d + '</svg>';
-    }
-    // Иконки второго уровня. Ставятся ТОЛЬКО там, где смысл однозначен: пункт
-    // без своей иконки честнее случайной — .sbc-it переживает её отсутствие.
+    function readJson(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
+    function writeJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+    function curTab() { try { return (typeof currentTab !== 'undefined' && currentTab) || 'home'; } catch (e) { return 'home'; } }
+    function isMac() { return /Mac|iPhone|iPad/.test(navigator.platform || ''); }
+    var CTRL = isMac() ? '⌘' : 'Ctrl ';
+
+    // ---------- иконки: Lucide (ISC), сетка 24, штрих 1.75 ----------
+    // Класс f — замкнутый контур: у активного раздела он заливается тоном акцента.
     var IC = {
-        overview:  '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-        ports:     '<path d="M3 7h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/>',
-        analytics: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
-        reports:   '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-        ops:       '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
-        rebal:     '<path d="M12 3v18"/><path d="M5 7h14"/><path d="M8 7l-4 7h8z"/><path d="M16 7l-4 7h8z"/>',
-        trading:   '<rect x="3.5" y="8" width="6" height="9" rx="1.5"/><path d="M6.5 4v4M6.5 17v3"/><rect x="14.5" y="5" width="6" height="10" rx="1.5"/><path d="M17.5 3v2M17.5 15v6"/>',
-        settings:  '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
-        plus:      '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-        // часы-«цены не свежие»: не восклицательный знак — это не ошибка
-        // пользователя и не тревога, а сообщение о возрасте чисел
-        warn:      '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
-        collapse:  '<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>',
-        chev:      '<polyline points="6 9 12 15 18 9"/>',
-        // три точки — глиф строки-кнопки «Ещё» (мокап сайдбара по референсу)
-        dots:      '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
-        // шеврон вправо — признак «пилюля нажимается» в табло капитала
-        chevr:     '<polyline points="9 5 16 12 9 19"/>',
-        // академическая шапочка — вход в шторку #rbxAcademy из блока «Академии»
-        cap:       '<path d="M21.4 10.9a1 1 0 0 0 0-1.8l-8.5-3.9a2 2 0 0 0-1.7 0L2.7 9.1a1 1 0 0 0 0 1.8l8.5 3.9a2 2 0 0 0 1.7 0z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/>',
-        arrow:     '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
-        // подвкладки «Расчёта» и «Рынка» — по data-sub
-        'calc-portfolio': '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
-        'calc-mix':       '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-        'calc-monthly':   '<rect x="2.5" y="6" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>',
-        // второй уровень «Расчёта» (раунд «Пульт»)
-        'calc-growth':    '<path d="M3 17l6-6 4 4 8-8"/><polyline points="15 7 21 7 21 13"/>',
-        'calc-basket':    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-        'calc-quiz':      '<path d="M9.5 17h5"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9V17h-7v-3.1A6 6 0 0 1 12 3z"/>',
-        'market-terminal':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/>',
-        'market-stocks':  '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
-        'market-bonds':   '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'
+        overview:  '<rect width="7" height="9" x="3" y="3" rx="1" class="f"/><rect width="7" height="5" x="14" y="3" rx="1" class="f"/><rect width="7" height="9" x="14" y="12" rx="1" class="f"/><rect width="7" height="5" x="3" y="16" rx="1" class="f"/>',
+        rebal:     '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7" class="f"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7" class="f"/><path d="M7 21h10"/>',
+        deals:     '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+        stats:     '<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z" class="f"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',
+        mkt:       '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+        plan:      '<rect width="16" height="20" x="4" y="2" rx="2" class="f"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
+        academy:   '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" class="f"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+        admin:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" class="f"/>',
+        ports:     '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2" class="f"/>',
+        close:     '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+        open:      '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+        updown:    '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+        right:     '<path d="m9 18 6-6-6-6"/>',
+        eye:       '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+        eyeoff:    '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+        plus:      '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        x:         '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        arrow:     '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+        login:     '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+        plug:      '<path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/>',
+        page:      '<rect x="2" y="4" width="20" height="16" rx="2" class="f"/><path d="M14 4v4"/><path d="M18 4v4"/><path d="M2 8h20"/>'
     };
-    var X_SVG = '<svg viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-    // Глаз портфеля — всплывает по наведению на строку, слева от крестика. После
-    // 2026-07-29 скрытие в проекте ОДНО и только у портфеля (виджеты удаляются
-    // корзиной), и колонка — второе его место рядом с меню «Видимость» в шапке.
-    var EYE_SVG = '<svg viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true"><path d="M1.6 12S5.3 5.5 12 5.5 22.4 12 22.4 12 18.7 18.5 12 18.5 1.6 12 1.6 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-    var EYEOFF_SVG = '<svg viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true"><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6.7 0 10.4 6.5 10.4 6.5a18 18 0 0 1-3.3 4.2M6.2 7.8A18 18 0 0 0 1.6 12S5.3 18.5 12 18.5c1.9 0 3.5-.5 4.9-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><line x1="3" y1="3" x2="21" y2="21"/></svg>';
-
-    // ---------- модели ----------
-    // «Расчёт» / «Рынок»: зеркало собственных .sb-sub — единственный источник
-    // правды об их составе и видимости остаётся в разметке + calc-mode.js
-    function subsModel(group, title) {
-        var g = document.querySelector('.sb-group[data-group="' + group + '"]');
-        if (!g) return null;
-        var items = [];
-        Array.prototype.forEach.call(g.querySelectorAll('.sb-sub'), function (s) {
-            if (s.style.display === 'none') return;
-            var key = s.getAttribute('data-sub') || '';
-            var tx = s.querySelector('.sb-sub-tx');
-            items.push({
-                act: 'sub', key: key,
-                tx: tx ? tx.textContent : key,
-                icon: IC[key],
-                on: s.classList.contains('active')
-            });
-        });
-        if (!items.length) return null;
-        return { title: title, solo: true, groups: [{ label: 'Разделы', items: items }] };
+    function ic(name, size, stroke) {
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
+            (stroke || 1.75) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[name] + '</svg>';
     }
 
-    // «Расчёт» (раунд «Пульт»): второй уровень раздела — это ТИП ПОРТФЕЛЯ.
-    // Раньше колонка зеркалила один видимый .sb-sub и стояла почти пустой, пока
-    // тип переключался внутри контента — чузером и крошкой в шапке. Теперь
-    // переключатель живёт здесь, а вкладка избавлена от собственной навигации.
-    //
-    // Справа только СЧЁТЧИКИ: сколько выпусков в корзине, сколько вопросов в
-    // тесте. Сумм и прогноза в навигации нет — они живут на рабочей площади, и
-    // продублированные в рейке спорили бы с ней за внимание.
-    function curMode() {
-        var c = document.body.classList;
-        return c.contains('cxm-mix') ? 'mix' : c.contains('cxm-monthly') ? 'monthly' : 'choose';
-    }
-    function subVisible(id) {
-        var el = document.getElementById(id);
-        return !!el && el.style.display !== 'none';
-    }
-    function countOf(fn) {
-        try { var n = fn(); return (n > 0) ? n : null; } catch (e) { return null; }
-    }
-    function calcModel() {
-        var m = curMode();
-        var groups = [{
-            label: 'Тип портфеля',
-            items: [
-                { act: 'cxmode', key: 'mix', tx: 'Рост капитала',
-                  icon: IC['calc-growth'], on: m === 'mix' },
-                { act: 'cxmode', key: 'monthly', tx: 'Ежемесячный доход',
-                  icon: IC['calc-monthly'], on: m === 'monthly' }
-            ]
-        }];
-
-        // Готовый расчёт: пункт появляется только после настоящего расчёта —
-        // ровно тогда, когда calc-mode.js показывает соответствующий .sb-sub.
-        var done = [];
-        if (subVisible('sbSubMix')) {
-            done.push({ act: 'sub', key: 'calc-mix', tx: 'Смешанный портфель',
-                        icon: IC['calc-mix'],
-                        on: (typeof currentTab !== 'undefined' && currentTab === 'portfolio') });
-        }
-        if (subVisible('sbSubMonthly')) {
-            done.push({ act: 'sub', key: 'calc-monthly', tx: 'Корзина ОФЗ',
-                        icon: IC['calc-basket'],
-                        n: countOf(function () { return monthlyIncomeBonds.length; }) });
-        }
-        if (done.length) groups.push({ label: 'Готовый расчёт', items: done });
-
-        // VG_Q объявлен const в vanguard-test.js — он в глобальной области, но
-        // не на window, поэтому только через typeof
-        groups.push({
-            label: 'Подбор',
-            items: [{ act: 'cxquiz', key: 'quiz', tx: 'Тест риск-профиля',
-                      icon: IC['calc-quiz'],
-                      n: countOf(function () { return VG_Q.length; }) }]
-        });
-        return { title: 'Расчёт', solo: true, groups: groups };
-    }
-
-    // У каких разделов второй уровень есть в принципе. Ширину он больше не
-    // двигает (колонка всегда 268px), так что резервировать нечего — карта
-    // осталась ответом на вопрос «есть ли у раздела что раскрывать».
-    var COL_TITLE = {
-        portfolios: 'Портфели',
-        calc: 'Расчёт', portfolio: 'Расчёт', monthly: 'Расчёт',
-        market: 'Рынок', 'market-stocks': 'Рынок', 'market-bonds': 'Рынок',
-        // «Академия»: второй уровень тут не список, а МАНИФЕСТ — см. whyHtml
-        rebalance: 'Академия'
+    // ---------- карта сайта ----------
+    // Экран: подпись, адрес и чем он открывается — вкладкой сайта (tab) или
+    // подвкладкой «Портфелей» (pfx).
+    var LEAF = {
+        overview:  { tx: 'Обзор',               href: '/portfolios',           pfx: 'overview' },
+        rebal:     { tx: 'Ребаланс',            href: '/portfolios#rebal',     pfx: 'rebal' },
+        trading:   { tx: 'Торговля',            href: '/portfolios#trading',   pfx: 'trading', al: 'терминал заявка купить продать' },
+        ops:       { tx: 'Операции',            href: '/portfolios#ops',       pfx: 'ops', al: 'журнал история сделок' },
+        analytics: { tx: 'Показатели',          href: '/portfolios#analytics', pfx: 'analytics', al: 'аналитика диверсификация' },
+        reports:   { tx: 'Отчёты',              href: '/portfolios#reports',   pfx: 'reports' },
+        ports:     { tx: 'Портфели',            href: '/portfolios#ports',     pfx: 'ports', al: 'мои портфели список сравнение' },
+        settings:  { tx: 'Настройки портфелей', href: '/portfolios#settings',  pfx: 'settings' },
+        market:    { tx: 'Индекс',              href: '/market',        tab: 'market', al: 'тепловая карта мосбиржа' },
+        terminal:  { tx: 'Терминал',            href: '/market-stocks', tab: 'market-stocks', al: 'акции облигации таблица бумаги' },
+        calc:      { tx: 'Подбор',              href: '/calc',          tab: 'calc', al: 'рассчитать портфель калькулятор' },
+        result:    { tx: 'Готовый портфель',    href: '/portfolio',     tab: 'portfolio' },
+        monthly:   { tx: 'Ежемесячный доход',   href: '/calc',          tab: 'calc' },
+        risk:      { tx: 'Риск-профиль',        href: '/calc',          tab: 'calc', al: 'тест анкета стратегия' },
+        test:      { tx: 'Проверка на истории', href: '/backtest',      tab: 'backtest', al: 'тест портфеля бэктест' },
+        academy:   { tx: 'Академия',            href: '/rebalance',     tab: 'rebalance', al: 'обучение ребалансировка идеи' },
+        admin:     { tx: 'Админка',             href: '/admin',         tab: 'admin' }
     };
-    // есть ли у раздела второй уровень — спрашивает sidebar.js, чтобы клик по
-    // разделу возвращал свёрнутую колонку
-    window.sbCtxHas = function (tab) { return !!COL_TITLE[tab]; };
-    function modelFor(tab) {
-        if (!wide()) return null;
-        if (tab === 'portfolios') {
-            return (window.PF && PF.sbSideModel) ? PF.sbSideModel() : null;
-        }
-        if (tab === 'calc' || tab === 'portfolio' || tab === 'monthly') return calcModel();
-        if (tab === 'market' || tab === 'market-stocks' || tab === 'market-bonds') return subsModel('market', 'Рынок');
-        // «Академия» — единственный раздел без подвкладок: у него второй уровень
-        // не навигация, а текст. Модель-флаг, содержимое статично (whyHtml).
-        if (tab === 'rebalance') return { why: true };
-        return null;
-    }
-
-    /* ---------- МАНИФЕСТ «ЗАЧЕМ РЕБАЛАНСИРОВАТЬ» (только «Академия») ----------
-       Слот второго уровня у этого раздела пустовал, а на странице манифест
-       занимал треть ширины и теснил списки. Здесь он и живёт — но это ДОБАВКА,
-       а не переезд: в рейке 84px и на мобиле второго уровня нет, поэтому вход в
-       шторку дублируется в витрине вкладки (rbxTopSync в js/rebalance.js).
-
-       Голосов ровно столько, сколько нужно, чтобы блок не превратился в кашу:
-       серифный заголовок → волосяная черта → одна строка Inter → три тезиса ПО
-       ОДНОЙ строке. Метки группы над заголовком НЕТ (два заголовка подряд
-       смотрелись скомканно), эпиграфа серифным курсивом — тоже: второй серифный
-       голос вплотную к заголовку и создавал ту самую кашу. Расшифровки тезисов
-       и цитата живут в шторке — здесь для них нет ширины.
-       Вход — КАРТОЧКА в языке табло капитала (та же пилюля, тот же радиус, но с
-       зелёным квадратом-иконкой): тихую строку с шевроном можно было вовсе не
-       заметить, а это единственный вход в академию на десктопе. Прижата к низу
-       (margin-top:auto в css) — воздух между тезисами и действием читается как
-       разрядка, а не как дыра. */
-    var WHY = [
-        ['I', 'Фиксируем прибыль'],
-        ['II', 'Докупаем недооценённое'],
-        ['III', 'Держим риск по плану']
+    // name — вкладка сайта, чьё переименование в админке меняет подпись раздела
+    var MINE = [
+        { k: 'overview', tx: 'Обзор',     ic: 'overview', to: ['overview'] },
+        { k: 'rebal',    tx: 'Ребаланс',  ic: 'rebal',    to: ['rebal'] },
+        { k: 'deals',    tx: 'Сделки',    ic: 'deals',    to: ['trading', 'ops'],       hint: 'Торговля и операции' },
+        { k: 'stats',    tx: 'Аналитика', ic: 'stats',    to: ['analytics', 'reports'], hint: 'Показатели и отчёты' }
     ];
-    function whyHtml() {
-        var h = '<div class="sbc-why">' +
-            '<h3 class="sbc-why-t">Зачем ребалансировать</h3>' +
-            '<div class="sbc-why-rule" aria-hidden="true"></div>' +
-            '<p class="sbc-why-lead">Рынок незаметно переписывает доли: выросшее начинает весить больше положенного.</p>';
-        WHY.forEach(function (w) {
-            h += '<div class="sbc-th"><span class="n">' + w[0] + '</span><b>' + esc(w[1]) + '</b></div>';
+    var OPEN = [
+        { k: 'mkt',     tx: 'Рынок',    ic: 'mkt',     to: ['market', 'terminal'], name: 'market', hint: 'Индекс и терминал' },
+        { k: 'plan',    tx: 'Расчёт',   ic: 'plan',    to: ['calc', 'result', 'monthly', 'risk', 'test'], name: 'calc', hint: 'Подбор, риск-профиль, проверка на истории' },
+        { k: 'academy', tx: 'Академия', ic: 'academy', to: ['academy'], name: 'rebalance' }
+    ];
+    var ADMIN = { k: 'admin', tx: 'Админка', ic: 'admin', to: ['admin'], name: 'admin' };
+
+    function shown(el) { return !!el && el.style.display !== 'none'; }
+    function renamed(tab) {
+        var t = '';
+        try { t = (window.tabGates && window.tabGates.titleOf(tab)) || ''; } catch (e) {}
+        return t;
+    }
+    // Своё имя из админки старше нашего. «Академия Ребалансировки» и просто
+    // «Академия» — одно и то же имя: в строке стоит короткое.
+    function secName(s) {
+        var t = s.name ? renamed(s.name) : '';
+        return t && t.toLowerCase().indexOf(s.tx.toLowerCase()) !== 0 ? t : s.tx;
+    }
+    function leafName(k) {
+        var t = k === 'terminal' || k === 'test' || k === 'result' ? renamed(LEAF[k].tab) : '';
+        return t || LEAF[k].tx;
+    }
+    function leavesOf(s) {
+        // готовые расчёты появляются вкладками, когда есть что показать (js/calc-mode.js)
+        return s.to.filter(function (k) {
+            return k === 'result' ? shown($('sbSubMix')) || curTab() === 'portfolio' : k !== 'monthly' || shown($('sbSubMonthly'));
         });
-        h += '<button type="button" class="sbc-acad" data-act="acad" data-key=""' +
-            ' title="Открыть академию ребалансировки">' +
-            '<span class="ic">' + svg(IC.cap) + '</span>' +
-            '<span class="tx"><b>Академия ребалансировки</b>' +
-            '<i>Три разбора с примерами' + svg(IC.arrow) + '</i></span></button>';
-        return h + '</div>';
+    }
+    // «Админка» по роли и вкладки, добавленные в админке
+    function extraSections() {
+        var out = [];
+        Array.prototype.forEach.call(document.querySelectorAll('#sbNav .sb-item.gx-custom[data-tab]'), function (a) {
+            var tab = a.getAttribute('data-tab'), lb = a.querySelector('.sb-label'), k = 'x-' + tab;
+            LEAF[k] = { tx: lb ? lb.textContent : tab, href: '/' + tab, tab: tab };
+            out.push({ k: k, tx: LEAF[k].tx, ic: 'page', to: [k] });
+        });
+        if (shown($('sbAdminBtn'))) out.push(ADMIN);
+        return out;
     }
 
-    // ---------- разметка ----------
-    function itemHtml(it) {
-        var cls = 'sbc-it' + (it.on ? ' on' : '') + (it.cls ? ' ' + it.cls : '');
-        // иконку модель может отдать готовым path'ом, ключом словаря или вовсе
-        // не отдать (экраны «Торговли» — третий уровень, там её и не должно быть)
-        var icon = it.icon || IC[it.iconKey] || (it.act === 'pfx' || it.act === 'trading' ? IC[it.key] : null);
-        var right = '';
-        // ДНЕВНОГО ИЗМЕНЕНИЯ В СТРОКЕ БОЛЬШЕ НЕТ. Оно стояло четвёртым элементом
-        // после точки, имени и суммы, а строке всего 226px: «18 233 322 ₽»
-        // съедало половину, и имя резалось до «Портфел…». У скрытых портфелей
-        // к этому добавлялась янтарная метка глаза — правый край переставал быть
-        // краем, а список читался кашей. Сумма остаётся: она отвечает на вопрос
-        // «сколько здесь», ради которого в перечень и смотрят. Дельта дня никуда
-        // не делась — она на карточках «Обзора» и в «Моих портфелях», где под
-        // неё есть своя колонка. Значение it.chg модель по-прежнему считает: его
-        // берёт подсказка строки (title), чтобы число было доступно и отсюда.
-        // ДОХОДНОСТЬ ЗА ВСЁ ВРЕМЯ — ПИЛЮЛЕЙ, А НЕ ЦВЕТНЫМ ТЕКСТОМ (2026-08-04).
-        // Голое «+12,4%» зелёным в колонке навигации читалось как случайно
-        // подкрашенная подпись; пилюля с тоном знака — это уже число со своим
-        // местом, тем же языком, что дельта на карточке портфеля.
-        if (it.ret && it.ret.tx) {
-            right += '<span class="sbc-ret' + (it.ret.neg ? ' neg' : '') + '">' + esc(it.ret.tx) + '</span>';
-        } else if (it.val) right += '<span class="sbc-val">' + esc(it.val) + '</span>';
-        else if (it.n != null) right += '<span class="sbc-n">' + esc(it.n) + '</span>';
-        // Действия строки живут ОДНИМ кластером .sbc-acts: под курсором он
-        // всплывает пилюлей цвета поля колонки и встаёт НА МЕСТО суммы (css прячет
-        // .sbc-val/.sbc-chg на hover) — правый край не дёргается, а две иконки
-        // читаются как один контрол, а не как пара случайных глифов.
-        // Глаз стоит ЛЕВЕЕ крестика: скрытие обратимо, закрытие вкладки — нет,
-        // и необратимое действие честнее держать крайним.
-        var acts = '';
-        if (it.hide) {
-            var hTitle = it.hide.off ? 'Вернуть портфель в учёт: карточка и деньги снова в виджетах'
-                : 'Убрать портфель из учёта: карточка уйдёт с «Обзора», а его деньги — из сумм и графиков';
-            acts += '<span class="sbc-eye' + (it.hide.off ? ' off' : '') + '" role="button" tabindex="0" data-act="' +
-                esc(it.hide.act) + '" data-key="' + esc(it.hide.key) + '" title="' + esc(hTitle) +
-                '" aria-label="' + esc(hTitle) + '">' + (it.hide.off ? EYEOFF_SVG : EYE_SVG) + '</span>';
-        }
-        if (it.close) {
-            acts += '<span class="sbc-x" role="button" tabindex="0" data-act="' + esc(it.close.act) + '" data-key="' +
-                esc(it.close.key) + '" title="Закрыть вкладку" aria-label="Закрыть вкладку">' + X_SVG + '</span>';
-        }
-        // .has-off — у скрытого портфеля глаз виден ВСЕГДА, и кластеру нельзя
-        // схлопываться в ноль ширины: он и есть метка состояния
-        // Кластер действий — ТОЛЬКО по наведению, у всех строк одинаково. Раньше
-        // у скрытого портфеля глаз висел справа всегда (это была метка
-        // состояния) и отжимал сумму влево: колонка чисел ломалась ровно на тех
-        // строках, где и так было тесно. Теперь про скрытость говорит метка
-        // СЛЕВА, на месте цветной точки, — правый край свободен всегда.
-        if (acts) right += '<span class="sbc-acts">' + acts + '</span>';
-        // Дельту дня из строки убрали — подсказка её сохраняет: наведение
-        // остаётся способом узнать «сколько сегодня», не загромождая перечень.
-        var tip = it.title || '';
-        if (it.chg && it.chg.tx) tip = (tip ? tip + ' · ' : it.tx + ' · ') + it.chg.tx + ' за сегодня';
-        return '<button type="button" class="' + cls + '" data-act="' + esc(it.act) + '" data-key="' + esc(it.key) + '"' +
-            (it.on ? ' aria-current="page"' : '') + (tip ? ' title="' + esc(tip) + '"' : '') + '>' +
-            // СКРЫТОСТЬ ГОВОРИТ ТОЧКА, А НЕ ХВОСТ СТРОКИ. Цветной кружок портфеля
-            // и так стоит слева и ничего, кроме цвета, не сообщает — он и берёт
-            // на себя состояние: перечёркнутый глаз внутри того же кружка того же
-            // цвета. Правый край строки при этом остаётся под одно число, а
-            // переключает видимость по-прежнему кластер по наведению.
-            // цвет портфеля отдаём ПЕРЕМЕННОЙ --pc: из неё css строит и заливку
-            // ядра, и кольцо-гало (мокап В4–В5) — с голым background кольцо
-            // посчитать было бы не из чего
-            (it.dot ? '<span class="sbc-dot' + (it.hide && it.hide.off ? ' off' : '') +
-                '" style="--pc:' + esc(it.dot) + '"' +
-                (it.hide && it.hide.off ? ' title="Скрыт с «Обзора»"' : '') + '>' +
-                (it.hide && it.hide.off ? EYEOFF_SVG : '') + '</span>' : '') +
-            (icon ? svg(icon) : '') +
-            '<span class="sbc-tx">' + esc(it.tx) + '</span>' + right +
-        '</button>';
-    }
-    // ---- свёртка длинного списка ----
-    // «Портфели» отдают семь разделов подряд, и низ колонки они забирают
-    // целиком. Прячем ВТОРОСТЕПЕННЫЕ — те, за которыми ходят реже всего.
-    // 2026-07-29 (просьба владельца): на виду четыре рабочих шага —
-    // Обзор · Мои портфели · Ребаланс · Торговля, в «Ещё» уезжают Аналитика,
-    // Отчёты и Операции (их открывают эпизодически, а не каждый день).
-    // Прятать «последние N» было бы проще, но «Торговля» стоит в списке
-    // последней, и её как раз открывают чаще всего.
-    var SECONDARY = { analytics: 1, reports: 1, ops: 1 };
-    // Раскрытие ЗАПОМИНАЕТСЯ (раунд 4): кто ходит в «Отчёты» каждый день,
-    // раскрывает список один раз. Ключ зеркалится в облако как позиция UI
-    // (см. WATCH в js/cloud-sync.js) — на втором устройстве список тот же.
-    var MORE_KEY = 'sb_more_v1';
-    var moreOpen = (function () {
-        try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; }
-    })();
-    // Хвост сворачиваем только когда прятать есть что И список действительно
-    // длинный: у трёх пунктов «Ещё» само стало бы четвёртым.
-    function splitMore(items) {
-        var hid = [];
-        if (items.length <= 5) return { show: items, hid: hid };
-        var show = items.filter(function (it) {
-            // активный пункт и его третий уровень не прячем никогда: список
-            // обязан показывать, где ты стоишь
-            if (!SECONDARY[it.key] || it.on || it.cls === 'lvl3') return true;
-            hid.push(it);
-            return false;
-        });
-        return { show: show, hid: hid };
-    }
-    function moreHtml(hid) {
-        // Строка НАЗЫВАЕТ скрытое — но только пока имена в неё помещаются.
-        // Правило раунда 4 («перечисляем всегда, счётчик держит точное число»)
-        // работает на одном-двух именах и физически не работает на трёх: в 226px
-        // строки «Ещё · Аналитика, Отчёты, Операции» обрывается ровно там, где
-        // перечисление должно было помочь, и обрывок ещё и дублируется счётчиком.
-        // С трёх имён строка считает, а перечисление уходит в подсказку.
-        var names = hid.map(function (it) { return it.tx; });
-        var many = names.length > 2;
-        var tx = moreOpen ? 'Свернуть'
-            : (many ? ('Ещё ' + names.length + ' ' + plural(names.length, 'раздел', 'раздела', 'разделов'))
-                    : ('Ещё · ' + names.join(', ')));
-        return '<button type="button" class="sbc-it more' + (moreOpen ? ' open' : '') + '" data-act="ctxmore" data-key=""' +
-            ' title="' + esc(moreOpen ? 'Свернуть' : names.join(', ')) + '"' +
-            ' aria-expanded="' + (moreOpen ? 'true' : 'false') + '">' + svg(IC.chev) +
-            '<span class="sbc-tx">' + esc(tx) + '</span>' +
-            (moreOpen || many ? '' : '<span class="sbc-n">' + names.length + '</span>') + '</button>';
-    }
-    // склонение берём у общего plural(n, one, few, many) ниже по файлу — своя
-    // одноимённая функция молча перебила бы его объявлением (оба всплывают в
-    // одну область видимости, и выигрывает последнее): строка выдавала
-    // «Ещё 3 undefined»
-    // Шапки-карточки у блока нет: раздел называет ПЕРВЫЙ заголовок группы.
-    // Модельные cap/chip у PF.sbSideModel остались, но колонка их больше не
-    // читает: капитал ушёл из сайдбара вместе с табло.
-    function listHtml(m, tab) {
-        var h = '', first = true;
-        (m.groups || []).forEach(function (g) {
-            if (!g.items || !g.items.length) return;
-            var items = g.items, tailHtml = '';
-            var lab = g.label;
-            // ПОДВКЛАДКИ «ПОРТФЕЛЕЙ» УШЛИ В ПЕРВЫЙ УРОВЕНЬ и во втором больше не
-            // печатаются — иначе одни и те же семь пунктов стояли бы дважды.
-            // Из этой группы во втором уровне остаются только ЭКРАНЫ «ТОРГОВЛИ»
-            // (cls 'lvl3'): они третий уровень, и подниматься им некуда.
-            if (first && tab === 'portfolios') {
-                var lvl3 = items.filter(function (it) { return it.cls === 'lvl3'; });
-                if (!lvl3.length) { first = false; return; }
-                items = lvl3;
-                lab = 'Экраны торговли';
-                h += '<div class="sbc-grp"><span>' + esc(lab) + '</span></div>';
-                h += items.map(itemHtml).join('');
-                first = false;
-                return;
-            }
-            if (first) {
-                // «Разделы» — служебное имя группы; вслух блок называется именем
-                // раздела, а его могли переименовать из админки (js/tab-gates.js)
-                if (!lab || lab === 'Разделы') lab = tabName(SEC_OF[tab] || tab) || m.title || '';
-                // ИМЯ РАЗДЕЛА НЕ ЗВУЧИТ ДВАЖДЫ (раунд 6): строка «Портфели» стоит
-                // прямо над чертой, и заголовок «ПОРТФЕЛИ» под чертой был её эхом
-                // на расстоянии 40px. Сверяем с тем же источником, из которого
-                // берётся подпись строки, и молчим на совпадении. Заголовки,
-                // которые не дубль («Тип портфеля», «Готовый расчёт», «Открытые
-                // портфели»), остаются на месте.
-                if (lab && norm(lab) === norm(secName(SEC_OF[tab] || tab))) lab = '';
-                var sp = splitMore(items);
-                items = sp.show;
-                if (sp.hid.length) tailHtml = moreHtml(sp.hid);
-                if (moreOpen && sp.hid.length) items = g.items;
-            }
-            if (lab) h += '<div class="sbc-grp"><span>' + esc(lab) + '</span></div>';
-            h += items.map(itemHtml).join('') + tailHtml;
-            first = false;
-        });
-        return '<div class="sbc-list">' + h + '</div>';
-    }
-    // Имя раздела для заголовка блока: переименование из админки старше словаря
-    // моделей. Спрашиваем именно ВЕРХНИЙ раздел, а не текущую вкладку: у
-    // 'market-stocks' своё имя («Терминал»), и заголовком группы оно соврало бы.
-    var SEC_OF = {
-        portfolios: 'portfolios',
-        calc: 'calc', portfolio: 'calc', monthly: 'calc',
-        market: 'market', 'market-stocks': 'market', 'market-bonds': 'market'
-    };
-    function tabName(tab) {
-        try {
-            if (window.tabGates && window.tabGates.titleOf) return window.tabGates.titleOf(tab) || '';
-        } catch (e) {}
-        return '';
-    }
-    // сравнение имён для проверки на дубль: регистр и лишние пробелы не в счёт
-    function norm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-    // ИМЯ РАЗДЕЛА ТАК, КАК ЕГО ВИДНО В КОЛОНКЕ. tabGates.titleOf отвечает пустой
-    // строкой, пока список вкладок не подтянулся (а для части разделов — всегда),
-    // поэтому спрашиваем сначала саму строку навигации: её подпись переименование
-    // из админки правит, и именно с ней заголовок группы рискует срифмоваться.
-    function secName(tab) {
-        var it = document.querySelector('#sbNav .sb-item[data-tab="' + tab + '"] .sb-label');
-        var tx = it ? it.textContent.trim() : '';
-        return tx || tabName(tab);
-    }
-    // ---------- подвал ----------
-    // «Настройки» раздела живут ВНИЗУ колонки, а не в конце списка: список
-    // раскрывается под активным разделом, и подвал, приклеенный к нему, висел бы
-    // посреди навигации.
-    // С 2026-07-28 это ШЕСТЕРЁНКА в ряду личного, рядом с лупой (просьба
-    // владельца): широкой строкой «⚙ Настройки» подвал занимал целый ряд ради
-    // одного пункта, а рядом уже стоял ряд круглых кнопок того же назначения.
-    // Кнопка живёт в разметке (#sbSettingsBtn) — здесь только её видимость и
-    // адрес перехода; клик ловит общий слушатель #sbRailFoot по data-act.
-    function footSync(m) {
-        var btn = document.getElementById('sbSettingsBtn');
-        if (!btn) return;
-        var f = (m && m.foot && wide()) ? m.foot : null;
-        btn.hidden = !f;
-        if (!f) { btn.removeAttribute('data-act'); btn.removeAttribute('data-key'); return; }
-        btn.setAttribute('data-act', f.act);
-        btn.setAttribute('data-key', f.key || '');
-        btn.classList.toggle('on', !!f.on);
-        var tx = f.tx || 'Настройки';
-        if (btn.title !== tx) { btn.title = tx; btn.setAttribute('aria-label', tx); }
-        btn.setAttribute('aria-current', f.on ? 'page' : 'false');
-    }
-    // ---- имя и роль в строке подвала (мокап В4–В6) ----
-    // Профиль читается из window.supa (имя из profiles, роль owner/admin из
-    // той же строки); технический email телеграм-аккаунтов не показываем
-    // (см. isTechEmail в js/profile-menu.js). Гость видит «Гость» — аватар
-    // рядом и так ведёт на вход. Класс authed на ряду зажигает зелёную
-    // точку-статус на аватаре (css/sidebar-rail.css).
-    function userSync() {
-        var el = document.getElementById('sbUserName');
-        var pers = document.getElementById('sbPersonal');
-        if (!el) return;
-        var name = '', sub = '', authedNow = false;
-        try {
-            if (window.supa && window.supa.enabled && window.supa.isAuthed()) {
-                authedNow = true;
-                var pr = window.supa.profile || {};
-                var email = pr.email ||
-                    (window.supa.session && window.supa.session.user && window.supa.session.user.email) || '';
-                var tech = /\.mstelegram\.local$/i.test(email);
-                name = pr.name || (!tech && email ? email.split('@')[0] : 'Кабинет');
-                sub = pr.role === 'owner' ? 'owner'
-                    : pr.role === 'admin' ? 'admin'
-                    : (!tech ? email : '');
-            } else if (window.supa && window.supa.enabled) {
-                name = 'Гость';
-                sub = 'вход — по аватару';
-            } else {
-                // демо-режим без облака: сессии не бывает вовсе — подписи не врём
-                name = 'Кабинет';
-            }
-        } catch (e) { name = 'Кабинет'; }
-        if (pers) pers.classList.toggle('authed', authedNow);
-        var html = '<b>' + esc(name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
-        if (el.__unHtml !== html) { el.innerHTML = html; el.__unHtml = html; }
-    }
-
-    // ---------- ВЕРХ КОЛОНКИ БОЛЬШЕ НЕ ПОКАЗЫВАЕТ ДАННЫХ ----------
-    // Здесь жило табло капитала, а потом слот на шесть виджетов. Снято целиком
-    // (решение владельца 2026-07-29): верх сайдбара — место навигации, входа или
-    // событий, витрине данных там не место. Капитал остался на «Обзоре» и в
-    // «Сводных показателях», где его и разбирают; наверху колонки теперь
-    // командная строка поиска (#sbCmd, разметка + sbSearchSet в js/sidebar.js).
-    // Вместе со слотом ушли: реестр SLOTS и шесть тел виджетов, ховер-хром «⋯»
-    // со списком выбора, ключи sb_widget_v1 / sb_note_v1 (и строка из WATCH в
-    // js/cloud-sync.js), интрадей-ряд sb_day_series со спарклайном и разбором
-    // выбросов, пустые состояния табло. Пережил только БЕЙДЖ ДРЕЙФА на кружке
-    // «Ребаланса» — он про навигацию, а не про данные (badgeTick ниже).
-    // ---------- ПЛОСКИЙ ПЕРВЫЙ УРОВЕНЬ (раунд «Плоскость», 2026-07-30) ----------
-    // Дерево навигации было кривым: из шести разделов один держал СЕМЬ экранов
-    // (Обзор, Мои портфели, Ребаланс, Торговля, Аналитика, Отчёты, Операции),
-    // а три — ни одного. Иерархия называлась двухуровневой, а работала как
-    // одноуровневая с ямой: «Отчёты» надо было искать внутри «Портфелей», хотя
-    // «Тест» был сам себе разделом. Второй уровень «Портфелей» поднят в первый и
-    // встал рядом с «Рынком», «Расчётом» и «Академией»; редкое уехало в «Ещё».
-    //
-    // АДРЕСА НЕ ИЗМЕНИЛИСЬ. route-hash.js по-прежнему держит раздел путём, а
-    // подвкладку хэшем — поднялся только уровень, на котором пункт нарисован.
-    //
-    // Список рисуется в #sbFlat ВНУТРИ #sbNav (display:contents), поэтому все
-    // правила #sbNav .sb-item достаются ему без единого нового селектора, и
-    // рейка 84px складывает его теми же плитками, что складывала разделы.
-    //
-    // ПОДПИСИ ПОДВКЛАДОК ДУБЛИРУЮТСЯ ЗДЕСЬ НАМЕРЕННО. PF грузится лениво
-    // (#pfLazySrc), а первый уровень навигации обязан стоять целиком с первого
-    // кадра — иначе на «Расчёте» четыре пункта из семи появлялись бы с задержкой.
-    // Из PF приходят только счётчики, метка дрейфа и признак активности.
-    var FLAT_PF      = [['overview', 'Обзор'], ['ports', 'Мои портфели'],
-                        ['rebal', 'Ребаланс'], ['trading', 'Торговля']];
-    var FLAT_PF_MORE = [['analytics', 'Аналитика'], ['reports', 'Отчёты'], ['ops', 'Операции']];
-    // Настоящие вкладки: подписи, иконки, адреса и видимость читаются из
-    // РАЗМЕТКИ #sbNav — там единственный источник правды (админка переименовывает
-    // вкладки через tab-gates, роль гейтит «Админку»), и дублировать его нельзя.
-    var FLAT_TABS      = ['market', 'calc', 'rebalance'];
-    var FLAT_TABS_MORE = ['backtest', 'admin'];
-    var FLAT_MORE_KEY = 'sb_flat_more_v1';
-
-    // ---- КТО ЧТО ВИДИТ ----
-    // ГОСТЮ НЕ ПОКАЗЫВАЕМ ТО, ЧТО БЕЗ АККАУНТА НЕ РАБОТАЕТ: все экраны портфелей
-    // (Обзор, Мои портфели, Ребаланс, Торговля, Аналитика, Отчёты, Операции)
-    // требуют вход — там нечего показать, а пункт, который ведёт в заглушку,
-    // это обещание, которого навигация не сдержит. Остаются Рынок, Расчёт,
-    // Академия и Тест: они считают и показывают без входа.
-    //
-    // БЕЗ ОБЛАКА СЧИТАЕМ, ЧТО ДОСТУПНО ВСЁ. В демо-режиме (пустые ключи в
-    // js/supabase-config.js) сессии не бывает вовсе, и гостевая логика спрятала
-    // бы половину продукта у каждого, кто поднял копию без Supabase.
+    // ---- кто что видит ----
+    // Гостю не показываем то, что без аккаунта не работает: у него остаются
+    // Рынок, Расчёт и Академия. Без облака (пустые ключи в js/supabase-config.js)
+    // входа не бывает вовсе — там доступно всё. Пока сессия поднимается, судим по
+    // сохранённому ключу входа: иначе у вошедшего мелькал бы гостевой список.
     function authed() {
+        var s = window.supa;
+        if (!s || !s.enabled || s.isAuthed()) return true;
+        if (s.ready) return false;
         try {
-            if (!(window.supa && window.supa.enabled)) return true;
-            return !!window.supa.isAuthed();
-        } catch (e) { return true; }
+            for (var i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token$/.test(localStorage.key(i))) return true;
+        } catch (e) {}
+        return false;
     }
-    // ЭКРАН ПРИВЕТСТВИЯ — НЕ ПОЛНАЯ НАВИГАЦИЯ, А КОРОТКИЙ ВХОД. На «Главной»
-    // колонка сжата в рейку 84px поверх живой карты, и семь пунктов ей не по
-    // росту: там нужен не каталог, а несколько дверей. Состав выбран владельцем.
-    var HOME_AUTHED = ['pf:overview', 'pf:trading', 'tab:market', 'tab:rebalance', 'tab:backtest'];
-    var HOME_GUEST  = ['tab:market', 'tab:calc', 'tab:rebalance', 'tab:backtest'];
-    function flatLabel(key) {
-        var i;
-        for (i = 0; i < FLAT_PF.length; i++) if (FLAT_PF[i][0] === key) return FLAT_PF[i][1];
-        for (i = 0; i < FLAT_PF_MORE.length; i++) if (FLAT_PF_MORE[i][0] === key) return FLAT_PF_MORE[i][1];
-        return key;
-    }
-    function flatOne(id) {
-        return id.indexOf('pf:') === 0
-            ? flatPfHtml(id.slice(3), flatLabel(id.slice(3)))
-            : flatTabHtml(id.slice(4));
-    }
-    var flatMoreOpen = (function () {
-        try { return localStorage.getItem(FLAT_MORE_KEY) === '1'; } catch (e) { return false; }
-    })();
-    // Список открытых портфелей ЖИВЁТ ВТОРЫМ УРОВНЕМ (#sbCtx, группа «Открытые
-    // портфели» из PF.sbSideModel) — как и жил. Раскрытие под «Моими портфелями»
-    // в первом уровне пробовали (мокап В4–В5) и откатили по просьбе владельца
-    // 2026-08-04: первый уровень — разделы, перечни — под чертой.
 
+    // ---------- где мы ----------
+    var pending = '';   // куда идём, пока грузится модуль «Портфелей»
+    function pfxTab() {
+        if (window.PF && PF.pfxEffTab) { try { return PF.pfxEffTab(); } catch (e) {} }
+        if (!localItems().length) return 'overview';
+        var h = location.hash.slice(1);
+        if (h) return h.indexOf('pf-') === 0 ? 'pf:' + h.slice(3) : h;
+        try { return localStorage.getItem('pf_subtab_v1') || 'overview'; } catch (e) { return 'overview'; }
+    }
+    function place() {
+        var t = curTab();
+        if (t === 'portfolios') {
+            if (pending) return pending;
+            var p = pfxTab();
+            return p.indexOf('trading') === 0 ? 'trading' : LEAF[p] || p.indexOf('pf:') === 0 ? p : 'overview';
+        }
+        if (t === 'calc') {
+            var b = document.body.classList;
+            return b.contains('cx9-quiz') ? 'risk' : b.contains('cxm-monthly') && shown($('sbSubMonthly')) ? 'monthly' : 'calc';
+        }
+        if (t === 'market-bonds') return 'terminal';
+        for (var k in LEAF) if (LEAF[k].tab === t) return k;
+        return LEAF['x-' + t] ? 'x-' + t : '';
+    }
+    function sectionOf(leaf) {
+        return MINE.concat(OPEN, ADMIN).filter(function (s) { return s.to.indexOf(leaf) >= 0; })[0] || null;
+    }
+
+    // ---------- переходы ----------
+    var LAST_KEY = 'sb_last_v1';   // { раздел: последняя открытая вкладка } — позиция UI, в облако не едет
+    var settingsBack = '';
+    // «Портфели» ленивые: switchTab поднимает цепочку, но pfxGoTab появляется
+    // только после неё — действие ждёт колбэка ensurePortfoliosJs
+    function goPf(leaf, run) {
+        pending = leaf;
+        if (curTab() !== 'portfolios') window.switchTab('portfolios');
+        var go = function () {
+            pending = '';
+            if (curTab() === 'portfolios') run();
+            sync();
+        };
+        if (window.ensurePortfoliosJs) window.ensurePortfoliosJs(go); else go();
+        sync();
+    }
+    function go(leaf) {
+        if (leaf.indexOf('pf:') === 0) { goPf(leaf, function () { window.pfxOpenPf(leaf.slice(3)); }); return; }
+        var L = LEAF[leaf], was = place();
+        if (!L) return;
+        if (L.pfx) {
+            goPf(leaf, function () { if (leaf === 'trading') window.pfxGoTrading(); else window.pfxGoTab(L.pfx); });
+            return;
+        }
+        if (leaf === 'risk') {
+            var open = document.body.classList.contains('cx9-quiz');   // начатый тест не сбрасываем
+            if (curTab() !== 'calc') window.switchTab('calc');
+            if (!open && window.r5OpenQuiz) window.r5OpenQuiz();
+        } else if (leaf === 'calc' || leaf === 'monthly') {
+            if (document.body.classList.contains('cx9-quiz') && window.r5CloseQuiz) window.r5CloseQuiz();
+            if (leaf === 'monthly') window.cxGoMonthly();
+            // уже на «Подборе» — значит, хотят начать с выбора типа портфеля
+            else if (was === 'calc' || was === 'monthly') { if (window.cxSetMode) window.cxSetMode('choose'); }
+            else window.switchTab('calc');
+        } else if (was !== leaf) window.switchTab(L.tab);
+        sync();
+    }
+    // Раздел возвращает на вкладку, которую в нём открывали последней; клик по
+    // уже открытому разделу ведёт к его первой вкладке.
+    function goSection(s) {
+        var here = place(), to = leavesOf(s);
+        if (to.indexOf(here) >= 0) { go(to[0]); return; }
+        var last = readJson(LAST_KEY)[s.k];
+        go(to.indexOf(last) >= 0 && last !== 'result' && last !== 'monthly' ? last : to[0]);
+    }
+    // новый портфель встаёт на место нажатой строки — туда же переходит фокус
+    function addPortfolio() {
+        goPf('overview', function () {
+            var nav = $('sbxNav'), had = nav.contains(document.activeElement);
+            window.pfAddPortfolio();
+            sync();
+            if (had) focusOn(nav.querySelector('[aria-current="page"]'));
+        });
+    }
+    // шестерёнка — переключатель: повторный клик возвращает туда, откуда пришли
+    function toggleSettings() {
+        var here = place();
+        if (here === 'settings') {
+            var back = settingsBack || 'overview';
+            settingsBack = '';
+            goPf(back, function () { if (back.indexOf('pf:') === 0) window.pfxOpenPf(back.slice(3)); else window.pfxGoTab(back); });
+        } else {
+            settingsBack = curTab() === 'portfolios' ? here : '';
+            goPf('settings', function () { window.pfxGoTab('settings'); });
+        }
+    }
+
+    // ---------- настройки колонки ----------
+    var PREFS = 'sb_prefs_v1';     // { per: 'day', acad: 'off', done: ['levels', …] } — едет в облако
+    function prefs() { return readJson(PREFS); }
+    function setPref(k, v) {
+        var p = prefs();
+        p[k] = v;
+        writeJson(PREFS, p);
+        sync();
+    }
+
+    // ---------- портфели ----------
+    var SNAP = 'sb_pf_v1';         // последние посчитанные числа; в облако не едут, при выходе стираются
+    var MAX = 4;
+    var STALE_MS = 5 * 60000;
+    var snapStr = '';
+    // список портфелей всегда настоящий: из модуля, а пока он не загружен — из хранилища
+    function localItems() {
+        if (window.PF && PF.store && PF.store.items) return PF.store.items;
+        var it = readJson('portfolios_v1').items;
+        return Array.isArray(it) ? it : [];
+    }
+    function clock(ts) {
+        var d = new Date(ts), p = function (n) { return n < 10 ? '0' + n : '' + n; };
+        return new Date().toDateString() === d.toDateString()
+            ? p(d.getHours()) + ':' + p(d.getMinutes())
+            : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+    }
+    // state: live — числа по живым ценам; wait — запомненные, цены ещё идут;
+    // stale — цены старые, биржа молчит; none — чисел нет и пока не будет
+    function pfData() {
+        var items = localItems(), m = null, snap = readJson(SNAP);
+        try { if (window.PF && PF.sbModel) m = PF.sbModel(); } catch (e) { m = null; }
+        var live = !!(m && m.settled && m.okTs), src = snap, i;
+        if (live) {
+            src = { ts: m.okTs, drift: m.drift, pf: {} };
+            for (i = 0; i < m.items.length; i++) src.pf[m.items[i].id] = m.items[i];
+            var str = JSON.stringify(src);
+            if (str !== snapStr) { snapStr = str; try { localStorage.setItem(SNAP, str); } catch (e) {} }
+        }
+        var ts = src.ts || 0, failed = !live && !!m && m.settled;
+        var state = live ? (Date.now() - ts > STALE_MS ? 'stale' : 'live') : failed ? (ts ? 'stale' : 'none') : 'wait';
+        var today = new Date(ts).toDateString() === new Date().toDateString();
+        var rows = items.map(function (p) {
+            var n = (src.pf || {})[p.id] || null;
+            return {
+                id: p.id, name: p.name || 'Портфель', color: p.color, off: !!p.hidden,
+                empty: n ? n.empty : !(p.holdings || []).length,
+                sum: n ? n.sum : '', all: n ? n.all : null,
+                day: n && (live || today) ? n.day : null,   // вчерашнее «сегодня» показывать нельзя
+                known: !!n
+            };
+        });
+        var drift = (src.drift || []).map(function (d) {
+            var row = rows.filter(function (r) { return r.id === d.id; })[0];
+            return row ? { name: row.name, d: d.d } : null;
+        }).filter(Boolean);
+        return { rows: rows, drift: drift, state: state, ts: ts, today: today };
+    }
+
+    // ---- метка портфеля ----
+    // Буква имени; у «Портфель 2» — цифра; у одинаковых первых букв добавляется
+    // первая, что их различает («Ди» и «До»).
+    function labels(names) {
+        var num = function (n) { return /^Портфель (\d+)$/i.exec(n); };
+        var chars = names.map(function (n) { return Array.from(n.trim() || '?'); });
+        return names.map(function (n, i) {
+            var d = num(n);
+            if (d) return d[1].slice(-2);
+            var me = chars[i], a = me[0].toUpperCase();
+            var twins = chars.filter(function (c, j) { return j !== i && !num(names[j]) && c[0].toUpperCase() === a && names[j] !== n; });
+            for (var x = 1; twins.length && x < me.length; x++) {
+                if (/\S/.test(me[x]) && twins.every(function (c) { return (c[x] || '').toLowerCase() !== me[x].toLowerCase(); })) return a + me[x];
+            }
+            return a;
+        });
+    }
+    var COLORS = { blue: '#3b82f6', green: '#10b981', amber: '#f59e0b', violet: '#8b5cf6', red: '#ef4444', cyan: '#06b6d4', pink: '#ec4899', slate: '#64748b' };
+    function colorOf(c) { return COLORS[c] || (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : COLORS.blue); }
+    function tile(row, label) {
+        return '<span class="sbx-tile' + (label.length > 1 ? ' two' : '') + '" style="--c:' + colorOf(row.color) + '" aria-hidden="true">' + esc(label) + '</span>';
+    }
+
+    // ---------- подсказки ----------
+    // Свои, а не title: нужны две-три строки, появление с клавиатуры и маска сумм
+    // (data-money, js/sums-privacy.js). Содержимое лежит здесь, у узла — ключ.
+    var TIPS = {};
+    function tip(key, title, lines, side) {
+        TIPS[key] = { t: title, l: lines || [] };
+        return ' data-tk="' + esc(key) + '" data-ts="' + (side || 'r') + '"';
+    }
+
+    // ---------- разделы ----------
     function plural(n, one, few, many) {
-        var m10 = n % 10, m100 = n % 100;
-        if (m10 === 1 && m100 !== 11) return one;
-        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-        return many;
+        var a = n % 10, b = n % 100;
+        return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
     }
-    function flatTabNode(tab) {
-        return document.querySelector('#sbNav .sb-item[data-tab="' + tab + '"]');
+    function driftTip(d) {
+        var l = [d.drift.map(function (x) {
+            return '«' + x.name + '» на ' + x.d.toFixed(1).replace('.', ',') + ' п.п.';
+        }).join(', ')];
+        if (d.state === 'wait' || d.state === 'stale') l.push('По ценам на ' + clock(d.ts) + (d.state === 'wait' ? ', обновляем' : ''));
+        return { t: 'Доли ушли от цели', l: l };
     }
-    function flatTabOff(n) {
-        return !n || n.hidden || (n.style && n.style.display === 'none');
+    function rowCls(here, s) { return 'sbx-row' + (s.to.indexOf(here) >= 0 ? ' on' : ''); }
+    function cur(on) { return on ? ' aria-current="page"' : ''; }
+    function secHtml(s, here, d, rail) {
+        var on = s.to.indexOf(here) >= 0, name = secName(s), n = s.k === 'rebal' ? d.drift.length : 0;
+        var last = readJson(LAST_KEY)[s.k], href = LEAF[s.to.indexOf(last) >= 0 ? last : s.to[0]].href;
+        var t = '', al = '', dt = n ? driftTip(d) : null;
+        if (rail) t = dt ? tip('s-' + s.k, name, [dt.t + ':'].concat(dt.l)) : tip('s-' + s.k, name, s.hint ? [s.hint] : []);
+        else if (dt) t = tip('s-' + s.k, dt.t, dt.l);
+        if (n) al = ' aria-label="' + esc(name + ': ' + n + ' ' + plural(n, 'портфель ушёл', 'портфеля ушли', 'портфелей ушли') + ' от цели') + '"';
+        else if (rail) al = ' aria-label="' + esc(name + (s.hint ? ': ' + s.hint.charAt(0).toLowerCase() + s.hint.slice(1) : '')) + '"';
+        return '<a class="' + rowCls(here, s) + '" href="' + esc(href) + '" data-n="' + esc(s.k) + '" data-act="sec"' + cur(on) + al + t + '>' +
+            '<span class="sbx-ic">' + ic(s.ic, 20) + '</span>' +
+            (rail ? (n ? '<i class="sbx-dot"></i>' : '')
+                  : '<span class="sbx-tx">' + esc(name) + '</span>' +
+                    (n ? '<span class="sbx-sig">' + n + ' ' + plural(n, 'портфель', 'портфеля', 'портфелей') + '</span>' : '')) + '</a>';
     }
-    // Строка настоящей вкладки — КОПИЯ ссылки из разметки, а не своя кнопка:
-    // href и onclick переносятся как есть, поэтому Cmd/Ctrl-клик по-прежнему
-    // открывает раздел в новой вкладке браузера, а обычный перехватывает
-    // sbGo/sbGoParent. Иконка берётся оттуда же — второго набора глифов нет.
-    function flatTabHtml(tab) {
-        var n = flatTabNode(tab);
-        if (flatTabOff(n)) return '';
-        var lbl = n.querySelector('.sb-label');
-        var ic = n.querySelector('svg');
-        var tx = lbl ? lbl.textContent.trim() : tab;
-        var oc = n.getAttribute('onclick') || '';
-        return '<a class="sb-item' + (n.classList.contains('active') ? ' active' : '') + '"' +
-            ' href="' + esc(n.getAttribute('href') || '#') + '"' +
-            (oc ? ' onclick="' + esc(oc) + '"' : '') +
-            ' title="' + esc(tx) + '">' +
-            (ic ? '<svg viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true">' + ic.innerHTML + '</svg>' : '') +
-            '<span class="sb-label">' + esc(tx) + '</span></a>';
+    function per() { return prefs().per === 'day' ? 'day' : 'all'; }
+    function perName(p) { return p === 'day' ? 'сегодня' : 'за всё время'; }
+    function pillHtml(r, d) {
+        if (r.empty) return '<span class="sbx-nil">пусто</span>';
+        var v = per() === 'day' ? r.day : r.all;
+        if (!v) return d.state === 'wait' && (!r.known || per() === 'day')
+            ? '<span class="sbx-skel"></span>' : '<span class="sbx-pill">—</span>';
+        var tone = d.state === 'stale' || !v.s ? '' : v.s > 0 ? ' up' : ' dn';
+        return '<span class="sbx-pill' + tone + '">' + v.tx + '</span>';
     }
-    // Строка подвкладки «Портфелей». Клик идёт через общий onClick по data-act —
-    // тот же путь, которым она ходила, пока была вторым уровнем.
-    function flatPfHtml(key, tx) {
-        var on = false, num = null, drift = 0;
-        var cur = (typeof currentTab !== 'undefined') ? currentTab : '';
+    function pfTip(r, d) {
+        var l = [];
+        if (r.empty) l.push('Пока без бумаг');
+        else {
+            if (r.sum) l.push({ m: r.sum });
+            if (r.all || r.day) l.push([r.all && r.all.tx + ' за всё время', r.day && r.day.tx + ' сегодня'].filter(Boolean).join(', '));
+            if (r.known && d.state !== 'live' && d.ts) l.push('По ценам на ' + clock(d.ts) + (d.state === 'wait' ? ', обновляем' : ''));
+        }
+        if (r.off) l.push('Не входит в общие цифры');
+        return tip('p-' + r.id, r.name, l);
+    }
+    function pfLabel(r) {
+        var v = per() === 'day' ? r.day : r.all;
+        return r.name + (r.empty ? ', пока без бумаг' : v ? ', ' + v.tx + ' ' + perName(per()) : '') + (r.off ? ', скрыт из общих цифр' : '');
+    }
+    function pfHtml(r, lab, here, d, rail) {
+        var on = here === 'pf:' + r.id, cls = (on ? ' on' : '') + (r.off ? ' off' : '');
+        var a = '<a class="sbx-row sbx-pf' + (rail ? cls : '') + '" href="/portfolios#pf-' + esc(encodeURIComponent(r.id)) + '" data-n="pf-' + esc(r.id) + '" data-act="pf" data-key="' + esc(r.id) + '"' +
+            cur(on) + ' aria-label="' + esc(pfLabel(r)) + '"' + pfTip(r, d) + '>' + tile(r, lab);
+        if (rail) return a + '</a>';
+        var act = r.off ? 'Вернуть «' + r.name + '» в общие цифры' : 'Скрыть «' + r.name + '» из общих цифр';
+        return '<div class="sbx-wrap' + cls + (r.empty ? ' nil' : '') + '">' + a + '<span class="sbx-tx">' + esc(r.name) + '</span>' + pillHtml(r, d) + '</a>' +
+            (r.empty && !r.off ? '' : '<button type="button" class="sbx-eye sbx-g" data-e="eye-' + esc(r.id) + '" data-act="eye" data-key="' + esc(r.id) + '" aria-label="' + esc(act) + '"' +
+                tip('e-' + r.id, r.off ? 'Вернуть в общие цифры' : 'Скрыть из общих цифр', [], 't') + '>' + ic(r.off ? 'eyeoff' : 'eye', 17) + '</button>') + '</div>';
+    }
+    function headHtml(here, d) {
+        var on = here === 'ports', inn = here.indexOf('pf:') === 0, p = per(), other = perName(p === 'day' ? 'all' : 'day');
+        var numbers = d.rows.some(function (r) { return !r.empty; }), cap = '';
+        if (numbers) {
+            var known = d.rows.some(function (r) { return r.known; });
+            if (d.state === 'none') cap = '<span class="sbx-cap">цены не пришли</span>';
+            else if (d.state === 'wait' && !known) cap = '<span class="sbx-cap">загружаются</span>';
+            else {
+                var stale = d.state === 'stale';
+                cap = '<button type="button" class="sbx-per sbx-g" data-e="per" data-act="per" aria-label="Доходность ' + perName(p) + (stale ? ', цены на ' + clock(d.ts) : '') + '. Показать ' + other + '"' +
+                    tip('per', stale ? 'Цены на ' + clock(d.ts) + ', биржа пока не отвечает' : 'Показать ' + other, [], 't') + '>' +
+                    (stale ? perName(p) + ' на ' + clock(d.ts) : perName(p) + ic('updown', 13, 2)) + '</button>';
+            }
+        }
+        return '<div class="sbx-head' + (on ? ' on' : inn ? ' in' : '') + '"><a href="' + LEAF.ports.href + '" data-n="ports" data-act="go" data-key="ports"' + cur(on) +
+            ' aria-label="Портфели: список и сравнение">Портфели' + ic('right', 14, 2) + '</a>' + cap + '</div>';
+    }
+    function slot(size) { return '<span class="sbx-tile slot" aria-hidden="true">' + ic('plus', size, 2.4) + '</span>'; }
+    function portsHtml(here, d, rail) {
+        var labs = labels(d.rows.map(function (r) { return r.name; }));
+        var rows = d.rows.map(function (r, i) { return pfHtml(r, labs[i], here, d, rail); }).join('');
+        var add = d.rows.length < MAX
+            ? '<button type="button" class="sbx-row sbx-pf sbx-add" data-n="add" data-act="add"' +
+              (rail ? ' aria-label="Новый портфель"' + tip('add', 'Новый портфель', ['Можно завести до ' + MAX]) : '') + '>' + slot(rail ? 17 : 14) +
+              (rail ? '' : '<span class="sbx-tx">Новый портфель</span>') + '</button>' : '';
+        if (rail) {
+            return '<a class="sbx-row sbx-pf' + (here === 'ports' ? ' on' : here.indexOf('pf:') === 0 ? ' in' : '') + '" href="' + LEAF.ports.href + '" data-n="ports" data-act="go" data-key="ports"' + cur(here === 'ports') +
+                ' aria-label="Портфели: список и сравнение"' + tip('ports', 'Портфели', ['Список и сравнение']) + '><span class="sbx-ic">' + ic('ports', 20) + '</span></a>' + rows + add;
+        }
+        return headHtml(here, d) + '<div class="sbx-list pf">' + rows + add + '</div>';
+    }
+    function emptyHtml() {
+        return '<div class="sbx-empty"><b>Портфели</b><span>Здесь появятся ваши портфели и их доходность.</span>' +
+            '<button type="button" class="sbx-cta" data-n="add" data-act="add">' + ic('plus', 17, 2) + 'Создать портфель</button>' +
+            '<button type="button" class="sbx-ln" data-n="broker" data-act="broker">' + ic('plug', 17) + 'Подключить брокера</button></div>';
+    }
+    function navHtml(here, d, rail, me) {
+        var list = function (a) { return '<div class="sbx-list">' + a.map(function (s) { return secHtml(s, here, d, rail); }).join('') + '</div>'; };
+        var line = '<div class="sbx-line" aria-hidden="true"></div>';
+        if (!me) return list(OPEN.concat(extraSections()));
+        return list(MINE) + line + list(OPEN.concat(extraSections())) +
+            (rail ? line + '<div class="sbx-list">' + portsHtml(here, d, true) + '</div>' : d.rows.length ? portsHtml(here, d) : emptyHtml());
+    }
+
+    // ---------- карточка Академии ----------
+    // Прогресс честный: разбор пройден, когда его пролистали до конца
+    // (rbxAcademyWatch в js/rebalance.js зовёт sbAcademyDone). Все три пройдены —
+    // карточка своё отработала и уходит; Академия остаётся разделом.
+    var LESSONS = [['levels', 'Два уровня'], ['inside', 'Внутри классов'], ['annual', 'Раз в год']];
+    function promoHtml() {
+        var p = prefs(), done = p.done || [], n = LESSONS.filter(function (l) { return done.indexOf(l[0]) >= 0; }).length;
+        if (p.acad === 'off' || n === LESSONS.length) return '';
+        var next = LESSONS.filter(function (l) { return done.indexOf(l[0]) < 0; })[0];
+        var sub = n ? 'Пройден' + (n > 1 ? 'о ' + n + ' разбора' : ' 1 разбор') + ' из 3' : 'Три разбора с примерами';
+        var link = n ? 'Дальше: «' + next[1] + '»' : 'Начать обучение';
+        var art = n
+            ? '<span class="sbx-steps" aria-hidden="true">' + LESSONS.map(function (l) { return '<i' + (done.indexOf(l[0]) >= 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</span>'
+            : '<span class="sbx-bar" aria-hidden="true"><i>акции</i><i>облигации</i><u></u></span><span class="sbx-plan" aria-hidden="true">план</span>';
+        return '<button type="button" class="sbx-card" data-n="card" data-act="lesson" data-key="' + next[0] + '" aria-label="Академия ребалансировки: ' + esc(sub.charAt(0).toLowerCase() + sub.slice(1) + '. ' + link) + '">' +
+            '<span class="sbx-cap-ic" aria-hidden="true">' + ic('academy', 19) + '</span>' +
+            '<span class="sbx-card-b"><span class="sbx-card-t">Академия ребалансировки</span><span class="sbx-card-t low">Обучение в Академии</span>' +
+            '<span class="sbx-card-s">' + sub + '</span>' + art + '<span class="sbx-go">' + link + ic('arrow', 15, 2.2) + '</span></span></button>' +
+            '<button type="button" class="sbx-x sbx-g" data-act="acad-off" aria-label="Убрать карточку Академии">' + ic('x', 15, 2) + '</button>';
+    }
+    window.sbAcademyDone = function (lesson) {
+        var done = prefs().done || [];
+        if (done.indexOf(lesson) < 0) setPref('done', done.concat(lesson));
+    };
+    function openLesson(key) {
+        if (!window.rbxAcademyOpen) return;
+        window.rbxAcademyOpen();
+        if (window.rbxAcademyTab) window.rbxAcademyTab(key);
+    }
+
+    // ---------- подвал ----------
+    // Имя и роль — из window.supa; технический email телеграм-аккаунтов не
+    // показываем (см. isTechEmail в js/profile-menu.js).
+    function footSync(me, here, rail, d) {
+        var name = 'Кабинет', sub = '', real = false, s = window.supa;
         try {
-            if (window.PF) {
-                if (cur === 'portfolios' && PF.pfxEffTab) {
-                    var eff = PF.pfxEffTab();
-                    on = key === 'trading'
-                        ? (PF.pfxIsTradeTab ? !!PF.pfxIsTradeTab(eff) : eff === 'trading')
-                        : eff === key;
-                }
-                if (key === 'ports' && PF.store && PF.store.items) num = PF.store.items.length || null;
-                if (key === 'ops' && PF.collectTrades) num = PF.collectTrades(true).length || null;
-                if (key === 'trading' && PF.pfxTradeTabs) {
-                    var s = PF.pfxTradeTabs().length;
-                    num = s > 1 ? s : null;      // один экран — не число, а данность
-                }
-                // МЕТКА ДРЕЙФА ПЕРЕЕХАЛА НА «РЕБАЛАНС». Раньше она висела на
-                // разделе data-tab="rebalance", а он в проде подписан «Академия»:
-                // метка про мастер ребаланса горела на разделе про обучение.
-                // Теперь мастер стоит своей строкой, и метка на нём.
-                if (key === 'rebal' && PF.pfDriftCount) drift = PF.pfDriftCount() || 0;
+            if (s && s.enabled && s.isAuthed()) {
+                var pr = s.profile || {}, email = pr.email || (s.session && s.session.user && s.session.user.email) || '';
+                var tech = /\.mstelegram\.local$/i.test(email);
+                real = true;
+                name = pr.name || (!tech && email ? email.split('@')[0] : 'Кабинет');
+                sub = pr.role === 'owner' ? 'owner' : pr.role === 'admin' ? 'admin' : tech ? '' : email;
             }
         } catch (e) {}
-        var note = '';
-        if (drift > 0) {
-            var d = null;
-            try { d = PF.pfDriftMax ? PF.pfDriftMax() : null; } catch (e2) { d = null; }
-            var where = drift + ' ' + plural(drift, 'портфеле', 'портфелях', 'портфелях');
-            note = d != null
-                ? ('дрейф ' + d.toFixed(1).replace('.', ',') + ' п.п. в ' + where)
-                : ('дрейф в ' + where);
-        }
-        var act = key === 'trading' ? 'trading' : 'pfx';
-        return '<button type="button" class="sb-item' + (on ? ' active' : '') + '"' +
-            ' data-act="' + act + '" data-key="' + esc(key) + '"' +
-            (on ? ' aria-current="page"' : '') +
-            ' title="' + esc(note ? tx + ' · ' + note : tx) + '">' +
-            svg(IC[key] || IC.overview) +
-            '<span class="sb-label">' + esc(tx) + '</span>' +
-            (drift > 0 ? '<span class="sb-badge" aria-label="' + esc(drift + ' ' +
-                plural(drift, 'портфель просит', 'портфеля просят', 'портфелей просят') +
-                ' ребаланса') + '">' + drift + '</span>' : '') +
-            (num != null ? '<span class="sb-n">' + esc(num) + '</span>' : '') +
-            '</button>';
+        put('sbUserName', '<b>' + esc(name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : ''));
+        $('sbPersonal').classList.toggle('authed', real);
+        $('sbRailFoot').classList.toggle('guest', !me);
+        put('sbxGuest', me ? '' : rail
+            ? '<button type="button" class="sbx-row" data-n="login" data-act="login" aria-label="Войти"' + tip('login', 'Войти', ['Вести портфели и сверять доли с целью']) + '><span class="sbx-ic">' + ic('login', 20) + '</span></button>'
+            : '<span>Войдите, чтобы вести портфели и сверять доли с целью.</span><button type="button" class="sbx-cta" data-n="login" data-act="login">' + ic('login', 18) + 'Войти</button>');
+        var gear = $('sbSettingsBtn'), on = here === 'settings';
+        gear.hidden = !d.rows.length;      // настраивать нечего, пока нет портфелей
+        gear.classList.toggle('on', on);
+        gear.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
-    // Состав первого уровня одним списком: гость и «Главная» — это фильтры над
-    // ним, а не отдельные ветки разметки.
-    function flatIds() {
-        var home = document.body.classList.contains('tab-home');
-        if (home) return { main: (authed() ? HOME_AUTHED : HOME_GUEST).slice(), more: [] };
-        var main = [], more = [];
-        if (authed()) FLAT_PF.forEach(function (t) { main.push('pf:' + t[0]); });
-        FLAT_TABS.forEach(function (t) { main.push('tab:' + t); });
-        if (authed()) {
-            FLAT_PF_MORE.forEach(function (t) { more.push('pf:' + t[0]); });
-            FLAT_TABS_MORE.forEach(function (t) { more.push('tab:' + t); });
-        } else {
-            // У гостя первичных пунктов всего три. Прятать за «Ещё» один «Тест»
-            // значило бы делать вид, что список длинный, — поднимаем его наверх.
-            FLAT_TABS_MORE.forEach(function (t) { main.push('tab:' + t); });
-        }
-        return { main: main, more: more };
+
+    // ---------- вкладки страницы ----------
+    function tabsHtml(here) {
+        var s = sectionOf(here), to = s ? leavesOf(s) : [];
+        if (to.length < 2) return '';
+        return to.map(function (k) {
+            return '<a href="' + LEAF[k].href + '" data-act="go" data-key="' + k + '"' + (k === here ? ' class="on"' : '') + cur(k === here) + '>' + esc(leafName(k)) + '</a>';
+        }).join('');
     }
-    function flatHtml() {
-        var ids = flatIds();
-        var h = '';
-        ids.main.forEach(function (id) { h += flatOne(id); });
-        // Считаем ТОЛЬКО то, что реально видно: «Админка» приходит по роли, и в
-        // закрытом виде её в счёте «Ещё» быть не должно.
-        var hidden = ids.more.filter(function (id) {
-            return id.indexOf('pf:') === 0 || !flatTabOff(flatTabNode(id.slice(4)));
+
+    // ---------- рендер ----------
+    // Узел переписывается, только если разметка изменилась: фоновый тик цен не
+    // должен рвать наведение и фокус. Фокус после замены возвращаем на ту же строку.
+    var byMouse = 0;
+    document.addEventListener('pointerdown', function () { byMouse = Date.now(); }, true);
+    function put(id, html) {
+        var el = $(id);
+        if (!el || el.__h === html) return false;
+        var a = document.activeElement, sel = '';
+        if (a && el.contains(a)) ['data-n', 'data-e', 'data-key'].some(function (n) {
+            var v = a.getAttribute(n);
+            if (v) sel = '[' + n + '="' + (window.CSS && CSS.escape ? CSS.escape(v) : v) + '"]';
+            return !!v;
         });
-        if (!hidden.length) return h;
-        // «Ещё» — одетая строка-кнопка (мокап, раунд 4): три точки, счёт
-        // скрытых пилюлей, шеврон-переворот; раскрытые пункты ложатся в
-        // «карман» .sb-morebox ПОД кнопкой, подпись меняется на «Свернуть».
-        h += '<button type="button" class="sb-item sb-more' + (flatMoreOpen ? ' open' : '') + '"' +
-            ' data-act="flatmore" data-key="" aria-expanded="' + (flatMoreOpen ? 'true' : 'false') + '"' +
-            ' title="' + esc(flatMoreOpen ? 'Свернуть'
-                : ('Ещё ' + hidden.length + ' ' + plural(hidden.length, 'раздел', 'раздела', 'разделов'))) + '">' +
-            '<svg class="sb-mdots" viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true">' + IC.dots + '</svg>' +
-            '<span class="sb-label">' + (flatMoreOpen ? 'Свернуть' : 'Ещё') + '</span>' +
-            (flatMoreOpen ? '' : '<span class="sb-cnt">' + hidden.length + '</span>') +
-            '<svg class="sb-mch" viewBox="0 0 24 24"' + SVG_ATTRS + ' aria-hidden="true">' + IC.chev + '</svg>' +
-            '</button>';
-        if (flatMoreOpen) {
-            h += '<div class="sb-morebox">';
-            hidden.forEach(function (id) { h += flatOne(id); });
-            h += '</div>';
-        }
-        return h;
+        el.innerHTML = html;
+        el.__h = html;
+        hideTip();
+        if (sel) focusOn(el.querySelector(sel) || el.querySelector('[aria-current="page"]') || el.querySelector('[data-n]'));
+        return true;
     }
-    // Пересборка только при разнице html: тик котировок зовёт нас раз в минуту,
-    // а живой :hover и фокус в колонке рвать нельзя.
-    function flatSync() {
-        var host = document.getElementById('sbFlat');
-        if (!host) return;
-        var html = wide() ? flatHtml() : '';
-        if (host.__flatHtml === html) return;
-        host.innerHTML = html;
-        host.__flatHtml = html;
-    }
-    // Цены обновляет рендер «Портфелей», а метка дрейфа висит на ЛЮБОЙ вкладке —
-    // без этой строчки она замерла бы на числе, посчитанном при заходе. Вызов
-    // дешёвый: внутри ensureQuotes стоит TTL 60с.
-    function badgeTick() {
-        try { if (wide() && window.PF && PF.ensureQuotes && PF.store && PF.store.items.length) PF.ensureQuotes(); } catch (e) {}
-        flatSync();
-    }
-
-    // ---------- место блока в разметке ----------
-    // #sbCtx встаёт сразу ЗА сеткой разделов (#sbNav), внутрь неё не лезет:
-    // #sbNav — грид, и блок стал бы его ячейкой. В разметке узел лежит снаружи
-    // #sbRail, поэтому переставляем его при первом же рендере.
-    function placeCtx(host) {
-        var nav = document.getElementById('sbNav');
-        if (!nav || !nav.parentNode) return;
-        if (nav.nextSibling !== host) nav.parentNode.insertBefore(host, nav.nextSibling);
-    }
-
-    // ---------- возврат фокуса после пересборки списка ----------
-    // Список пересобирается целиком, и фокус приходится ставить программно.
-    // Chrome считает такой фокус «как с клавиатуры» и рисует :focus-visible —
-    // после клика мышью по глазу строка так и оставалась обведённой зелёным.
-    // Помним, был ли последним указатель, и на один заход гасим обводку меткой;
-    // снимаем метку по уходу фокуса и по первой же клавише, чтобы клавиатурная
-    // навигация обводку не потеряла.
-    var pointerAt = 0;
-    document.addEventListener('pointerdown', function () { pointerAt = Date.now(); }, true);
-    function refocus(el) {
-        var byPointer = Date.now() - pointerAt < 700;
-        if (byPointer) {
+    // программный фокус Chrome считает клавиатурным и рисует обводку; после мыши
+    // она лишняя — гасим меткой до первого нажатия клавиши
+    function focusOn(el) {
+        if (!el) return;
+        if (Date.now() - byMouse < 700) {
             el.classList.add('nofv');
             var off = function () {
                 el.classList.remove('nofv');
@@ -723,206 +545,224 @@
             el.addEventListener('blur', off);
             document.addEventListener('keydown', off, true);
         }
-        el.focus();
+        try { el.focus({ preventScroll: true }); } catch (e) {}
+    }
+    // Портфели важнее карточки: не помещаются вместе — карточка складывается в
+    // одну строку, тесно и так — уходит совсем. Не хватило и этого (рейка на низком
+    // экране) — список прокручивается, и нижний край мягко гаснет.
+    function fit() {
+        var nav = $('sbxNav'), pr = $('sbxPromo');
+        if (!nav || !pr || !nav.clientHeight) return;
+        var tight = function () { return nav.scrollHeight > nav.clientHeight + 1; };
+        pr.className = '';
+        if (tight()) pr.className = 'low';
+        if (tight()) pr.className = 'none';
+        edge();
+    }
+    function edge() {
+        var nav = $('sbxNav');
+        nav.classList.toggle('more', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1);
+    }
+    function sync() {
+        // крошка мобильной шапки зовётся отсюда же — раздел мог сменить имя
+        if (window.renderHeaderBadge) { try { window.renderHeaderBadge(curTab()); } catch (e) {} }
+        if (!$('sbxNav')) return;
+        var tabs = $('pgTabs'), home = curTab() === 'home';
+        if (!wide() || home) { put('pgTabs', ''); if (tabs) tabs.hidden = true; document.body.classList.remove('pg-tabs'); return; }
+        var here = place(), me = authed(), rail = document.body.classList.contains('sb-rail');
+        var sec = sectionOf(here);
+        if (sec && sec.to.length > 1) {
+            var last = readJson(LAST_KEY);
+            if (last[sec.k] !== here) { last[sec.k] = here; writeJson(LAST_KEY, last); }
+        }
+        var d = me ? pfData() : { rows: [], drift: [], state: 'live', ts: 0 };
+        put('sbxNav', navHtml(here, d, rail, me));
+        put('sbxPromo', rail || (sec && sec.k === 'academy') ? '' : promoHtml());
+        footSync(me, here, rail, d);
+        fit();
+        var html = tabsHtml(here);
+        put('pgTabs', html);
+        tabs.hidden = !html;
+        if (html) tabs.setAttribute('aria-label', secName(sec) + ': экраны');
+        document.body.classList.toggle('pg-tabs', !!html);
+        if (drifted !== d.drift.length) {
+            drifted = d.drift.length;
+            if (here === 'academy' && window.rbxTopSync) window.rbxTopSync();
+        }
+        prime(me, d);
+    }
+    var drifted = 0;
+    window.sbCtxSync = sync;
+    // то же число, что у метки «Ребаланса», — строке статуса на странице Академии
+    // (js/rebalance.js); null — колонки нет (телефон), пусть считает сама
+    window.sbDriftCount = function () { return wide() ? (authed() ? pfData().drift.length : 0) : null; };
+
+    // Запомненные числа надо сверить: без захода в «Портфели» их некому считать.
+    // Поднимаем модуль в спокойную минуту после загрузки страницы, один раз.
+    var primed = false;
+    function prime(me, d) {
+        if (primed || !me || !d.rows.length || (window.PF && PF.sbModel) || !window.ensurePortfoliosJs) return;
+        primed = true;
+        var run = function () {
+            window.ensurePortfoliosJs(function () { tick(); });
+        };
+        var later = function () { if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 1500); };
+        if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+    }
+    function tick() {
+        if (!wide() || document.hidden || curTab() === 'home') return;
+        try { if (window.PF && PF.ensureQuotes && PF.store.items.length) PF.ensureQuotes(); } catch (e) {}
+        sync();
     }
 
-    // ---------- рендер ----------
-    // Своп только при изменении HTML: фоновый тик котировок пересобирает модель
-    // каждую секунду, а живой :hover и фокус в колонке рвать нельзя.
-    function sbCtxSync() {
-        flatSync();                                 // первый уровень живёт на любой вкладке
-        userSync();                                 // имя/роль в подвале — тоже
-        // крошка в шапке несёт подвкладку («Портфели · Обзор»), а меняется та
-        // без switchTab — обновляем здесь, на каждом рендере «Портфелей»
-        if (window.renderHeaderBadge && typeof currentTab !== 'undefined' && currentTab) {
-            try { window.renderHeaderBadge(currentTab); } catch (e) {}
-        }
-        var host = document.getElementById('sbCtx');
-        if (!host) return;
-        var tab = (typeof currentTab !== 'undefined' && currentTab) ? currentTab : 'home';
-        var m = null;
-        try { m = modelFor(tab); } catch (e) { m = null; }
-        // рейка (свёрнуто или «Главная») второго уровня не показывает
-        var rail = document.body.classList.contains('sb-rail');
-        var expect = wide() && !rail && !!COL_TITLE[tab];
-        document.body.classList.toggle('sb-ctx', expect);
-        footSync(expect ? m : null);
-        if (!expect || !m) {
-            if (host.__sbcHtml) { host.innerHTML = ''; host.__sbcHtml = ''; }
-            return;
-        }
-        var html = m.why ? whyHtml() : listHtml(m, tab);
-        // Модель могла не отдать ни одной группы: пустой блок с волосяной
-        // чертой не показываем, но footSync выше уже отработал — шестерёнка
-        // «Настроек» остаётся.
-        if (html === '<div class="sbc-list"></div>') {
-            document.body.classList.remove('sb-ctx');
-            if (host.__sbcHtml) { host.innerHTML = ''; host.__sbcHtml = ''; }
-            return;
-        }
-        if (host.__sbcHtml !== html) {
-            var ae = document.activeElement;
-            var keepKey = ae && host.contains(ae) && ae.getAttribute ? ae.getAttribute('data-key') : null;
-            host.innerHTML = html;
-            host.__sbcHtml = html;
-            if (keepKey) {
-                var back = host.querySelector('.sbc-it[data-key="' + (window.CSS && CSS.escape ? CSS.escape(keepKey) : keepKey) + '"]');
-                if (back) { try { refocus(back); } catch (e) {} }
-            }
-        }
-        placeCtx(host);
+    // ---------- показ подсказок ----------
+    var tipEl = null, tipTimer = 0, tipFor = null;
+    function hideTip() {
+        clearTimeout(tipTimer);
+        tipFor = null;
+        if (tipEl) tipEl.classList.remove('on');
     }
-    window.sbCtxSync = sbCtxSync;
+    function showTip(el) {
+        var T = TIPS[el.getAttribute('data-tk')];
+        if (!T || !document.contains(el)) return;
+        if (!tipEl) {
+            tipEl = document.createElement('div');
+            tipEl.id = 'sbxTip';
+            tipEl.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(tipEl);
+        }
+        tipEl.innerHTML = '<b>' + esc(T.t) + '</b>' + T.l.map(function (x) {
+            return x.m ? '<span data-money>' + esc(x.m) + '</span>' : '<span>' + esc(x) + '</span>';
+        }).join('');
+        // тело сжато zoom 0.9 (desktop-zoom.css): rect — в видимых px, left/top — в css-px
+        var z = parseFloat(getComputedStyle(document.body).zoom) || 1, r = el.getBoundingClientRect(), side = el.getAttribute('data-ts');
+        var w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
+        if (side === 'r') {
+            x = Math.max(r.right, $('sbPanel').getBoundingClientRect().right - 8 * z) / z + 14;
+            y = (r.top + r.height / 2) / z - h / 2;
+        } else {
+            x = r.right / z - w + (side === 't' ? 40 : 0);
+            y = side === 't' ? r.top / z - h - 7 : r.bottom / z + 7;
+        }
+        x = Math.max(8, Math.min(x, innerWidth / z - w - 8));
+        y = Math.max(8, Math.min(y, innerHeight / z - h - 8));
+        tipEl.style.left = x + 'px';
+        tipEl.style.top = y + 'px';
+        tipEl.classList.add('on');
+    }
+    function armTip(el, ms) {
+        if (el === tipFor) return;
+        hideTip();
+        if (!el) return;
+        tipFor = el;
+        tipTimer = setTimeout(function () { if (tipFor === el) showTip(el); }, ms);
+    }
+
+    // ---------- поиск: разделы, портфели и действия (js/top-search.js) ----------
+    // На телефоне пусто: там поиск остаётся поиском бумаг.
+    window.sbFind = function (query) {
+        var q = String(query || '').trim().toLowerCase();
+        if (!wide() || !q) return [];
+        var me = authed(), pool = [], add = function (t, k, icon, run, al) { pool.push({ nav: true, t: t, n: k, ic: ic(icon, 19), run: run, al: al || '' }); };
+        (me ? MINE : []).concat(OPEN, extraSections()).forEach(function (s) {
+            var to = leavesOf(s), nm = secName(s);
+            add(nm, 'Раздел', s.ic, function () { goSection(s); }, to.length > 1 ? '' : LEAF[to[0]].al);
+            if (to.length > 1) to.forEach(function (k) { add(leafName(k), nm, s.ic, function () { go(k); }, LEAF[k].al); });
+        });
+        if (me) {
+            var rows = localItems();
+            if (rows.length) {
+                add('Портфели', 'Раздел', 'ports', function () { go('ports'); }, LEAF.ports.al);
+                add('Настройки портфелей', 'Раздел', 'ports', function () { if (place() !== 'settings') toggleSettings(); });
+            }
+            rows.forEach(function (p) { add(p.name || 'Портфель', 'Портфель', 'ports', function () { go('pf:' + p.id); }); });
+            if (rows.length < MAX) add('Новый портфель', 'Действие', 'plus', addPortfolio, 'создать добавить портфель');
+        }
+        LESSONS.forEach(function (l) { add('Разбор «' + l[1] + '»', 'Академия', 'academy', function () { openLesson(l[0]); }, 'обучение урок ' + l[1]); });
+        var rank = function (x) {
+            var t = x.t.toLowerCase();
+            return t.indexOf(q) === 0 ? 0 : t.split(/[\s«-]+/).some(function (w) { return w.indexOf(q) === 0; }) ? 1
+                : x.al.toLowerCase().split(' ').some(function (w) { return q.length > 1 && w.indexOf(q) === 0; }) ? 2 : 9;
+        };
+        return pool.map(function (x, i) { return [rank(x), i, x]; }).filter(function (x) { return x[0] < 9; })
+            .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, 5).map(function (x) { return x[2]; });
+    };
 
     // ---------- клики ----------
-    // ПЕРЕХОД В «ПОРТФЕЛИ» ИЗ ЛЮБОГО МЕСТА. Пока «Обзор», «Ребаланс» и
-    // «Торговля» жили вторым уровнем, они нажимались только на своей вкладке —
-    // switchTab им был не нужен. В плоской навигации они стоят первым уровнем и
-    // нажимаются с «Главной» и с «Рынка»: без переключения вкладки клик молча
-    // ничего не делал (эту дыру владелец и нашёл).
-    // Модуль ленивый: switchTab поднимает цепочку #pfLazySrc, но pfxGoTab
-    // появляется только ПОСЛЕ неё — поэтому действие ждёт колбэка
-    // ensurePortfoliosJs. Тот же договор, что у rbxGoPf в js/rebalance.js.
-    // Куда вернуть по повторному клику на шестерёнке (см. act 'pfx'/'settings').
-    // Живёт в памяти вкладки, а не в localStorage: «откуда я открыл настройки» —
-    // факт этого сеанса, переживать перезагрузку ему незачем.
-    var settingsBack = '';
-    function goPf(run) {
-        var away = (typeof currentTab === 'undefined') || currentTab !== 'portfolios';
-        if (away && window.switchTab) window.switchTab('portfolios');
-        if (window.ensurePortfoliosJs) window.ensurePortfoliosJs(run);
-        else run();
-    }
     function onClick(e) {
-        var t = e.target;
-        if (!t || !t.closest) return;
-        var hit = t.closest('[data-act]');
+        var hit = e.target.closest ? e.target.closest('[data-act]') : null;
         if (!hit) return;
-        var act = hit.getAttribute('data-act'), key = hit.getAttribute('data-key') || '';
+        // ссылка с Ctrl/⌘/Shift — новая вкладка браузера, не наше дело
+        if (hit.tagName === 'A' && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button)) return;
         e.preventDefault();
-        e.stopPropagation();
-        if (act === 'collapse') { if (window.toggleSidebarCollapse) window.toggleSidebarCollapse(); return; }
-        // «Ещё» первого уровня: тот же договор, что у «Ещё» второго — раскрытие
-        // запоминается, чтобы тот, кто ходит в «Отчёты» каждый день, раскрыл
-        // список один раз.
-        if (act === 'flatmore') {
-            flatMoreOpen = !flatMoreOpen;
-            try { localStorage.setItem(FLAT_MORE_KEY, flatMoreOpen ? '1' : '0'); } catch (e) {}
-            flatSync();
-            return;
+        hideTip();
+        var act = hit.getAttribute('data-act'), key = hit.getAttribute('data-key') || '';
+        if (act === 'sec') {
+            var n = hit.getAttribute('data-n');
+            var s = MINE.concat(OPEN, extraSections()).filter(function (x) { return x.k === n; })[0];
+            if (s) goSection(s);
         }
-        if (act === 'ctxmore') {
-            moreOpen = !moreOpen;
-            try { localStorage.setItem(MORE_KEY, moreOpen ? '1' : '0'); } catch (e) {}
-            sbCtxSync();
-            return;
+        else if (act === 'go') go(key);
+        else if (act === 'pf') go('pf:' + key);
+        else if (act === 'per') setPref('per', per() === 'day' ? 'all' : 'day');
+        else if (act === 'eye') window.ensurePortfoliosJs(function () { window.pfToggleHidden(key); sync(); });
+        else if (act === 'add') addPortfolio();
+        else if (act === 'broker') { if (window.brokerConnect) window.brokerConnect.open(); }
+        else if (act === 'login') {
+            window.switchTab('home');
+            if (window.homeAuthMode) window.homeAuthMode('all');
         }
-        // карточка манифеста → шторка академии. Разметка шторки лежит внутри
-        // вкладки, поэтому на всякий случай сначала возвращаемся на неё: блок
-        // виден только на «Академии», но клавиатурный фокус мог пережить уход
-        if (act === 'acad') {
-            if (typeof currentTab === 'undefined' || currentTab !== 'rebalance') {
-                if (window.switchTab) window.switchTab('rebalance');
-            }
-            if (window.rbxAcademyOpen) window.rbxAcademyOpen();
-            return;
+        else if (act === 'settings') toggleSettings();
+        else if (act === 'lesson') openLesson(key);
+        else if (act === 'acad-off') {
+            setPref('acad', 'off');
+            focusOn(document.querySelector('#sbxNav [data-n="academy"]'));
         }
-        if (act === 'sub') { if (window.sbNavSub) window.sbNavSub(key, e); return; }
-        // тип портфеля: вкладка могла быть не «Расчёт» (пришли с /portfolio)
-        if (act === 'cxmode') {
-            if (typeof currentTab === 'undefined' || currentTab !== 'calc') {
-                if (window.switchTab) window.switchTab('calc');
-            }
-            if (window.cxSetMode) window.cxSetMode(key);
-            return;
-        }
-        // тест риск-профиля живёт внутри карточки «Стратегия» режима mix
-        if (act === 'cxquiz') {
-            if (typeof currentTab === 'undefined' || currentTab !== 'calc') {
-                if (window.switchTab) window.switchTab('calc');
-            }
-            if (window.cxSetMode) window.cxSetMode('mix');
-            setTimeout(function () { if (window.r5OpenQuiz) window.r5OpenQuiz(); }, 140);
-            return;
-        }
-        // ШЕСТЕРЁНКА «НАСТРОЕК» — ПЕРЕКЛЮЧАТЕЛЬ, А НЕ ОДНОСТОРОННЯЯ ДВЕРЬ
-        // (доведение 2026-08-04). Кнопка помечается активной (footSync ставит
-        // .on), а повторный клик по подсвеченной кнопке не делал ничего:
-        // pfxGoTab выходит сразу, если подвкладка уже текущая. Возвращаемся
-        // туда, откуда пришли: настройки — единственная подвкладка без своей
-        // строки в колонке, и уйти из них было нечем, кроме соседнего раздела.
-        if (act === 'pfx' && key === 'settings') {
-            var eff = '';
-            try { eff = (window.PF && PF.pfxEffTab) ? PF.pfxEffTab() : ''; } catch (e) { eff = ''; }
-            if (eff === 'settings') {
-                var back = settingsBack || 'overview';
-                settingsBack = '';
-                goPf(function () { if (window.pfxGoTab) window.pfxGoTab(back); });
-            } else {
-                settingsBack = eff;
-                goPf(function () { if (window.pfxGoTab) window.pfxGoTab('settings'); });
-            }
-            return;
-        }
-        if (act === 'pfx') { goPf(function () { if (window.pfxGoTab) window.pfxGoTab(key); }); return; }
-        if (act === 'trading') { goPf(function () { if (window.pfxGoTrading) window.pfxGoTrading(); }); return; }
-        if (act === 'pf') { goPf(function () { if (window.pfxOpenPf) window.pfxOpenPf(key); }); return; }
-        // скрыть/вернуть портфель прямо из колонки. Строка НЕ пропадает (скрытый
-        // портфель остаётся приглушённым пунктом, cls 'dim'), поэтому вернуть его
-        // можно тем же кликом — искать меню «Видимость» в шапке не надо.
-        // pfToggleHidden сам перерисовывает вкладку, но колонку освежаем явно:
-        // на чужой вкладке (виджеты «Портфелей» живут везде) её ре-рендер не позовут.
-        if (act === 'pf-hide') {
-            if (window.pfToggleHidden) window.pfToggleHidden(key, e);
-            sbCtxSync();
-            return;
-        }
-        if (act === 'pf-close') { if (window.pfxClosePfTab) window.pfxClosePfTab(key, e); return; }
-        if (act === 'pf-new') { if (window.pfAddPortfolio) window.pfAddPortfolio(); return; }
-    }
-    function onKey(e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        var t = e.target;
-        if (!t || !t.closest || !t.closest('#sbCtx')) return;
-        if (t.classList && t.classList.contains('sbc-x')) { onClick(e); }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        var host = document.getElementById('sbCtx');
-        if (host) {
-            host.addEventListener('click', onClick);
-            host.addEventListener('keydown', onKey);
-        }
-        // подвал теперь снаружи блока — его слот слушаем отдельно (кнопка
-        // схлопывания в разметке идёт своим onclick и до onClick не доходит:
-        // у неё нет data-act)
-        var foot = document.getElementById('sbRailFoot');
-        if (foot) foot.addEventListener('click', onClick);
-        // Первый уровень теперь тоже наш: строки подвкладок ходят по data-act,
-        // как ходили вторым уровнем. Ссылки настоящих вкладок идут своим onclick
-        // из разметки и до onClick не доходят — у них нет data-act.
-        var nav = document.getElementById('sbNav');
-        if (nav) nav.addEventListener('click', onClick);
-        sbCtxSync();
-    });
-    // ширина рейки меняется вместе с колонкой — пересобираем на кроссинге брейкпоинта
-    if (MQ.addEventListener) MQ.addEventListener('change', sbCtxSync);
-    else if (MQ.addListener) MQ.addListener(sbCtxSync);
-    // ВХОД И ВЫХОД МЕНЯЮТ СОСТАВ ПЕРВОГО УРОВНЯ. Гость видит четыре пункта,
-    // вошедший — семь; без подписки на onChange список остался бы гостевым до
-    // первой смены вкладки, то есть сразу после входа человек не увидел бы своих
-    // портфелей в навигации.
-    try {
-        if (window.supa && window.supa.onChange) window.supa.onChange(function () {
-            flatSync();
-            userSync();   // вход/выход меняют и имя с ролью в подвале
+        var side = $('sideBar'), tabs = $('pgTabs');
+        side.addEventListener('click', onClick);
+        if (tabs) tabs.addEventListener('click', onClick);
+        side.addEventListener('pointerover', function (e) {
+            if (e.pointerType === 'touch') return;
+            var el = e.target.closest('[data-tk]');
+            // подпись строки уже на экране, поэтому в колонке подсказка не спешит
+            armTip(el, el && el.classList.contains('sbx-pf') && !document.body.classList.contains('sb-rail') ? 450 : 120);
         });
-    } catch (e) {}
-    // Свой тик бейджа. На «Портфелях» его пересобирает рендер, но на остальных
-    // вкладках сайдбар — единственный, кто вообще спрашивает цены: без тика
-    // метка дрейфа замерла бы на числе, посчитанном при заходе на вкладку.
-    setInterval(function () {
-        if (!wide() || document.hidden) return;
-        badgeTick();
-    }, 60000);
+        side.addEventListener('pointerleave', hideTip);
+        side.addEventListener('focusin', function (e) {
+            var el = e.target.closest('[data-tk]');
+            if (el && el.matches(':focus-visible') && !el.classList.contains('nofv')) armTip(el, 300);
+        });
+        side.addEventListener('focusout', hideTip);
+        $('sbxNav').addEventListener('scroll', function () { hideTip(); edge(); }, { passive: true });
+        // высота меняется не только окном: догрузились шрифты, сменился подвал
+        if (window.ResizeObserver) new ResizeObserver(fit).observe($('sbxNav'));
+        TIPS.fold = { t: 'Свернуть', l: [CTRL + 'B'] };
+        TIPS.mark = { t: 'Обновить страницу', l: [] };
+        TIPS.find = { t: 'Поиск', l: [CTRL + 'K'] };
+        TIPS.gear = { t: 'Настройки портфелей', l: [] };
+        $('sbCmdKey').textContent = CTRL + 'K';
+        // подписываемся здесь: клиент облака (js/supabase-client.js) грузится позже нас
+        if (window.supa && window.supa.onChange) window.supa.onChange(sync);
+        sync();
+    });
+    // марка меняет роль вместе с шириной колонки (updateCollapseLabel, js/sidebar.js)
+    window.sbMarkTip = function (rail) {
+        TIPS.mark = rail ? { t: 'Развернуть', l: [CTRL + 'B'] } : { t: 'Обновить страницу', l: [] };
+    };
+    if (MQ.addEventListener) MQ.addEventListener('change', sync);
+    else if (MQ.addListener) MQ.addListener(sync);
+    window.addEventListener('resize', fit);
+    // экраны «Расчёта» переключают и со страницы (js/calc-r9.js, js/calc-mode.js):
+    // признак у них — класс на body
+    var calcAt = '';
+    new MutationObserver(function () {
+        var b = document.body.classList, at = b.contains('cx9-quiz') + '|' + b.contains('cxm-monthly');
+        if (at !== calcAt) { calcAt = at; sync(); }
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    // цены и доли надо освежать и там, где «Портфели» не открыты
+    setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
 })();

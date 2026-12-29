@@ -477,9 +477,7 @@
 @media (max-width: 1023px) {
     #rebalancePanelContent { display: flex; flex-direction: column; gap: 14px; }
 
-    /* витрина: имя → абзац → действия своей строкой во всю ширину.
-       Второго уровня сайдбара на мобиле нет, поэтому кнопка «Академия»
-       здесь ЖИВА (её прячет только body.sb-ctx — см. rebalance-r6.css). */
+    /* витрина: имя → абзац → действия своей строкой во всю ширину */
     .rbx-top { flex-wrap: wrap; gap: 12px; padding: 2px 2px 13px; }
     .rbx-top-title { font-size: 21px; }
     .rbx-top-lead { max-width: none; }

@@ -71,7 +71,9 @@ function renderSearchResults(query) {
         return;
     }
 
-    _searchResults = (typeof searchAssets === 'function') ? searchAssets(query).slice(0, 8) : [];
+    // на компьютере строка ищет ещё разделы, портфели и действия (js/sidebar-ctx.js)
+    const nav = (typeof window.sbFind === 'function') ? window.sbFind(query) : [];
+    _searchResults = nav.concat((typeof searchAssets === 'function') ? searchAssets(query).slice(0, 8 - nav.length) : []);
     _searchActive = _searchResults.length ? 0 : -1;
     box.classList.add('show');
 
@@ -83,7 +85,15 @@ function renderSearchResults(query) {
 
     const STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><polygon points="12 3 14.85 8.78 21.23 9.71 16.61 14.21 17.7 20.56 12 17.56 6.3 20.56 7.39 14.21 2.77 9.71 9.15 8.78 12 3"/></svg>';
 
+    const e = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     let html = _searchResults.map((r, i) => {
+        if (r.nav) {
+            return '<div class="search-res-item nav' + (i === _searchActive ? ' active' : '') +
+                '" data-idx="' + i + '" onmouseenter="setSearchActive(' + i + ')" onclick="chooseSearchResult(' + i + ')">' +
+                '<div class="search-res-badge nav">' + r.ic + '</div>' +
+                '<div class="search-res-main"><div class="search-res-ticker">' + e(r.t) + '</div></div>' +
+                '<div class="search-res-type">' + e(r.n) + '</div></div>';
+        }
         const isBond = r.type === 'Облигация';
         const badge = (r.t || '').slice(0, 4).toUpperCase();
         const fav = searchItemFav(r);
@@ -144,6 +154,7 @@ function chooseSearchResult(i) {
     const item = _searchResults[i];
     if (!item) return;
     closeTopSearch();
+    if (item.nav) { item.run(); return; }
 
     if (item.type === 'Облигация') {
         // Боковая панель об облигации
@@ -229,9 +240,11 @@ if (!window._searchHotkeyBound) {
     window._searchHotkeyBound = true;
     document.addEventListener('keydown', function (e) {
         if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-        const k = (e.key || '').toLowerCase();
-        if (k !== 't' && k !== 'k') return;
+        // по клавише, а не по букве: в русской раскладке K даёт «л», T — «е»
+        if (e.code !== 'KeyT' && e.code !== 'KeyK') return;
         e.preventDefault();
+        // колонка на экране — открываем её поле, а не палитру в углу
+        if (window.sbShown && window.sbShown()) { window.sbSearchToggle(); return; }
         const overlay = document.getElementById('searchOverlay');
         if (overlay && overlay.classList.contains('open')) closeTopSearch();
         else openTopSearch();

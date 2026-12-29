@@ -38,7 +38,7 @@
         'pf_rebal_params',      // параметры ребаланса (налог/комиссия/период)
         'sl_checked_v1',        // отмеченные строки покупок
         'nw_read_v1',           // прочитанные новости «Новостей по позициям» (Д2, пишет portfolios-widgets.js)
-        'sb_more_v1',           // раскрыт ли хвост «Ещё» во втором уровне сайдбара (js/sidebar-ctx.js)
+        'sb_prefs_v1',          // сайдбар: период доходности, карточка Академии и пройденные разборы (js/sidebar-ctx.js)
         'invest_settings',      // параметры расчёта
         'portfolio_snapshot',   // рассчитанный портфель
         'msolominа_state'       // состояние калькулятора (app-state.js)
@@ -305,6 +305,9 @@
         applying = true;
         WATCH.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
         try { localStorage.removeItem(META_KEY); } catch (e) {}
+        // суммы и доходности портфелей, запомненные сайдбаром (js/sidebar-ctx.js):
+        // в облако не едут, но и на чужих глазах после выхода не остаются
+        try { localStorage.removeItem('sb_pf_v1'); } catch (e) {}
         applying = false;
         pending = {};
         try { history.replaceState(null, '', '/'); } catch (e) {}
