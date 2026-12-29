@@ -10,7 +10,10 @@
     "directory": "public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "html_handling": "none"
+    "html_handling": "none",
+    // Без этого GET /api/yandex/start (обычный переход браузера) отвечал бы
+    // index.html, не доходя до воркера: файла нет → фолбэк SPA.
+    "run_worker_first": ["/api/*"]
   },
   "compatibility_flags": [
     "nodejs_compat"
@@ -19,6 +22,8 @@
   // можно хранить прямо тут. TELEGRAM_BOT_TOKEN и SUPABASE_SERVICE_ROLE_KEY —
   // секреты, задаются один раз командой `wrangler secret put <ИМЯ>`,
   // в этот файл их вписывать НЕЛЬЗЯ (подробности в TELEGRAM_SETUP.md).
+  // То же с парой для Яндекс ID: YANDEX_CLIENT_ID, YANDEX_CLIENT_SECRET
+  // (OAUTH_SETUP.md). Пока их нет, кнопка честно говорит «ещё не подключён».
   "vars": {
     "SUPABASE_URL": "https://vgxtdekeoxlnbihnswct.supabase.co"
   }

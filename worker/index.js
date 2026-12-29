@@ -6,7 +6,12 @@
 // или Telegram WebApp initData) секретным токеном бота и заводит
 // / логинит соответствующего пользователя в Supabase через
 // service_role-ключ (оба секрета живут только тут, на сервере —
-// см. TELEGRAM_SETUP.md).
+// см. TELEGRAM_SETUP.md). Рядом — вход через Яндекс ID (/api/yandex/*,
+// см. OAUTH_SETUP.md). Google сюда не заходит: его умеет сам Supabase.
+//
+// Пути /api/* обязаны попадать в воркер РАНЬШЕ статики (run_worker_first в
+// wrangler.jsonc): /api/yandex/start браузер открывает обычным переходом, а на
+// переход без файла раздача статики сразу отвечает index.html, минуя воркер.
 
 const TG_EMAIL_DOMAIN = 'telegram.mstelegram.local';
 // Окно годности подписи: чем короче, тем меньше времени у перехваченного
@@ -237,6 +242,280 @@ async function handleTelegramAuth(request, env) {
         console.error('[telegram-auth]', e);
         return json({ ok: false, error: 'Ошибка сервера при входе через Telegram' }, 500);
     }
+}
+
+// =============================================
+// /api/yandex/* — вход через Яндекс ID
+// =============================================
+// Supabase Яндекс из коробки не знает, поэтому обмен делаем сами, тем же
+// приёмом, что Telegram: личность подтверждает провайдер, пользователя заводит
+// или находит воркер, браузер получает одноразовый token_hash.
+//
+//   GET  /start    → уводит на oauth.yandex.ru, state кладёт в cookie;
+//   GET  /callback → код → токен → профиль Яндекса → пользователь; результат
+//                    кладёт в HttpOnly-cookie и возвращает на Главную
+//                    (/?login=yandex либо /?login_error=…);
+//   POST /session  → страница забирает token_hash (cookie одноразовая);
+//   POST /link     → вошедший владелец аккаунта подтверждает связку.
+//
+// ПОЧЕМУ НЕ СКЛЕИВАЕМ АККАУНТЫ ПО ПОЧТЕ МОЛЧА. Совпавшая почта ничего не
+// доказывает ни с одной стороны: подтверждение почты в Supabase может быть
+// выключено (SUPABASE_SETUP.md это даже советует для старта), и тогда чужую
+// почту мог занять кто угодно; а у Яндекса бывают неподтверждённые адреса.
+// Поэтому если аккаунт с такой почтой уже есть, просим ОДИН раз войти в него
+// привычным способом — и только тогда записываем yandex_id. Дальше Яндекс
+// открывает его сразу.
+
+const YA_COOKIE_PATH = '/api/yandex';
+const YA_TECH_DOMAIN = 'yandex.mstelegram.local';
+const YA_TIMEOUT_MS = 10000;
+const YA_LINK_TTL_SEC = 900;
+// Почтой Яндекса владеет сам аккаунт Яндекса — такому адресу верим. Любому
+// другому (gmail и т.п.) не верим и заводим аккаунт с техническим адресом,
+// как у Telegram: иначе можно занять чужую почту, а её хозяин, придя через
+// Google, попал бы в чужой аккаунт.
+const YA_OWN_MAIL = /^[^\s@]+@(ya\.ru|narod\.ru|yandex\.(ru|com|by|kz|ua|uz|az|ee|lt|lv|md|fr|com\.(tr|am|ge)|co\.il))$/;
+
+function yaConfigured(env) {
+    return !!(env.YANDEX_CLIENT_ID && env.YANDEX_CLIENT_SECRET &&
+        env.SUPABASE_SERVICE_ROLE_KEY && env.SUPABASE_URL);
+}
+
+function yaCookie(name, value, maxAge) {
+    return name + '=' + value + '; Path=' + YA_COOKIE_PATH + '; Max-Age=' + maxAge +
+        '; HttpOnly; Secure; SameSite=Lax';
+}
+function readCookie(request, name) {
+    var all = (request.headers.get('Cookie') || '').split(/;\s*/);
+    for (var i = 0; i < all.length; i++) {
+        if (all[i].indexOf(name + '=') === 0) return all[i].slice(name.length + 1);
+    }
+    return '';
+}
+
+function yaRedirect(location, cookies) {
+    var h = new Headers({ Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    (cookies || []).forEach(function (c) { h.append('Set-Cookie', c); });
+    return new Response(null, { status: 302, headers: h });
+}
+function yaJson(body, status, cookies) {
+    var res = json(body, status);
+    (cookies || []).forEach(function (c) { res.headers.append('Set-Cookie', c); });
+    return res;
+}
+
+// Заявка на связку: кто именно подтвердился в Яндексе и для какой почты.
+// Подписана, чтобы страница или расширение не подставили чужой yandex_id.
+function b64url(bytes) {
+    return btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function yaSignLink(env, data) {
+    var body = b64url(enc.encode(JSON.stringify(data)));
+    var mac = bufToHex(await hmacSha256(enc.encode('yandex-link:' + env.YANDEX_CLIENT_SECRET), enc.encode(body)));
+    return body + '.' + mac;
+}
+async function yaReadLink(env, raw) {
+    var dot = raw.lastIndexOf('.');
+    if (dot < 1) return null;
+    var body = raw.slice(0, dot);
+    var mac = bufToHex(await hmacSha256(enc.encode('yandex-link:' + env.YANDEX_CLIENT_SECRET), enc.encode(body)));
+    if (!safeEqual(mac, raw.slice(dot + 1))) return null;
+    try {
+        var bin = atob(body.replace(/-/g, '+').replace(/_/g, '/'));
+        var data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })));
+        return data && data.exp > Date.now() / 1000 ? data : null;
+    } catch (e) { return null; }
+}
+
+function handleYandexStart(url, env) {
+    if (!yaConfigured(env)) return yaRedirect('/?login_error=yandex_off');
+    var state = bufToHex(crypto.getRandomValues(new Uint8Array(24)));
+    var to = new URL('https://oauth.yandex.ru/authorize');
+    to.searchParams.set('response_type', 'code');
+    to.searchParams.set('client_id', env.YANDEX_CLIENT_ID);
+    to.searchParams.set('redirect_uri', url.origin + '/api/yandex/callback');
+    to.searchParams.set('state', state);
+    return yaRedirect(to.toString(), [yaCookie('ms_ya_state', state, 600)]);
+}
+
+// Код → токен → данные человека. Токен Яндекса нигде не сохраняем.
+async function yaFetchUser(env, url, code) {
+    var tokenRes = await fetch('https://oauth.yandex.ru/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            code: code,
+            client_id: env.YANDEX_CLIENT_ID,
+            client_secret: env.YANDEX_CLIENT_SECRET,
+            redirect_uri: url.origin + '/api/yandex/callback'
+        }).toString(),
+        signal: AbortSignal.timeout(YA_TIMEOUT_MS)
+    });
+    if (!tokenRes.ok) throw new Error('yandex_token_' + tokenRes.status);
+    var token = (await tokenRes.json()).access_token;
+    if (!token) throw new Error('yandex_no_token');
+
+    var infoRes = await fetch('https://login.yandex.ru/info?format=json', {
+        headers: { Authorization: 'OAuth ' + token },
+        signal: AbortSignal.timeout(YA_TIMEOUT_MS)
+    });
+    if (!infoRes.ok) throw new Error('yandex_info_' + infoRes.status);
+    var info = await infoRes.json();
+    if (!info || !/^\d{1,30}$/.test(String(info.id || ''))) throw new Error('yandex_no_id');
+    return {
+        id: String(info.id),
+        email: String(info.default_email || '').trim().toLowerCase(),
+        name: String(info.first_name || info.real_name || info.display_name || info.login || '').trim().slice(0, 80),
+        avatar: (!info.is_avatar_empty && /^[\w\/-]{1,100}$/.test(String(info.default_avatar_id || '')))
+            ? 'https://avatars.yandex.net/get-yapic/' + info.default_avatar_id + '/islands-200' : null
+    };
+}
+
+function svcHeaders(env) {
+    return {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY,
+        'Content-Type': 'application/json'
+    };
+}
+
+// Записать yandex_id в профиль. Успех — только если строка правда обновилась:
+// связка обязана либо появиться, либо громко упасть. Аккаунт, уже связанный с
+// ДРУГИМ Яндексом, не перезаписываем.
+async function yaSetId(env, headers, userId, yandexId) {
+    var res = await fetch(env.SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(userId) +
+        '&or=(yandex_id.is.null,yandex_id.eq.' + encodeURIComponent(yandexId) + ')', {
+        method: 'PATCH',
+        headers: Object.assign({ Prefer: 'return=representation' }, headers),
+        body: JSON.stringify({ yandex_id: yandexId })
+    });
+    var rows = res.ok ? await res.json() : [];
+    return rows.length === 1;
+}
+
+// → { token_hash } — вход готов; { link: { id, email } } — нужна связка
+async function findOrCreateYandexUser(env, ya) {
+    var headers = svcHeaders(env), rest = env.SUPABASE_URL + '/rest/v1/profiles?';
+
+    // Уже связан. Ошибка здесь (например, схема не обновлена и колонки нет) —
+    // стоп, а не «не нашли»: иначе на каждый вход заводился бы новый аккаунт.
+    var byId = await fetch(rest + 'select=id,email&yandex_id=eq.' + encodeURIComponent(ya.id), { headers: headers });
+    if (!byId.ok) throw new Error('profiles_yandex_id: ' + byId.status + ' ' + await byId.text());
+    var known = await byId.json();
+    if (known.length) return generateMagicLink(env, headers, known[0].email);
+
+    var tech = 'ya' + ya.id + '@' + YA_TECH_DOMAIN;
+    var lookup = [tech].concat(ya.email ? [ya.email] : []);
+    for (var i = 0; i < lookup.length; i++) {
+        var res = await fetch(rest + 'select=id,email&email=eq.' + encodeURIComponent(lookup[i]), { headers: headers });
+        if (!res.ok) throw new Error('profiles_email: ' + res.status);
+        var row = (await res.json())[0];
+        if (!row) continue;
+        // Аккаунт завели мы же из этого самого Яндекса, но связка не записалась
+        // (оборвалась сеть). app_metadata пишет только сервер — ей можно верить.
+        var uRes = await fetch(env.SUPABASE_URL + '/auth/v1/admin/users/' + encodeURIComponent(row.id), { headers: headers });
+        var user = uRes.ok ? await uRes.json() : null;
+        if (user && user.app_metadata && String(user.app_metadata.yandex_id || '') === ya.id) {
+            if (!await yaSetId(env, headers, row.id, ya.id)) throw new Error('yandex_id_not_saved');
+            return generateMagicLink(env, headers, row.email);
+        }
+        return { link: { id: ya.id, email: row.email } };
+    }
+
+    var email = YA_OWN_MAIL.test(ya.email) ? ya.email : tech;
+    var created = await fetch(env.SUPABASE_URL + '/auth/v1/admin/users', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({
+            email: email,
+            email_confirm: true,
+            user_metadata: { name: ya.name || 'Инвестор', provider: 'yandex', avatar_url: ya.avatar },
+            app_metadata: { yandex_id: ya.id }
+        })
+    });
+    if (!created.ok) throw new Error('create_user_failed: ' + await created.text());
+    var newUser = await created.json();
+    if (!await yaSetId(env, headers, newUser.id, ya.id)) throw new Error('yandex_id_not_saved');
+    return generateMagicLink(env, headers, email);
+}
+
+async function handleYandexCallback(request, url, env) {
+    var drop = yaCookie('ms_ya_state', '', 0);
+    if (!yaConfigured(env)) return yaRedirect('/?login_error=yandex_off', [drop]);
+
+    // state сверяем ДО всего остального, в том числе до чтения error
+    var state = readCookie(request, 'ms_ya_state');
+    if (!state || !safeEqual(state, url.searchParams.get('state') || '')) {
+        return yaRedirect('/?login_error=yandex_expired', [drop]);
+    }
+    if (url.searchParams.get('error')) return yaRedirect('/?login_error=yandex_denied', [drop]);
+    var code = url.searchParams.get('code') || '';
+    if (!code) return yaRedirect('/?login_error=yandex_failed', [drop]);
+
+    try {
+        var got = await findOrCreateYandexUser(env, await yaFetchUser(env, url, code));
+        if (got.link) {
+            var claim = await yaSignLink(env, {
+                id: got.link.id, email: got.link.email, exp: Math.floor(Date.now() / 1000) + YA_LINK_TTL_SEC
+            });
+            return yaRedirect('/?login=yandex', [drop, yaCookie('ms_ya_link', claim, YA_LINK_TTL_SEC)]);
+        }
+        return yaRedirect('/?login=yandex', [drop, yaCookie('ms_ya_login', got.token_hash, 120)]);
+    } catch (e) {
+        console.error('[yandex-auth]', e);
+        return yaRedirect('/?login_error=yandex_failed', [drop]);
+    }
+}
+
+async function handleYandexSession(request, env) {
+    var hash = readCookie(request, 'ms_ya_login');
+    if (/^[\w-]{16,200}$/.test(hash)) {
+        return yaJson({ ok: true, token_hash: hash }, 200, [yaCookie('ms_ya_login', '', 0)]);
+    }
+    var raw = readCookie(request, 'ms_ya_link');
+    var claim = raw && yaConfigured(env) ? await yaReadLink(env, raw) : null;
+    if (claim) return yaJson({ ok: true, link: true, email: claim.email });
+    return yaJson({ ok: false, error: 'Вход не завершился. Попробуйте ещё раз.' }, 400);
+}
+
+async function handleYandexLink(request, env) {
+    var drop = yaCookie('ms_ya_link', '', 0);
+    var raw = readCookie(request, 'ms_ya_link');
+    var claim = raw && yaConfigured(env) ? await yaReadLink(env, raw) : null;
+    if (!claim) return yaJson({ ok: false, error: 'Время на связку вышло. Войдите через Яндекс ещё раз.' }, 400, [drop]);
+
+    var auth = request.headers.get('Authorization') || '';
+    if (auth.indexOf('Bearer ') !== 0) return yaJson({ ok: false, error: 'Нужна авторизация' }, 401);
+    try {
+        var uRes = await fetch(env.SUPABASE_URL + '/auth/v1/user', {
+            headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: auth }
+        });
+        var user = uRes.ok ? await uRes.json() : null;
+        if (!user || !user.id) return yaJson({ ok: false, error: 'Сессия не подтверждена' }, 401);
+        // Связываем только с тем аккаунтом, о котором спрашивали: вошёл в
+        // другой — значит передумал, и молчаливая связка была бы сюрпризом.
+        if (String(user.email || '').toLowerCase() !== String(claim.email || '').toLowerCase()) {
+            return yaJson({ ok: false, error: 'other_account' }, 409, [drop]);
+        }
+        if (!await yaSetId(env, svcHeaders(env), user.id, claim.id)) throw new Error('yandex_id_not_saved');
+        return yaJson({ ok: true }, 200, [drop]);
+    } catch (e) {
+        console.error('[yandex-link]', e);
+        return yaJson({ ok: false, error: 'Не удалось связать Яндекс с аккаунтом' }, 500, [drop]);
+    }
+}
+
+function handleYandex(request, url, env) {
+    var step = request.method + ' ' + url.pathname.slice(YA_COOKIE_PATH.length);
+    if (step === 'GET /start') return handleYandexStart(url, env);
+    if (step === 'GET /callback') return handleYandexCallback(request, url, env);
+    if (step === 'POST /session' || step === 'POST /link') {
+        // только со своих страниц (как прокси брокера)
+        if ((request.headers.get('Origin') || '') !== url.origin) return json({ ok: false, error: 'forbidden_origin' }, 403);
+        return step === 'POST /session' ? handleYandexSession(request, env) : handleYandexLink(request, env);
+    }
+    return json({ ok: false, error: 'not_found' }, 404);
 }
 
 // =============================================
@@ -496,6 +775,9 @@ export default {
         var url = new URL(request.url);
         if (url.pathname === '/api/telegram-auth' && request.method === 'POST') {
             return handleTelegramAuth(request, env);
+        }
+        if (url.pathname.indexOf(YA_COOKIE_PATH + '/') === 0) {
+            return handleYandex(request, url, env);
         }
         if (url.pathname === '/api/notify' && request.method === 'POST') {
             return handleNotify(request, env);

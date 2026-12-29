@@ -32,7 +32,28 @@
     /* Контент всегда очищает док (высота дока ~66px + отступ) */
     .tab-panel { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 92px) !important; }
     #calcPane { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 84px); }
-    body.tab-home .tab-panel { padding-bottom: 24px !important; }
+
+    /* Главная: шапка в одну строку (марка, аватар, меню), разделы — в шторке.
+       Живого рельефа на телефоне нет, фоном лежит вертикальный кадр. Экран
+       помещается целиком; листается, только если его поджала клавиатура. */
+    body.tab-home #contentArea { overflow-x: hidden !important; overflow-y: auto !important; }
+    .hl { grid-template-rows: calc(env(safe-area-inset-top, 0px) + 76px) minmax(min-content, 1fr) calc(env(safe-area-inset-bottom, 0px) + 56px); padding: 0 20px; }
+    .hl-head { padding-top: env(safe-area-inset-top, 0px); grid-template-columns: 1fr auto; }
+    .hl-head { gap: 8px; }
+    .hl-logo { gap: 10px; font-size: clamp(16px, 5vw, 23px); }
+    .hl-mark { width: 38px; height: 38px; }
+    .hl-nav { display: none; }
+    .hl .hl-burger { display: grid; margin-right: -10px; }
+    .hl-map { background-image: url('../img/home-scene-m.webp'); }
+    .hl .hl-title { font-size: clamp(42px, 11.6vw, 84px); }
+    .hl-title span { display: block; }
+    .hl-foot { gap: 6px; padding-bottom: env(safe-area-inset-bottom, 0px); font-size: 13px; line-height: 1.25; }
+    .hl .hl-tglink { margin-right: -8px; font-size: 13px; }
+    @media (max-width: 359px) { .hl-foot, .hl .hl-tglink { font-size: 11.5px; } .hl .hl-tglink { margin-right: 0; } }
+    @media (max-height: 760px) {
+        .hl { grid-template-rows: calc(env(safe-area-inset-top, 0px) + 64px) minmax(min-content, 1fr) calc(env(safe-area-inset-bottom, 0px) + 48px); }
+        .hl .hl-lead { font-size: 16px; }
+    }
 
     /* ========================================================
        2. ШАПКА
@@ -375,9 +396,8 @@
     /* Панель уведомлений (звоночек) — так же во всю ширину */
     #nfPanel { top: 58px; right: 8px; left: 8px; width: auto; max-width: none; }
 
-    /* Заглушка вкладки — «Главная один в один»: сетка .hg-cover внутри
-       уже складывается в столбик правилами home-register.css; здесь только
-       поля сцены и оверлей мобильной заглушки (учёт дока-навигации) */
+    /* Заглушка вкладки: сетка .hg-cover внутри складывается в столбик
+       правилами tab-gates.css; здесь только поля сцены и оверлей мобильной заглушки (учёт дока-навигации) */
     .gx-cover { border-radius: 18px; }
     .gx-cover .hg-cover { padding: 26px 18px 34px; }
     .gx-cover .hc-title { font-size: 30px; }

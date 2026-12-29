@@ -514,12 +514,6 @@ body.adm-modal-open { overflow: hidden; }
 body.dark-mode #profileHub .ph-pill.cloud { background: rgba(75, 227, 160, 0.14); color: #4be3a0; border-color: rgba(75, 227, 160, 0.32); }
 body.dark-mode #profileHub .ph-pill.cloud i { background: #4be3a0; }
 
-/* кнопка формы на Главной: занятое состояние + зелёная заметка */
-.hr-submit.is-busy { opacity: 0.75; pointer-events: none; }
-.hr-error.ok { background: rgba(16, 185, 129, 0.1); color: #047857; }
-.hr-forgot { text-align: right; margin: -4px 0 2px; }
-.hr-forgot .hr-link { font-size: 12px; }
-
 /* ===== ТЁМНАЯ ТЕМА ===== */
 body.dark-mode .adm-seg { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.08); }
 body.dark-mode .adm-seg-btn { color: #9fb1c6; }

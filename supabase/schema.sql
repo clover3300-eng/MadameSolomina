@@ -49,6 +49,15 @@ alter table public.profiles add column if not exists tg_photo_url text;
 create unique index if not exists profiles_telegram_id_uidx
     on public.profiles (telegram_id) where telegram_id is not null;
 
+-- Вход через Яндекс ID (2026-12, OAUTH_SETUP.md). Пишет колонку ТОЛЬКО сервер
+-- (worker/index.js, service_role); из браузера её не сменить никому, даже
+-- админу — см. guard_profile_update(): вписав чужой yandex_id, можно было бы
+-- перехватывать чужие входы.
+alter table public.profiles add column if not exists yandex_id text;
+
+create unique index if not exists profiles_yandex_id_uidx
+    on public.profiles (yandex_id) where yandex_id is not null;
+
 comment on table public.profiles is 'Профили пользователей: роль, бан, последняя активность';
 
 
@@ -183,7 +192,8 @@ create trigger on_auth_user_email_updated
 --   · нельзя снять роль ПОСЛЕДНЕГО владельца/админа (сервис не осиротеет);
 --   · telegram_id меняется ТОЛЬКО через link_telegram()/unlink_telegram()
 --     (иначе любой пользователь мог бы вписать себе чужой telegram_id
---     и перехватывать чужие входы через Telegram).
+--     и перехватывать чужие входы через Telegram);
+--   · yandex_id из браузера не меняется вовсе — его пишет только сервер.
 create or replace function public.guard_profile_update()
 returns trigger
 language plpgsql security definer
@@ -232,6 +242,10 @@ begin
        and coalesce(current_setting('app.telegram_link_verified', true), 'false') <> 'true'
        and not public.is_admin() then
         raise exception 'Telegram можно привязать только через проверенную привязку в личном кабинете';
+    end if;
+
+    if auth.uid() is not null and new.yandex_id is distinct from old.yandex_id then
+        raise exception 'Яндекс ID связывает с аккаунтом только сервер';
     end if;
 
     -- сервис не должен осиротеть: последний владелец (или последний
@@ -290,10 +304,11 @@ create policy profiles_update on public.profiles
     with check (id = auth.uid() or public.is_admin());
 
 -- страховка на случай, если триггер не создал профиль
+-- (yandex_id пишет только сервер — и при вставке тоже)
 drop policy if exists profiles_insert on public.profiles;
 create policy profiles_insert on public.profiles
     for insert to authenticated
-    with check (id = auth.uid());
+    with check (id = auth.uid() and yandex_id is null);
 
 -- --- user_data ---
 drop policy if exists user_data_select on public.user_data;

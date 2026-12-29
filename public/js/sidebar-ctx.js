@@ -451,7 +451,7 @@
                 var pr = window.supa.profile || {};
                 var email = pr.email ||
                     (window.supa.session && window.supa.session.user && window.supa.session.user.email) || '';
-                var tech = email.toLowerCase().indexOf('@telegram.mstelegram.local') !== -1;
+                var tech = /\.mstelegram\.local$/i.test(email);
                 name = pr.name || (!tech && email ? email.split('@')[0] : 'Кабинет');
                 sub = pr.role === 'owner' ? 'owner'
                     : pr.role === 'admin' ? 'admin'

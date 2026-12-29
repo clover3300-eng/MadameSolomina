@@ -57,8 +57,8 @@
         return p || 'home';
     }
 
-    // Тема, в которой ОТКРОЕТСЯ вкладка: Главная — theme_home (дефолт тёмная),
-    // остальные — user_theme (дефолт светлая). Логика одна с core.js, но занавес
+    // Тема, в которой ОТКРОЕТСЯ вкладка: Главная всегда тёмная, остальные —
+    // user_theme (дефолт светлая). Логика одна с core.js, но занавес
     // может подниматься раньше, чем core.js исполнился, — поэтому свой запасной путь.
     function wantDark(tab) {
         if (tab == null) tab = pathTab();
@@ -66,10 +66,7 @@
             if (typeof window._themeWantDark === 'function') return !!window._themeWantDark(tab);
         } catch (e) {}
         try {
-            if (tab === 'home') {
-                var th = localStorage.getItem('theme_home');
-                return th ? th === 'dark' : true;
-            }
+            if (tab === 'home') return true;
             var ut = localStorage.getItem('user_theme');
             return ut ? ut === 'dark' : false;
         } catch (e) {}

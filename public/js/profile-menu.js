@@ -49,10 +49,11 @@
         try { return JSON.parse(localStorage.getItem(key)) || null; } catch (e) { return null; }
     }
     function cloudOn() { return !!(window.supa && window.supa.enabled && window.supa.isAuthed()); }
-    // Технический email аккаунтов, заведённых через Telegram (id<telegram_id>@...,
-    // см. worker/index.js) — в интерфейсе его не показываем, поле остаётся пустым.
+    // Технический email аккаунтов, заведённых через Telegram или Яндекс
+    // (id…@telegram.mstelegram.local, ya…@yandex.mstelegram.local, см.
+    // worker/index.js) — в интерфейсе его не показываем, поле остаётся пустым.
     function isTechEmail(email) {
-        return typeof email === 'string' && email.toLowerCase().indexOf('@telegram.mstelegram.local') !== -1;
+        return typeof email === 'string' && /\.mstelegram\.local$/i.test(email);
     }
     function getProfile() {                                              // null = гость
         if (cloudOn()) {
@@ -837,7 +838,7 @@
     function goRegister() {
         closeHub();
         if (typeof window.switchTab === 'function') window.switchTab('home');
-        if (typeof window.homeAuthMode === 'function') window.homeAuthMode('register');
+        if (typeof window.homeAuthMode === 'function') window.homeAuthMode('all');
     }
 
     // ---------- безопасность (только облако) ----------
