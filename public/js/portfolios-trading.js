@@ -3957,8 +3957,8 @@
     // ---------- мост «Ребаланс» → терминал ----------
     // Движок ребаланса уже посчитал, ЧТО и СКОЛЬКО менять, — но исполнять это
     // приходилось руками, набирая тикеры в поиске заново. Здесь план заряжается
-    // в слоты терминала: продажа в один, покупка в другой.
-    // Тикет только ЗАПОЛНЯЕТСЯ. Ни одна заявка отсюда не уходит — подтверждение
+    // в заявку терминала, строка за строкой.
+    // Заявка только ЗАПОЛНЯЕТСЯ. Ни одна отсюда не уходит — подтверждение
     // остаётся отдельным осознанным действием пользователя.
     // Тикер → инструмент брокера: у ребаланса на руках только тикер, а слоту
     // нужен uid с паспортом. Берём лучшее совпадение тем же ранжированием,
@@ -3974,20 +3974,44 @@
             return (exact[0] || list[0]) || null;
         });
     }
-    // куда класть ногу плана: слот с этой бумагой → свободный → следующий по счёту
-    function slotForPlan(uid, used) {
-        var nums = slotNums();
-        for (var i = 0; i < nums.length; i++) {
-            if (S(nums[i]).uid === uid && used.indexOf(nums[i]) < 0) return nums[i];
-        }
-        for (var j = 0; j < nums.length; j++) {
-            if (!S(nums[j]).uid && used.indexOf(nums[j]) < 0) return nums[j];
-        }
-        var free = nextFreeSlot();
-        if (free && PF.pfdAddTradeSlot) { PF.pfdAddTradeSlot(free, true); return free; }
-        for (var k = 0; k < nums.length; k++) if (used.indexOf(nums[k]) < 0) return nums[k];
-        return nums[0] || 1;
+    // План приходит из ребаланса (продажа и покупка) или с «Рынка» (одна бумага). На
+    // экране терминала бумага одна, поэтому открываем первую строку, а остальные ждут
+    // над заявкой: «Дальше по плану: купить LKOH» (scnPlanInner). Раньше бумаги
+    // ложились в слоты, которых сцена не показывает: тост обещал «LKOH в терминале», а
+    // под кнопкой «Купить» оставалась прежняя бумага (владелец 2026-12-29)
+    var planRest = [];   // {uid, tk, sell, qty в ШТУКАХ, lot}
+    function planTake() {
+        var l = planRest.shift();
+        if (!l) return;
+        if (RP) window.pftScRpExit();
+        loadInstrument(sxSlot(), l.uid, function (s) {
+            var k = Math.floor(l.qty / lotOf(s) + 1e-9);
+            s.side = l.sell ? 'sell' : 'buy'; s.kind = 'limit';
+            // цена, стоп и тейк прежней заявки к плану не относятся; цену подставит рынок
+            s.price = ''; s.pxSeed = true;
+            s.prot = false; s.protSl = s.protTp = s.stopPrice = s.stopLimit = '';
+            // план считает в штуках, заявка — в лотах
+            scnUnit = k ? 'lot' : ''; simpleSum = k ? String(k) : '';
+            scnSweep = null;
+            saveSlots();
+            if (PF.renderNoAnim) PF.renderNoAnim();
+            if (l.qty > 0 && !k) {
+                toast('По плану ' + l.tk + ' — ' + l.qty + ' шт, это меньше лота (' + lotOf(s) + ' шт). Объём выберите сами', true);
+            }
+        });
     }
+    function planSay(l) { return (l.sell ? 'продать ' : 'купить ') + l.tk; }
+    function scnPlanInner() {
+        var l = planRest[0];
+        if (!l || RP) return '';
+        return '<div class="wn info"><span class="ic">' + IC_KINFO + '</span>' +
+            '<span><b>Дальше по плану:</b> ' + esc(planSay(l)) +
+                (l.qty > 0 ? ', ' + l.qty.toLocaleString('ru-RU') + ' шт' : '') + '</span>' +
+            '<u role="button" tabindex="0" onclick="pftScPlanNext()">Открыть</u>' +
+            '<button type="button" class="wn-x" onclick="pftScPlanOff()" title="Убрать план" aria-label="Убрать план">' + svgI(ICP.x, 13, 2) + '</button></div>';
+    }
+    window.pftScPlanNext = planTake;
+    window.pftScPlanOff = function () { planRest = []; scnSet('btScnPlan', ''); };
     // legs: [{ticker, side:'buy'|'sell', qty (в ШТУКАХ)}]; acc — счёт, по которому план
     // считали (портфель-зеркало): терминал переходит на него, иначе продавали бы бумаги,
     // которых на выбранном счёте нет
@@ -4001,9 +4025,8 @@
             acctSet({ id: base.accountId, name: base.accountName, type: base.accountType })) {
             toast('План посчитан по счёту «' + accShort(conn()) + '». Терминал перешёл на него');
         }
-        legs = (legs || []).filter(function (l) { return l && l.ticker; }).slice(0, MAX_SLOTS_SCREEN);
+        legs = (legs || []).filter(function (l) { return l && l.ticker; });
         if (!legs.length) return;
-        var used = [];
         // одна бумага — не «план»: приходим сюда и из строки «Рынок · Акции»,
         // где слово «план» ничего не значит (см. pftBuyTicker)
         var solo = legs.length === 1 ? String(legs[0].ticker).toUpperCase() : '';
@@ -4012,49 +4035,31 @@
             return findByTicker(l.ticker).then(function (i) { return { leg: l, ins: i }; },
                 function () { return { leg: l, ins: null }; });
         })).then(function (res) {
-            var ok = 0, miss = [];
-            var chain = Promise.resolve();
-            res.forEach(function (r) {
-                if (!r.ins) { miss.push(r.leg.ticker); return; }
-                chain = chain.then(function () {
-                    var n = slotForPlan(r.ins.uid, used);
-                    used.push(n);
-                    return fetchMeta(r.ins.uid).then(function (m) {
-                        var s = S(n);
-                        s.uid = r.ins.uid; s.meta = m; clearBook(s);
-                        s.price = ''; s.tape = []; s.max = null; s.searchOpen = false; s.metaStale = false;
-                        s.side = r.leg.side === 'sell' ? 'sell' : 'buy';
-                        // план считает в ШТУКАХ, тикет — в ЛОТАХ
-                        var lot = (m && m.lot) || 1;
-                        s.lots = Math.max(1, Math.floor((+r.leg.qty || 0) / lot));
-                        s.kind = 'limit';
-                        ok++;
-                        saveSlots(); emitSlotChange(n);
-                    }, function () { miss.push(r.leg.ticker); });
-                });
+            var got = res.filter(function (r) { return r.ins; }).map(function (r) {
+                return { uid: r.ins.uid, tk: String(r.ins.ticker || r.leg.ticker).toUpperCase(),
+                    sell: r.leg.side === 'sell', qty: Math.max(0, Math.floor(+r.leg.qty || 0)) };
             });
-            return chain.then(function () {
-                // В терминал уводим, ТОЛЬКО если там что-то появилось. Из «Рынка»
-                // это прыжок через весь сайт: утащить человека от таблицы в пустой
-                // терминал из-за бумаги, которой у брокера нет, — обмен плохой.
-                if (ok) {
-                    // Зовут и с ДРУГОЙ вкладки сайта («Рынок · Акции»), поэтому
-                    // сперва вкладка, потом подвкладка. Гвард обязателен:
-                    // switchTab не проверяет, что вкладка уже открыта, и повторный
-                    // вызов заново перерисовал бы «Портфели» под своим же вызовом.
-                    if (!document.querySelector('#panel-portfolios.active') && window.switchTab) {
-                        window.switchTab('portfolios');
-                    }
-                    if (window.pfxGoTab) window.pfxGoTab('trading');
-                    else if (PF.pfdRerender) PF.pfdRerender();
-                    setTimeout(function () { pollOb(); pollStatus(); pollMaxLots(); }, 100);
-                }
-                if (ok && miss.length) toast('Заряжено ' + ok + ' из ' + res.length + '; не нашлись: ' + miss.join(', '), true);
-                else if (ok) toast(solo
-                    ? solo + ' в терминале: укажите цену и объём — заявка НЕ отправлена'
-                    : 'План в терминале: проверьте цену и объём — заявки НЕ отправлены');
-                else toast(solo ? solo + ' у брокера не нашлась' : 'Ни одну бумагу плана не удалось найти у брокера', true);
-            });
+            var miss = res.filter(function (r) { return !r.ins; }).map(function (r) { return r.leg.ticker; });
+            // В терминал уводим, ТОЛЬКО если там что-то появится. Из «Рынка» это прыжок
+            // через весь сайт: утащить человека от таблицы в пустой терминал из-за
+            // бумаги, которой у брокера нет, — обмен плохой.
+            if (!got.length) {
+                toast(solo ? solo + ' у брокера не нашлась' : 'Ни одну бумагу плана не удалось найти у брокера', true);
+                return;
+            }
+            // Зовут и с ДРУГОЙ вкладки сайта («Рынок · Акции»), поэтому сперва вкладка,
+            // потом подвкладка. Гвард обязателен: switchTab не проверяет, что вкладка
+            // уже открыта, и повторный вызов заново перерисовал бы «Портфели» под
+            // своим же вызовом.
+            if (!document.querySelector('#panel-portfolios.active') && window.switchTab) window.switchTab('portfolios');
+            if (window.pfxGoTab) window.pfxGoTab('trading');
+            else if (PF.pfdRerender) PF.pfdRerender();
+            planRest = got;
+            var say = got.length > 1
+                ? 'План в терминале: сначала ' + got.map(planSay).join(', потом ')
+                : got[0].tk + ' в терминале: ' + (got[0].qty > 0 ? 'проверьте цену и объём' : 'укажите сумму');
+            planTake();
+            toast(say + '. Заявка ещё не отправлена' + (miss.length ? '. Не нашлись: ' + miss.join(', ') : ''), miss.length > 0);
         }).catch(function (e) {
             toast((e && e.message) || 'Не удалось загрузить план в терминал', true);
         });
@@ -4621,14 +4626,14 @@
     function omniCmds() {
         var out = [];
         out.push(candlesOn()
-            ? { ic: '<path d="m3 17 5.5-6 4 3.5L21 6"/>', t: 'Линия вместо свечей', em: 'холст', go: function () { window.pftScMode(0); } }
+            ? { ic: '<path d="m3 17 5.5-6 4 3.5L21 6"/>', t: 'Линия вместо свечей', em: 'вид графика', go: function () { window.pftScMode(0); } }
             : { ic: '<path d="M8 3v4M8 15v6M16 3v6M16 17v4"/><rect x="5.5" y="7" width="5" height="8" rx="1"/><rect x="13.5" y="9" width="5" height="8" rx="1"/>',
-                t: 'Свечи вместо линии', em: 'холст', go: function () { window.pftScMode(1); } });
+                t: 'Свечи вместо линии', em: 'вид графика', go: function () { window.pftScMode(1); } });
         out.push({ ic: sceneNight() ? ICP.sun : ICP.moon, t: sceneNight() ? 'Светлая сцена' : 'Тёмная сцена',
-            em: 'тумблер — и в строке среды', go: function () { window.pftSceneTheme(); } });
+            em: 'кнопка есть и вверху справа', go: function () { window.pftSceneTheme(); } });
         out.push({ ic: ICP.plus, t: 'Новый экран', em: 'свои бумаги и раскладка', go: function () { window.pftScScreenAdd(); } });
         out.push(scnCmpGet().length
-            ? { ic: ICP.cmp, t: 'Убрать сравнение', em: 'снять все линии с холста', go: function () { window.pftScCmpOff(); } }
+            ? { ic: ICP.cmp, t: 'Убрать сравнение', em: 'снять все линии с графика', go: function () { window.pftScCmpOff(); } }
             : { ic: ICP.cmp, t: 'Сравнить с индексом', em: 'IMOEX поверх свечей, до девяти линий',
                 go: function () { window.pftScCmpSet('index', 'IMOEX', 'IMOEX'); } });
         out.push({ ic: ICP.star, t: wlOn() ? 'Скрыть полосу избранного' : 'Полоса избранного',
@@ -5663,13 +5668,24 @@
         }
         return out;
     }
+    var scnOwnWide = false;   // портфель раскрыли руками, хотя рядом плашка
+    window.pftScOwnShow = function () {
+        scnOwnWide = true;
+        scnTicketBits();
+        var sc = document.querySelector('#btScnDeal .n-scr');
+        if (sc) sc.scrollTop = sc.scrollHeight;
+    };
     function scnOwnHtml(n, c, chk) {
         var s = S(n), h = scnOwnInfo(s), ttl = inRp(s) ? 'У вас в реплее' : 'У вас в портфеле';
         // раскрыли «Стоп и тейк» — портфель складывается в строку: кнопка внизу
-        // стоит на месте при любом сочетании карточек
-        if (!chk && scnProtOpen && scnProtOn(s)) {
+        // стоит на месте при любом сочетании карточек. Так же уступает место плашке
+        // (нет связи, спред, план), если экран невысокий
+        var prot = !chk && scnProtOpen && scnProtOn(s);
+        var note = !chk && !prot && window.innerHeight < 940 && !!(scnStaleInner(n) || scnPlanInner() || scnWarnHtml(n));
+        if (!chk && !note) scnOwnWide = false;
+        if (prot || (note && !scnOwnWide)) {
             var ok = scnFits(n, c), q1 = h.qty + (ok ? c.qty : 0);
-            return '<div class="tk-zone n-pos shut"><button type="button" class="n-hd n-fold" onclick="pftScProtFold()" ' +
+            return '<div class="tk-zone n-pos shut"><button type="button" class="n-hd n-fold" onclick="' + (prot ? 'pftScProtFold()' : 'pftScOwnShow()') + '" ' +
                 'aria-expanded="false"><b>' + ttl + '</b><span class="n-fr"><em>' + h.qty.toLocaleString('ru-RU') +
                 (ok ? ' → ' + q1.toLocaleString('ru-RU') : '') + ' шт</em>' + svgI(ICP.down, 14, 2.2) + '</span></button></div>';
         }
@@ -5733,9 +5749,9 @@
         if (!(over > 0)) return '';
         var pct = (sp.pct * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
         // ПРЕДУПРЕЖДЕНИЕ = .wn.warn мокапа: кружок-значок, фраза с жирным числом
-        return '<div class="wn warn"><span class="ic">!</span>' +
-            '<span><b>Спред ' + pct + ' %</b> — по рынку ' + (buy ? 'переплата' : 'недобор') +
-            ' ≈ ' + fmtRub(scnTen(over)) + '. Надёжнее лимитом.</span>' +
+        return '<div class="wn warn"><span class="ic">' + svgI(ICP.warn, 13, 2) + '</span>' +
+            '<span title="Столько потеряет заявка по рынку против лимитной у спреда"><b>Спред ' + pct + ' %:</b> ' +
+            (buy ? 'переплата' : 'недобор') + ' ≈ ' + fmtRub(scnTen(over)) + '</span>' +
             '<u role="button" tabindex="0" onclick="pftScLimit(' + lim.toFixed(6) + ')">Лимитка ' + fmtPx(lim, s) + ' ₽</u></div>';
     }
     window.pftScLimit = function (px) {
@@ -5918,6 +5934,7 @@
             // в реплее типов нет: сделка проходит сразу по цене плёнки
             (inRp(s) ? '' : '<div class="tk-types" id="btScnTypes">' + scnTypesHtml(n) + '</div>') +
             '<div class="tk-warnw" id="btScnStale">' + scnStaleInner(n) + '</div>' +
+            '<div class="tk-warnw" id="btScnPlan">' + scnPlanInner() + '</div>' +
             '<div class="tk-zone">' + scnPriceInner(n) + '</div>' +
             '<div class="tk-zone" id="btScnFld">' + scnAmountInner(n) + '</div>' +
             '<div class="tk-sumw" id="btScnSum">' + scnSumHtml(n) + '</div>' +
@@ -7000,7 +7017,7 @@
             if (d && d !== 'busy' && d !== 'err') {
                 var up = d.d >= 0;
                 right = '<em class="' + (up ? 'pos' : 'neg') + '">' + (up ? '+' : '−') +
-                    Math.abs(d.d).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '%</em>';
+                    Math.abs(d.d).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' %</em>';
             } else if (d === 'err') right = '<em>—</em>';
             // СТРОКА МОКАПА (.wl-i) — одноэтажная, РОВНО как в «Расчёте»
             // (владелец 2026-07-31): тикер и дневная дельта; цена и имя
@@ -7190,6 +7207,10 @@
     //   lv, at    уровни справа и их места в текущем кадре; drag — линия в руке
     var K = { chart: null, host: null, uid: '', iv: '', per: '', gen: 0, last: null, from: 0, wait: 0,
         gap: 90, home: 1, touched: 0, lv: [], cmpLv: [], at: {}, els: {}, rev: 0, n: 0 };
+    // Цена от тысячи рублей: ширину плашки на оси движок меряет без пробела между
+    // разрядами, и «6 842,50» вылезала на свечи. Добавляем этот пробел сами
+    function scnKWide() { return sxPrice(S(sxSlot())) >= 1000; }
+    function scnKStyleKey() { return (sceneNight() ? 'n' : 'd') + (candlesOn() ? 'c' : 'l') + (scnKWide() ? 'w' : ''); }
     // стили движка — от ТОКЕНОВ СЦЕНЫ (не темы сайта): рост — заливка,
     // падение — полый контур (candle_down_stroke), два носителя смысла
     function scnKStyles() {
@@ -7236,7 +7257,7 @@
             xAxis: { axisLine: { color: line }, tickLine: { show: false }, tickText: axis },
             // ось цены — слева: правый край занят плашками и тикетом
             yAxis: { show: true, axisLine: { color: line }, tickLine: { show: false },
-                tickText: Object.assign({ marginStart: 2, marginEnd: 10 }, axis) },
+                tickText: Object.assign({ marginStart: scnKWide() ? 13 : 2, marginEnd: 10 }, axis) },
             separator: { color: line },
             // цену курсора на оси пишет движок (слева), на другом краю — scnKCross.
             // Линии пунктиром полутоном (владелец 2026-07-23: сплошные мешали читать)
@@ -7437,7 +7458,7 @@
         if (K.chart && K.host.parentNode !== mount) scnKMove(mount);
         if (K.chart) {
             // тема и «Линия/Свечи» меняют стили — но не каждый тик: setStyles дорог
-            var sk = (sceneNight() ? 'n' : 'd') + (candlesOn() ? 'c' : 'l');
+            var sk = scnKStyleKey();
             if (K.styleKey !== sk) {
                 K.styleKey = sk;
                 try { K.chart.setStyles(scnKStyles()); } catch (e) {}
@@ -7480,7 +7501,7 @@
         if (!chart) { host.remove(); return; }
         if (PF.pfcZoomFix) PF.pfcZoomFix(chart);
         K.chart = chart; K.host = host;
-        K.styleKey = (sceneNight() ? 'n' : 'd') + (candlesOn() ? 'c' : 'l');
+        K.styleKey = scnKStyleKey();
         try { chart.overrideYAxis({ paneId: 'candle_pane', createRange: scnKRange, createTicks: scnKTicksY }); } catch (e) {}
         try { chart.overrideXAxis({ createTicks: scnKTicksX }); } catch (e) {}
         chart.setDataLoader(scnKLoader());
@@ -8617,13 +8638,24 @@
     // «показать»: открытую вкладку не закрывает. id — чью строку подсветить
     window.pftScDeckShow = function (k, id) {
         if (!stageObj().layers.deck || dockTab !== k) window.pftScDeck(k);
-        var box = dq('btScnDkB'), row = id && box && Array.prototype.filter.call(box.querySelectorAll('tr[data-id]'), function (r) {
-            return r.getAttribute('data-id') === id;
-        })[0];
-        if (!row) return;
-        row.classList.add('fl');
-        try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        dockHit = id ? { id: id, at: Date.now() } : null;
+        var row = dockFlash();
+        if (row) try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
     };
+    // Подсветка живёт 1,6 с, а список за это время могут перерисовать котировки: помним,
+    // чья строка и с какого мига, и продолжаем с того же места
+    var dockHit = null;
+    function dockFlash() {
+        var box = dq('btScnDkB'), ago = dockHit ? Date.now() - dockHit.at : 1600, hit = null;
+        if (!box || ago >= 1600) return null;
+        Array.prototype.forEach.call(box.querySelectorAll('tr[data-id]'), function (r) {
+            var on = r.getAttribute('data-id') === dockHit.id;
+            if (on) hit = r;
+            if (on && !r.classList.contains('fl')) r.style.setProperty('--ago', -ago + 'ms');
+            r.classList.toggle('fl', on);
+        });
+        return hit;
+    }
     window.pftScDockTab = function (k) {
         dockTab = k;
         if (k === 'hist') loadHist();   // тяжёлый метод — только по требованию
@@ -8659,6 +8691,7 @@
         });
         if (b.getAttribute('data-k') !== dockTab) { b.setAttribute('data-k', dockTab); b.scrollTop = 0; }
         scnSet('btScnDkB', dockBodyHtml());
+        dockFlash();
     }
     function dockCount(k) {
         return k === 'orders' ? T.orders.length + T.stops.length : k === 'pos' ? (T.port.list || []).length
@@ -9127,7 +9160,7 @@
         return '<div class="wn info" title="Уже отправленные заявки живут на бирже и не зависят ' +
             'от вашей связи — их статус обновится при восстановлении. Ничего не отменяется молча.">' +
             '<span class="ic">' + IC_KINFO + '</span>' +
-            '<span><b>Данные не свежие.</b> Показываем последние известные — им ' + ageTxt(l.ageMs) + '.</span></div>';
+            '<span><b>Данные не свежие:</b> цены ' + ageTxt(l.ageMs) + ' назад</span></div>';
     }
     // Тик заявки: правим числа, а поля ввода НИКОГДА не пересобираем — каретка и
     // фокус переживают любые котировки

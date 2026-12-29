@@ -2095,7 +2095,7 @@
 /* предупреждения — тот же .wn, что у мастера и подтверждений */
 #btScene .wn { display:flex;align-items:flex-start;gap:11px;border-radius:12px;padding:12px 14px;font-size:12px;
     line-height:1.5;margin-top:12px }
-#btScene .wn .ic { flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px }
+#btScene .wn .ic { flex:none;width:22px;height:22px;margin:-2px 0;border-radius:50%;display:grid;place-items:center;font-size:12px }
 #btScene .wn .ic svg { width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round }
 #btScene .wn b { font-weight:700 }
 #btScene .wn.warn { background:color-mix(in srgb,var(--amb) 11%,transparent);color:var(--mut) }
@@ -2135,6 +2135,13 @@
 #btScene .tk-go:not(.dis) { cursor: pointer; border: 0; width: 100%; font-family: var(--font-ui); }
 #btScene .tk-go.dis { border: 0; width: 100%; font-family: var(--font-ui); cursor: default; }
 #btScene .wn u { margin-left: auto; text-decoration: none; font-weight: 700; color: var(--acc); white-space: nowrap; cursor: pointer; }
+#btScene .wn .wn-x {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -2px -6px -2px -4px; padding: 0;
+    border: 0; border-radius: 6px; background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .wn .wn-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .tkt-sub-deal .wn { padding: 9px 13px; }
+#btScene .wn.warn b, #btScene .wn.warn .ic { color: var(--at); }
 #btScene .tk-cap b { font-family: var(--font-num); font-weight: 700; color: var(--mut); }
 /* подпись под ячейкой стопа: в мокапе инлайном text-align:left;margin-top:6px */
 #btScene .tk-cap-l { text-align: left; margin-top: 6px; }
@@ -2404,7 +2411,7 @@
    плотной плитой */
 #btScene { --pop: #ffffff; }
 #btScene.night { --pop: #151d29; }
-#btScene .cf2, #btScene .cf3, #btScene .bts-menu, #btScene .bellpop { background: var(--pop); }
+#btScene .cf2, #btScene .cf3, #btScene .bts-menu, #btScene .bellpop, #btScene .pal, #btScene .rp-done, #btScene .rp-flash { background: var(--pop); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    ЗАЯВКА ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
@@ -2529,7 +2536,7 @@
 #btScene .n-prz.on .n-fold svg { transform: rotate(180deg); }
 #btScene .n-prz.on .n-fr em { display: none; }
 #btScene .n-prw { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
-#btScene .n-prc { min-width: 0; padding: 6px 14px 9px; display: flex; flex-direction: column; justify-content: space-evenly; }
+#btScene .n-prc { min-width: 0; padding: 5px 14px 8px; display: flex; flex-direction: column; justify-content: space-evenly; }
 #btScene .n-prc + .n-prc { border-left: 1px solid var(--hair); }
 #btScene .n-prh { height: 17px; overflow: hidden; display: flex; justify-content: space-between; font: 500 13px/16px var(--font-ui); color: var(--mut); }
 #btScene .n-prh em { font: 600 12.5px/16px var(--font-num); font-style: normal; }
@@ -2689,11 +2696,13 @@
    место на любом экране. Тесно — слова уступают значкам, имя сокращается последним */
 #btScene .bts-hero { container-type: inline-size; }
 #btScene .ih { align-items: center; min-height: 30px; }
-#btScene .ih-nm { min-width: 0; }
+/* имени — хотя бы 130px: не хватает их рядом с кнопками — кнопки уходят на свою строку */
+#btScene .ih { flex-wrap: wrap; row-gap: 8px; }
+#btScene .ih-nm { flex: 1 1 130px; min-width: 0; }
 #btScene .ih h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #btScene .ih-fav { flex: none; display: grid; place-items: center; }
 #btScene .ih-fav.on svg { fill: currentColor; }
-#btScene .ih-r { flex: none; gap: 5px; flex-wrap: nowrap; }
+#btScene .ih-r { flex: none; margin-left: 0; gap: 5px; flex-wrap: nowrap; }
 #btScene .ih-per span { font-size: 12px; padding: 3px 7px; }
 #btScene .ih-ind { font-size: 12px; padding: 5px 9px; white-space: nowrap; line-height: 18px; }
 #btScene .ih-ind i { font-size: 11px; line-height: 15px; }
@@ -2705,21 +2714,29 @@
     #btScene .ih-ind .ic { display: block; }
     #btScene .ih-per span { padding: 3px 5px; }
 }
-@container (max-width: 560px) {
-    #btScene .ih { flex-wrap: wrap; }
-    #btScene .ih-r { margin-left: 0; }
+@container (max-width: 470px) {
+    #btScene .ih-r { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
 }
 /* цена и рядом с ней — легенда сравнения: на самом графике она закрывала свечи */
 #btScene .ih-px { display: flex; align-items: flex-end; gap: 16px; margin-top: 12px; }
 #btScene .ih-px .price-row { flex: none; margin-top: 0; }
+@container (max-width: 560px) {
+    #btScene .price-big { font-size: 40px; }
+    #btScene .ih-px, #btScene .ih-px .price-row { flex-wrap: wrap; row-gap: 6px; }
+    #btScene .ih-px .price-row { flex: 0 1 auto; }
+}
+/* легенде нужно место хотя бы под одну плашку: нет его — уходит на свою строку,
+   а не ложится на «сегодня» */
+#btScene .ih-px { flex-wrap: wrap; row-gap: 6px; }
 #btScene .day-chip svg { flex: none; align-self: center; }
 #btScene .day-chip em { font-size: 12px; }
 #btScene .day-chip:not(.dn) { color: var(--gt); }
 #btScene .day-chip.dn { color: var(--rt); }
 #btScene .bts-cmpleg {
-    position: static; flex: 1 1 0; min-width: 0; max-width: none; max-height: 54px; overflow: hidden auto;
+    position: static; flex: 1 1 0; min-width: 150px; max-width: none; max-height: 54px; overflow: hidden auto;
     justify-content: flex-end; gap: 5px; pointer-events: auto;
 }
+@container (max-width: 640px) { #btScene .bts-cmpleg { flex-basis: 100%; justify-content: flex-start; } }
 #btScene .cmp-chip { gap: 6px; font-size: 12px; padding: 3px 4px 3px 8px; }
 #btScene .cmp-chip.hero { padding-right: 8px; }
 #btScene .cmp-chip b, #btScene .cmp-chip em { font-size: 12px; }
@@ -2829,8 +2846,11 @@
 /* «Стакан» и «Заявка» — на одной строке */
 #btScene .dep-hd { height: 30px; box-sizing: border-box; padding: 6px 0 5px; }
 #btScene .dep-r { height: 21px; padding: 0 6px; font-size: 12px; }
-#btScene .dep-mid { height: 40px; box-sizing: border-box; margin: 5px 0; padding: 0 6px; line-height: 38px; }
-#btScene .dep-mid b, #btScene .dep-mid span { line-height: inherit; }
+/* цена от тысячи рублей длиннее — спред сам встаёт под ней, а не ложится на заявки */
+#btScene .dep-mid {
+    height: 40px; box-sizing: border-box; margin: 5px 0; padding: 0 6px 2px; line-height: 1;
+    flex-wrap: wrap; align-content: center; gap: 0 8px; white-space: nowrap; overflow: hidden;
+}
 #btScene .dep-mid span { font-size: 12px; }
 #btScene .dep-r .d-my { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
 #btScene .dep-r.d-hit { animation: btRowHit 0.9s ease-out; }
@@ -2853,7 +2873,8 @@
     display: flex; justify-content: space-between; height: 18px; margin: 0 0 6px;
     font: 600 12px/18px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut);
 }
-#btScene .dep-tape .d-tape-b { margin: 0; grid-auto-rows: 18px; align-items: center; }
+/* место под шесть строк держим и пустым — иначе заголовок прыгает, когда приходят сделки */
+#btScene .dep-tape .d-tape-b { margin: 0; min-height: 108px; grid-auto-rows: 18px; align-items: center; align-content: start; }
 #btScene .dep-t > span { font-size: 12px; line-height: 18px; padding: 0; }
 #btScene .dep-tape .d-tape-b .bts-cnote { grid-row: span 2; }
 #btScene .dep-tape .d-sweepw { position: absolute; left: 0; right: 0; top: 5px; z-index: 3; }
@@ -2878,8 +2899,9 @@
 #btScene .bts-chart:has(> .ax-dates) { display: flex; flex-direction: column; }
 #btScene .bts-chart > .bts-canvas { flex: 1; min-height: 0; height: auto; }
 #btScene .bts-chart > .ax-dates { flex: none; height: auto; font-size: 11.5px; color: var(--mut); }
-#btScene:has(.rp-bar) .n-form .n-scr > .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
-#btScene:has(.rp-bar) .n-form .n-cell { flex: 1; justify-content: center; }
+#btScene:has(.rp-bar) .n-form .n-scr > .tk-zone:has(> .n-cell),
+#btScene .n-form:has(.n-pos.shut) .n-scr > .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
+#btScene:has(.rp-bar) .n-form .n-cell, #btScene .n-form:has(.n-pos.shut) .n-cell { flex: 1; justify-content: center; }
 
 /* ═══ СЧЁТ В ВЕРХНЕЙ СТРОКЕ (владелец 2026-12-28) ═══
    С какого счёта уйдёт заявка, видно всегда. Меню непрозрачное: под ним график */
@@ -2938,7 +2960,7 @@
 #btScene .dock-tabs button.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 #btScene .dock-tabs em {
     margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 700 11.5px var(--font-num);
-    color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent);
+    color: color-mix(in srgb, var(--acc) 80%, var(--ink)); background: color-mix(in srgb, var(--acc) 12%, transparent);
 }
 #btScene .dock-tabs em:empty { display: none; }
 #btScene .dock-tabs .keys { padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px; font: 500 12px var(--font-ui); }
@@ -2963,7 +2985,7 @@
 #btScene .dk-t .o { padding-left: 22px; }
 #btScene .dk-t tbody tr:last-child td { border-bottom: 0; }
 #btScene .dk-t tbody tr:hover td { background: color-mix(in srgb, var(--acc) 5%, transparent); }
-#btScene .dk-t tbody tr.fl td { animation: btRowFl 1.6s ease-out; }
+#btScene .dk-t tbody tr.fl td { animation: btRowFl 1.6s ease-out var(--ago, 0s); }
 @keyframes btRowFl { from { background: color-mix(in srgb, var(--acc) 26%, transparent); } }
 #btScene .dk-t b { font: 600 12.5px var(--font-num); color: var(--ink); }
 #btScene .dk-t .g { color: var(--gt); }
@@ -3048,6 +3070,39 @@
 #btScene .ps-pill em { font-size: 11.5px; }
 #btScene .ps-more { display: inline-flex; align-items: center; gap: 4px; }
 #btScene .ps-acct svg { color: var(--mut); }
+
+/* рейка избранного, поиск, колокольчик, меню: буквы не мельче остального терминала */
+#btScene .wl-tabs b { font-size: 12px; font-weight: 600; cursor: pointer; }
+#btScene .wl-h { font: 600 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+#btScene .wl-i { padding: 7px 6px; font-size: 12px; }
+#btScene .wl-i em { font-size: 12px; font-weight: 600; }
+#btScene .wl-i em.pos { color: var(--gt); }
+#btScene .wl-i em.neg { color: var(--rt); }
+#btScene .bts-mi i, #btScene .pal-in kbd, #btScene .pal-foot, #btScene .pal-foot kbd { font-size: 11.5px; color: var(--mut); }
+#btScene .pal-sec { font: 600 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+#btScene .pal-row em { font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .bellpop em { font: 600 12px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+#btScene .bp-pre, #btScene .bp-row, #btScene .bp-row b { font-size: 12px; }
+#btScene .bp-note { font-size: 12px; color: var(--mut); }
+/* Узкий экран: избранное ложится на край графика, а не сжимает его до полоски */
+@media (max-width: 1240px) {
+    #btScene .bts-wl {
+        margin-left: -164px; z-index: 20; background: var(--pop); border-color: var(--line);
+        box-shadow: -18px 0 34px -22px rgba(15, 23, 42, 0.45);
+    }
+}
+/* реплей — те же мерки, янтарь темнее: по бледной подложке он не читался */
+#btScene { --at: color-mix(in srgb, var(--amb) 66%, var(--ink)); }
+#btScene .bts-sand { font: 600 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; }
+#btScene .rp-sp span { font-size: 12px; color: var(--mut); }
+#btScene .rp-sp span.on, #btScene .rp-tot, #btScene .rp-how i { color: var(--at); }
+#btScene .rp-info, #btScene .rp-info u, #btScene .rp-dt, #btScene .rp-exit, #btScene .rp-tot, #btScene .rp-how i { font-size: 12px; }
+#btScene .rp-void, #btScene .rp-done p em, #btScene .rp-flash em { font-size: 12px; color: var(--mut); }
+#btScene .rp-dt, #btScene .rp-info u { color: var(--mut); }
+#btScene .rp-info u.g { color: var(--gt); }
+#btScene .rp-info u.r { color: var(--rt); }
+#btScene .rp-axp, #btScene .rp-avgt, #btScene .rp-ftag, #btScene .ptag { font-size: 11.5px; }
+#btScene .rp-axp { color: var(--mut); }
 
 /* значки верхней строки */
 #btScene .bts-star svg { width: 16px; height: 16px; }
