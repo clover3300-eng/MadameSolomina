@@ -5379,10 +5379,12 @@
         if (RP) return rpChartHtml(s);
         return '<div class="bts-kmount" id="btScnK"></div>' +
             '<canvas class="bts-prof" id="btScnProf"></canvas>' +
+            '<canvas class="bts-prof" id="btScnGapCv"></canvas>' +
             '<canvas class="bts-cmp" id="btScnCmpCv"></canvas>' +
             '<div class="bts-ordt" id="btScnOrdT" onclick="pftScLv(event)"></div>' +
             '<div class="bts-ordt" id="btScnCrossT"></div>' +
             '<div class="bts-ohlc" id="btScnOhlc"></div>' +
+            '<div class="n-gapb" id="btScnGapB"></div>' +
             '<div class="bts-kmsg" id="btScnKMsg" role="status"></div>';
     }
     // ---- тикет-колонка: сумма в рублях, «что нужно знать» свёрнуто ----
@@ -7568,7 +7570,9 @@
         ['BOLL', 'Боллинджер', 'полосы волатильности'],
         // «Профиль» — не индикатор движка, а свой канвас-слой (scnKProfile):
         // горизонтальная тень у левого края — где наторговано больше всего
-        ['PROFILE', 'Профиль объёма', 'где наторговано больше всего']
+        ['PROFILE', 'Профиль объёма', 'где наторговано больше всего'],
+        // «Гэпы» — тоже свой слой (scnGapPaint): разрывы цены на выбранной свече
+        ['GAPS', 'Гэпы', 'незакрытые разрывы · клавиша G']
     ];
     var SCN_IND_PANE = [
         ['VOL', 'Объём', 'гистограмма сделок'],
@@ -7636,7 +7640,7 @@
         var haveN = have.map(function (i) { return i.name; });
         want.forEach(function (name) {
             if (haveN.indexOf(name) >= 0) return;
-            if (name === 'PROFILE') return;   // свой канвас-слой, движку не знаком
+            if (name === 'PROFILE' || name === 'GAPS') return;   // свои слои, движку не знакомы
             var mk = { name: name };
             // голая гистограмма: без своих MA и без подписи — объём стоит в строке свечи
             if (name === 'VOL') {
@@ -7709,6 +7713,176 @@
         ctx.fillStyle = night ? '#e7ecf5' : '#0f172a';
         ctx.fillText(txt, tx, ty + 4.2);
     }
+    // ================= ГЭПЫ (владелец 2026-12-29) =================
+    // «Показывать все незакрытые гэпы на том таймфрейме, который выбран». Гэп — разрыв
+    // между тенями соседних свечей: цена перескочила уровни, на которых никто не
+    // торговал. Закрыт, когда цена дошла до его дальнего края; до тех пор показываем
+    // только НЕПРОЙДЕННЫЙ остаток — от ближнего края его отъедают поздние свечи.
+    // История нужна глубже, чем на экране: старый гэп так же не закрыт. Поэтому слой
+    // дочитывает её сам, окнами, и помнит по паре «бумага и свеча».
+    var GAP_DAYS = { m1: 5, m5: 28, m10: 28, m15: 84, h1: 360, d1: 2190, w1: 3650 };
+    var GAP_AGO = { m1: '5 дней', m5: '4 недели', m10: '4 недели', m15: '3 месяца', h1: 'год', d1: '6 лет', w1: '10 лет' };
+    var gapMem = {}, gapQ = [], gapNow = { sig: '', all: [], big: [], small: 0 }, gapHot = 0;
+    function scnGapOn() { return scnInds().indexOf('GAPS') >= 0; }
+    function scnGapAll() { return !!stageObj().layers.gapAll; }
+    function scnGapMem() { return gapMem[K.uid + '|' + K.iv]; }
+    function scnGapLoad() {
+        if (!K.chart || !K.uid || !K.last || K.wait || !scnGapOn()) return;
+        var key = K.uid + '|' + K.iv, uid = K.uid, iv = SX_IV[K.iv], m = gapMem[key], now = Date.now();
+        // сорвалось — спросим снова, но не чаще раза в полминуты; через полдня перечитываем
+        if (m && (m.busy || (m.err ? now - m.ts < 30000 : now - m.ts < DAY_MS / 2))) return;
+        if (!m) { gapQ.push(key); if (gapQ.length > 16) delete gapMem[gapQ.shift()]; }
+        m = gapMem[key] = { rows: m ? m.rows : [], busy: 1, err: 0, ts: now };
+        var end = now - GAP_DAYS[K.iv] * DAY_MS, got = [];
+        (function step(to) {
+            var from = Math.max(end, to - iv.max * DAY_MS);
+            sxFetch(uid, iv, from, to).then(function (rows) {
+                var edge = got.length ? got[0].timestamp : Infinity;
+                got = rows.filter(function (b) { return b.timestamp < edge; }).concat(got);
+                // бумагу или свечу сменили — дальше в прошлое не идём, прочитанное пригодится
+                var on = K.uid + '|' + K.iv === key && scnGapOn();
+                if (got.length >= m.rows.length) m.rows = got;
+                if (from > end && on) { scnGapNew(key); step(from); return; }
+                m.busy = 0; m.ts = from > end ? 0 : Date.now();
+                scnGapNew(key);
+            }, function () { m.busy = 0; m.err = 1; m.ts = Date.now(); scnGapNew(key); });
+        })(now);
+    }
+    function scnGapNew(key) { if (K.uid + '|' + K.iv === key) { K.rev++; scnKTouch(); } }
+    // Один проход справа налево: у гэпа вверх остаток сверху ограничен самым низким
+    // из минимумов после него, у гэпа вниз снизу — самым высоким из максимумов
+    function scnGapFind(rows) {
+        var out = [], lo = Infinity, hi = 0, i, a, b;
+        for (i = rows.length - 1; i > 0; i--) {
+            b = rows[i]; a = rows[i - 1];
+            lo = Math.min(lo, b.low); hi = Math.max(hi, b.high);
+            if (b.low > a.high && lo > a.high) out.push({ t: b.timestamp, up: 1, lo: a.high, hi: lo, full: b.low - a.high });
+            else if (b.high < a.low && hi < a.low) out.push({ t: b.timestamp, up: 0, lo: hi, hi: a.low, full: a.low - b.high });
+        }
+        return out;
+    }
+    // Мелочь в пару шагов цены — не гэп, а редкие сделки: на минутках её сотни, и за ней
+    // не видно настоящих. Порог — пятая часть обычной свечи; показать всё можно в списке
+    function scnGapCalc(bars) {
+        var m = scnGapMem(), l = bars[bars.length - 1], s = S(sxSlot()), old = m ? m.rows : [];
+        var sig = [K.uid, K.iv, bars.length, bars[0].timestamp, l.timestamp, l.low, l.high, old.length, old.length ? old[0].timestamp : 0].join();
+        if (sig !== gapNow.sig) {
+            var t0 = bars[0].timestamp, rows = old.filter(function (b) { return b.timestamp < t0; }).concat(bars);
+            var h = rows.slice(-300).map(function (b) { return b.high - b.low; }).sort(function (a, b) { return a - b; });
+            var min = Math.max(pxStep(s) * 2.5, (h[h.length >> 1] || 0) * 0.2), all = scnGapFind(rows);
+            gapNow = { sig: sig, all: all, big: all.filter(function (g) { return g.full >= min; }) };
+            gapNow.small = all.length - gapNow.big.length;
+        }
+        var list = scnGapAll() ? gapNow.all : gapNow.big, px = l.close;
+        list.forEach(function (g) {
+            g.side = g.lo > px ? 1 : g.hi < px ? -1 : 0;
+            g.dist = g.side > 0 ? g.lo - px : g.side < 0 ? px - g.hi : 0;
+        });
+        return list.slice().sort(function (a, b) { return a.dist - b.dist; });
+    }
+    function scnGapPaint(ax) {
+        var cv = dq('btScnGapCv'), on = scnGapOn(), bar = dq('btScnGapB');
+        if (!cv) return;
+        cv.style.display = on ? '' : 'none';
+        if (!on) { scnSet('btScnGapB', ''); return; }
+        scnGapLoad();
+        var ctx = scnKCanvas(cv, ax);
+        if (K.wait === 2 || ax.bars.length < 2) return;
+        var list = scnGapCalc(ax.bars), night = sceneNight(), R = ax.W - K.gap - 4, s = S(sxSlot());
+        var near = {}, busy = [], c = night ? '#e2b04a' : '#c88512', ink = night ? '#f3d38f' : '#7a4c00';
+        list.forEach(function (g) { if (g.side && !near[g.side]) near[g.side] = g; });
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, Math.max(0, R), ax.H); ctx.clip();
+        ctx.font = '600 12px ' + (getComputedStyle(dq('btScene')).getPropertyValue('--font-ui') || 'sans-serif');
+        ctx.textBaseline = 'middle';
+        list.forEach(function (g) {
+            if (g.lo > ax.hi || g.hi < ax.lo) return;
+            var i = scnGapAt(ax.bars, g.t), x = i < 0 ? 0 : Math.max(0, ax.x(i)), top = ax.y(g.hi), h = Math.max(2, ax.y(g.lo) - top);
+            if (x >= R) return;
+            var key = !g.side || near[g.side] === g || gapHot === g.t;
+            ctx.fillStyle = c;
+            ctx.globalAlpha = gapHot === g.t ? 0.34 : key ? 0.2 : 0.1;
+            ctx.fillRect(x, top, R - x, h);
+            // дальний край — цена, на которой гэп закроется
+            var ye = Math.round(g.up ? top + h : top) + (g.up ? -0.5 : 0.5);
+            ctx.globalAlpha = key ? 0.95 : 0.45;
+            ctx.strokeStyle = c; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x, ye); ctx.lineTo(R, ye); ctx.stroke();
+            // подпись у правого конца полосы; ближние гэпы первыми, на занятое место не лезем
+            var y = Math.max(9, Math.min(ax.H - 9, top + h / 2));
+            if (busy.some(function (b) { return Math.abs(b - y) < 17; }) || (!key && h < 13)) return;
+            var txt = key ? 'гэп ' + fmtPx(g.lo, s) + '–' + fmtPx(g.hi, s) : scnGapPct(g), w = ctx.measureText(txt).width;
+            if (R - x < w + 18) return;
+            busy.push(y);
+            ctx.globalAlpha = 0.92;
+            ctx.fillStyle = night ? '#2c2718' : '#fff6e2';
+            scnRoundRect(ctx, R - w - 16, y - 8.5, w + 12, 17, 5); ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = ink;
+            ctx.fillText(txt, R - w - 10, y + 0.5);
+        });
+        ctx.restore();
+        // плашка со счётом живёт в углу поля свечей, а не всего графика с объёмом
+        if (bar) { bar.style.left = (ax.L + 10) + 'px'; bar.style.top = (ax.H - 38) + 'px'; }
+        scnGapBar(list);
+    }
+    function scnGapAt(bars, t) {
+        var a = 0, b = bars.length - 1, m;
+        if (t < bars[0].timestamp) return -1;
+        while (a < b) { m = (a + b) >> 1; if (bars[m].timestamp < t) a = m + 1; else b = m; }
+        return a;
+    }
+    function scnGapPct(g) { return fmtN((g.hi / g.lo - 1) * 100, 2) + ' %'; }
+    function scnGapBar(list) {
+        var m = scnGapMem() || {}, up = 0, dn = 0;
+        list.forEach(function (g) { if (g.side > 0) up++; else if (g.side < 0) dn++; });
+        scnSet('btScnGapB', '<button type="button" id="btScnGapBtn" onclick="pftScGapMenu()" aria-haspopup="true" ' +
+            'title="Незакрытые гэпы на свечах «' + SX_IV[K.iv].t + '»">Гэпы · ' + SX_IV[K.iv].t + ' <b>' + list.length + '</b>' +
+            (up ? '<span>' + svgI(ICA.up, 11, 2.4) + up + '</span>' : '') + (dn ? '<span>' + svgI(ICA.down, 11, 2.4) + dn + '</span>' : '') +
+            (m.busy ? '<i title="Дочитываем историю"></i>' : '') + '</button>');
+        if (dq('btScnGapL')) scnSet('btScnGapL', scnGapListHtml(list));
+    }
+    // Список: ближайшие к цене сверху. Наведение подсвечивает полосу на графике, щелчок
+    // ставит цену закрытия гэпа в заявку — тот же жест, что щелчок по свече
+    function scnGapListHtml(list) {
+        var m = scnGapMem() || {}, s = S(sxSlot()), px = K.last ? K.last.close : 0, day = SX_IV[K.iv].ms >= DAY_MS;
+        var rows = list.slice(0, 60).map(function (g) {
+            var d = kTime(g.t), tgt = g.up ? g.lo : g.hi;
+            return '<button type="button" class="gr" data-t="' + g.t + '" onclick="pftScGapPx(' + tgt + ')" ' +
+                'title="Поставить ' + fmtPx(tgt, s) + ' ₽ в заявку: на этой цене гэп закроется">' +
+                svgI(g.side > 0 ? ICA.up : g.side < 0 ? ICA.down : ICP.minus, 13, 2.2) + '<b>' + fmtPx(g.lo, s) + '–' + fmtPx(g.hi, s) + '</b><em>' + scnGapPct(g) + '</em>' +
+                '<small>' + d.day + (day ? '.' + String(d.y).slice(2) : ' ' + d.hm) + '</small>' +
+                '<u>' + (g.side && px > 0 ? 'до него ' + fmtN(g.dist / px * 100, 1) + ' %' : 'цена внутри') + '</u></button>';
+        }).join('');
+        var note = m.busy ? 'Дочитываем историю…' : m.err ? 'История прочитана не вся, пробуем ещё раз' : 'Просмотрено: ' + GAP_AGO[K.iv];
+        return (rows ? '<div class="gl">' + rows + '</div>' : '<p>' + (m.busy ? 'Ищем гэпы…' : 'На этих свечах незакрытых гэпов нет') + '</p>') +
+            '<div class="gf"><span>' + note + '</span>' + (gapNow.small ? '<button type="button" aria-pressed="' + scnGapAll() + '" onclick="pftScGapAll()">' +
+                (scnGapAll() ? 'Скрыть мелкие' : 'Мелкие: ' + gapNow.small) + '</button>' : '') + '</div>';
+    }
+    function scnGapHot(t) { if (gapHot !== t) { gapHot = t; K.rev++; scnKTouch(); } }
+    window.pftScGapMenu = function () {
+        var btn = dq('btScnGapBtn'), box = dq('btScnGapB');
+        if (scnPopIs('btScnGapM')) { scnPopClose(); return; }
+        if (!btn || !K.chart) return;
+        box.insertAdjacentHTML('afterend', '<div class="n-gapm" id="btScnGapM" role="dialog" aria-label="Незакрытые гэпы"><b class="gh">Незакрытые гэпы</b><div id="btScnGapL"></div></div>');
+        var m = dq('btScnGapM');
+        m.style.left = box.style.left;
+        m.style.bottom = (box.parentNode.clientHeight - parseFloat(box.style.top) + 6) + 'px';
+        m.style.maxHeight = Math.max(160, parseFloat(box.style.top) - 14) + 'px';
+        scnSet('btScnGapL', scnGapListHtml(scnGapCalc(K.chart.getDataList())));
+        function hot(e) { var b = e.target.closest && e.target.closest('.gr'); scnGapHot(b ? +b.getAttribute('data-t') : 0); }
+        m.addEventListener('mouseover', hot);
+        m.addEventListener('focusin', hot);
+        m.addEventListener('mouseleave', function () { scnGapHot(0); });
+        scnPopOpen(btn, m);
+    };
+    window.pftScGapPx = function (px) { gapHot = 0; scnPopClose(); window.pftScPickPx(px); };
+    window.pftScGapAll = function () {
+        var o = stageObj();
+        o.layers.gapAll = o.layers.gapAll ? 0 : 1;
+        saveStageRaw(o);
+        K.rev++; scnKTouch();
+    };
     function scnRoundRect(ctx, x, y, w, h, r) {
         if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
         ctx.beginPath(); ctx.rect(x, y, w, h);
@@ -7874,6 +8048,7 @@
             y: function (px) { return (1 - (px - r.from) / (r.to - r.from)) * b.height; } };
         K.ax = ax;
         scnKProfile(ax);
+        scnGapPaint(ax);
         scnKCmp(ax);
         scnKPlace(ax);
         if (K.cr) { scnKOhlc(K.cr); scnKCross(K.cr); }   // курсор стоит, а шкала сменилась
@@ -9700,6 +9875,7 @@
         ['Esc', 'Вернуться из проверки, выйти из поля'],
         ['/', 'Найти бумагу'],
         ['F', 'Избранное'],
+        ['G', 'Незакрытые гэпы на графике'],
         ['1–9', 'Бумага из избранного по номеру'],
         ['?', 'Эта подсказка']
     ];
@@ -9811,6 +9987,9 @@
         // в сцену; работают и при закрытой рейке, бумага в слоте не обязательна
         if (scene && e.code === 'KeyF' && !e.shiftKey) {
             e.preventDefault(); window.pftScWl(); return;
+        }
+        if (scene && e.code === 'KeyG' && !e.shiftKey && !RP) {
+            e.preventDefault(); window.pftScInd('GAPS'); return;
         }
         if (scene && /^Digit[1-9]$/.test(e.code)) {
             var favs = wlList(), fi = +e.code.slice(5) - 1;

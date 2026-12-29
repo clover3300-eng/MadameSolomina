@@ -2842,3 +2842,52 @@
 #btScene .bts-omni kbd { font-size: 11px; }
 #btScene .sc-tabs b.add { display: grid; place-items: center; padding: 6px 9px; }
 #btScene .pal-in svg { flex: none; }
+
+/* ---------- гэпы на графике (владелец 2026-12-29) ---------- */
+#btScene .n-gapb { position: absolute; z-index: 9; height: auto; }
+#btScene .n-gapb button {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, #c88512 34%, var(--line)); border-radius: 8px; background: var(--pop);
+    font: 600 12px var(--font-ui); color: var(--ink); white-space: nowrap;
+}
+#btScene .n-gapb button:hover, #btScene .n-gapb button[aria-expanded="true"] { border-color: #c88512; }
+#btScene .n-gapb b { font: 700 12px var(--font-num); color: #8a5600; }
+#btScene.night .n-gapb b { color: #f3d38f; }
+#btScene .n-gapb span { display: inline-flex; align-items: center; gap: 3px; font: 600 12px var(--font-num); color: var(--mut); }
+#btScene .n-gapb i {
+    width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-top-color: var(--ink); animation: btGapSpin 0.8s linear infinite;
+}
+@keyframes btGapSpin { to { transform: rotate(1turn); } }
+#btScene .n-gapm {
+    position: absolute; z-index: 40; width: 380px; max-width: calc(100% - 90px); display: flex; flex-direction: column;
+    padding: 10px 8px 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--pop); height: auto;
+    box-shadow: 0 24px 54px -24px rgba(24, 38, 60, 0.5);
+}
+#btScene.night .n-gapm { box-shadow: 0 24px 54px -24px rgba(0, 0, 0, 0.6); }
+#btScene .n-gapm .gh { padding: 0 8px 6px; font: 600 13px var(--font-ui); color: var(--ink); }
+#btScene #btScnGapL { min-height: 0; display: flex; flex-direction: column; }
+#btScene .n-gapm .gl { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#btScene .n-gapm .gr {
+    display: grid; grid-template-columns: 13px 1fr 58px; column-gap: 9px; row-gap: 1px; align-items: center; width: 100%;
+    padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--ink);
+}
+#btScene .n-gapm .gr:hover, #btScene .n-gapm .gr:focus-visible { background: color-mix(in srgb, #c88512 13%, transparent); }
+#btScene .n-gapm .gr svg { grid-row: 1 / 3; color: #b06f00; }
+#btScene.night .n-gapm .gr svg { color: #e2b04a; }
+#btScene .n-gapm .gr b { font: 600 13px var(--font-num); }
+#btScene .n-gapm .gr em { font: 600 12.5px var(--font-num); font-style: normal; text-align: right; }
+#btScene .n-gapm .gr small, #btScene .n-gapm .gr u { font: 500 12px var(--font-ui); color: var(--mut); text-decoration: none; }
+#btScene .n-gapm .gr small { grid-column: 2; }
+#btScene .n-gapm .gr u { grid-column: 3; justify-self: end; white-space: nowrap; }
+#btScene .n-gapm p { margin: 4px 8px 10px; font: 500 13px var(--font-ui); color: var(--mut); }
+#btScene .n-gapm .gf {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
+    margin-top: 6px; padding: 7px 8px 0; border-top: 1px solid var(--hair); font: 500 12px var(--font-ui); color: var(--mut);
+}
+#btScene .n-gapm .gf button {
+    height: 26px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: none;
+    font: 600 12px var(--font-ui); color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+#btScene .n-gapm .gf button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+@media (prefers-reduced-motion: reduce) { #btScene .n-gapb i { animation: none; } }
