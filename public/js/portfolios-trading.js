@@ -119,7 +119,8 @@
         pollSince: 0, linkWarned: false,
         // тихая протухлость (данные стоят при живом стакане): возраст снимка
         // заявок, был ли обрыв (второй шанс GetMaxLots) и что уже нарисовано
-        ordTs: 0, wasStale: false, ageKey: '',
+        ordTs: 0, ordErr: 0, wasStale: false, ageKey: '',
+        acc: '',                      // чьи это данные: счёт, к которому относится всё выше
         obTimer: null, ordTimer: null, stTimer: null, tapeTimer: null, posTimer: null,
         freshTimer: null
     };
@@ -339,7 +340,24 @@
     var instrMem = {};   // uid -> паспорт (lot, шаг цены, figi) на время сессии
 
     function A() { return window.brokerApi; }
-    function conn() { return A() && A().getConn(); }
+    // СЧЁТ ТЕРМИНАЛА (владелец 2026-12-28: «непонятно, где происходит выбор портфеля»).
+    // Подключение помнит основной счёт — им живут карточка в «Портфелях», виджеты и мастер
+    // ребаланса. Терминал торгует со СВОЕГО: выбор лежит в conn.trade, а действует тот, что
+    // в памяти вкладки. Иначе второе окно сайта сменило бы счёт под открытой заявкой в
+    // первом. Весь терминал берёт счёт отсюда; основной нужен только pftPlaceOrders
+    var tradeAcc = null;   // {key, id, name, type}; id '' — основной счёт подключения
+    function conn() {
+        var c = A() && A().getConn();
+        if (!c) return c;
+        var key = A().connKey(c), t = c.trade || {};
+        if (!tradeAcc || tradeAcc.key !== key) {
+            tradeAcc = { key: key, id: normId(t.id), name: String(t.name || 'Счёт').slice(0, 80), type: String(t.type || '') };
+        }
+        if (tradeAcc.id && tradeAcc.id !== c.accountId) {
+            c.accountId = tradeAcc.id; c.accountName = tradeAcc.name; c.accountType = tradeAcc.type;
+        }
+        return c;
+    }
     // Условие живёт в broker-api.js (canTrade): его спрашивает и «Рынок», где
     // ленивой цепочки «Портфелей» ещё нет. Здесь — только доступ к нему.
     function tradeReady() { return !!(A() && A().canTrade()); }
@@ -1792,6 +1810,28 @@
         '</div>';
         return '<div class="btr-ords btr-poss">' + list.map(posRow).join('') + '</div>' + total;
     }
+    // бумаги счёта из ответа GetPortfolio — одна формула на терминал и на меню счетов
+    function portList(d) {
+        var q2n = A().q2n, out = [];
+        ((d && d.positions) || []).forEach(function (p) {
+            var qty = q2n(p.quantity);
+            if (!(Math.abs(qty) > 0)) return;
+            // валюта счёта — не позиция: рубли на балансе не «открытая сделка»
+            if (String(p.instrumentType || '').toLowerCase() === 'currency') return;
+            var avg = q2n(p.averagePositionPrice);
+            var last = q2n(p.currentPrice) || avg;
+            var uid = p.instrumentUid || p.figi || '';
+            var pnl = q2n(p.expectedYield);
+            // expectedYield брокер отдаёт не всегда — тогда считаем сами
+            if (!isFinite(pnl) || (!pnl && avg > 0 && last !== avg)) pnl = (last - avg) * qty;
+            out.push({
+                uid: uid, iuid: p.instrumentUid || '', figi: p.figi || '', ticker: '', meta: instrMem[uid] || null,
+                bond: /bond/i.test(String(p.instrumentType || '')),
+                qty: qty, avg: avg, last: last, val: last * qty, pnl: pnl
+            });
+        });
+        return out;
+    }
     // GetPortfolio — только пока виджет на экране: без него эти данные никому не
     // нужны, а запрос стоит столько же, сколько остальные
     function posCardEl() { return document.querySelector('.btr-pos'); }
@@ -1801,27 +1841,11 @@
         // Иначе запрос никому не нужен — а стоит он столько же.
         if (!awake() || (!posCardEl() && T.otab !== 'pos' && !sceneLive())) return;
         var c = conn(); if (!c) return;
-        A().call('GetPortfolio', { accountId: c.accountId }, { interactive: false }).then(function (d) {
-            var q2n = A().q2n;
-            var out = [], need = [];
-            (d.positions || []).forEach(function (p) {
-                var qty = q2n(p.quantity);
-                if (!(Math.abs(qty) > 0)) return;
-                // валюта счёта — не позиция: рубли на балансе не «открытая сделка»
-                if (String(p.instrumentType || '').toLowerCase() === 'currency') return;
-                var avg = q2n(p.averagePositionPrice);
-                var last = q2n(p.currentPrice) || avg;
-                var uid = p.instrumentUid || p.figi || '';
-                var pnl = q2n(p.expectedYield);
-                // expectedYield брокер отдаёт не всегда — тогда считаем сами
-                if (!isFinite(pnl) || (!pnl && avg > 0 && last !== avg)) pnl = (last - avg) * qty;
-                out.push({
-                    uid: uid, figi: p.figi || '', ticker: '', meta: instrMem[uid] || null,
-                    qty: qty, avg: avg, last: last, val: last * qty, pnl: pnl
-                });
-                need.push({ instrumentUid: p.instrumentUid, figi: p.figi });
-            });
-            return A().resolveInstruments(need).then(function (cache) {
+        var acc = c.accountId;
+        A().call('GetPortfolio', { accountId: acc }, { interactive: false }).then(function (d) {
+            var out = portList(d);
+            return A().resolveInstruments(out.map(function (p) { return { instrumentUid: p.iuid, figi: p.figi }; })).then(function (cache) {
+                if (accId() !== acc) return;   // пока летел ответ, выбрали другой счёт
                 out.forEach(function (p) {
                     var ins = (cache && cache[p.uid]) || instrMem[p.uid] || null;
                     p.ticker = (ins && ins.ticker) || (p.uid || '').slice(0, 8) || '—';
@@ -1830,11 +1854,25 @@
                 out.sort(function (a, b) { return b.val - a.val; });
                 T.port = { list: out, ts: Date.now() };
                 scnFetchCloses(out);   // цены закрытия — дневная дельта чипов сцены
+                bondMetas(out);
                 repaintPos();
                 fsRepaintBits();   // связь и свежесть в строке среды сцены
                 sxTick();          // чипы позиций и итог портфеля в сцене
             });
-        }).catch(function () { /* тихо: карточка покажет прошлый снимок */ });
+        }).catch(function () {
+            // прошлый снимок остаётся на экране; если его не было — так и говорим
+            if (accId() === acc && !T.port.ts) { T.port.err = 1; scnDockPaint(); }
+        });
+    }
+    // Номинал облигаций портфеля: без него цену закрытия в рубли не перевести (см. closeOf).
+    // По одной и тихо — это уточнение, а не то, чего ждут
+    function bondMetas(list) {
+        var need = list.filter(function (p) { return p.bond && p.iuid && !instrMem[p.uid]; }).slice(0, 25);
+        if (bondMetas.busy || !need.length || !sceneLive()) return;
+        bondMetas.busy = 1;
+        need.reduce(function (ch, p) {
+            return ch.then(function () { return fetchMeta(p.uid, true).then(null, function () {}); });
+        }, Promise.resolve()).then(function () { bondMetas.busy = 0; sxTick(); });
     }
     // Присваиваем innerHTML только когда разметка реально изменилась: пересборка
     // каждые 6/15 секунд рушила DOM (и фокус на кнопках дока) даже в тихом
@@ -1984,7 +2022,10 @@
         // свечи сцены рисуют заявки теми же линиями (одна сущность, два
         // представления — мокап 04): обновляем в такт поллеру заявок;
         // свои заявки и стопы — линиями на графике и строками в стакане
-        if (sceneLive()) { scnKLv(); scnDepthRepaint(); }
+        if (sceneLive()) {
+            scnKLv(); scnDepthRepaint();
+            scnDockPaint(); scnSet('btScnPos', scnPosInner());
+        }
     }
 
     // ---------- виджеты живут по размеру карточки ----------
@@ -2180,34 +2221,64 @@
     // некому) и без дорезолва тикеров пачкой запросов
     function pollOrders(bg) {
         if (bg ? !alive() : !awake()) return;
-        var c = conn(); if (!c) return;
-        var acc = accId(), at = Date.now(), stopsOk = true;
+        if (!conn()) return;
+        pollAcc(accId(), bg);
+        dutyAccs().forEach(function (acc) { pollAcc(acc, bg); });
+    }
+    // СЧЕТА, НА КОТОРЫХ ТЕРМИНАЛ ЧТО-ТО ДОЛЖЕН: поставить стоп с тейком после исполнения,
+    // снять вторую ногу пары, сказать, чем кончилась заявка. На экране один счёт, но
+    // обязательства по остальным от этого не пропадают (владелец 2026-12-28). Чужие
+    // счета — те, которых нет у этого токена, — не трогаем
+    function accMine(acc) {
+        return !!acc && (acc === accId() || (A().accountsKnown() || []).some(function (a) {
+            return a.id === acc && a.level === 'trade';
+        }));
+    }
+    function dutyAccs() {
+        var cur = accId(), out = [];
+        function add(x) { if (x && x.acc && x.acc !== cur && out.indexOf(x.acc) < 0 && accMine(x.acc)) out.push(x.acc); }
+        Object.keys(ownSent).forEach(function (id) { add(ownSent[id]); });
+        Object.keys(pendingProt).forEach(function (id) { add(pendingProt[id]); });
+        BRACKETS.forEach(add);
+        return out;
+    }
+    function pollAcc(acc, bg) {
+        var at = Date.now(), stopsOk = true;
         Promise.all([
-            A().call('GetOrders', { accountId: c.accountId }, { interactive: false }),
-            A().call('GetStopOrders', { accountId: c.accountId }, { interactive: false })
+            A().call('GetOrders', { accountId: acc }, { interactive: false }),
+            A().call('GetStopOrders', { accountId: acc }, { interactive: false })
                 .catch(function () { stopsOk = false; return null; })
         ]).then(function (rs) {
-            if (accId() !== acc) return;   // пока летел ответ, выбрали другой счёт
-            T.orders = (rs[0].orders || []).filter(function (o) {
+            if (!accMine(acc)) return;       // пока летел ответ, сменили подключение
+            var cur = accId() === acc;       // на экране этот счёт или уже другой
+            var orders = (rs[0].orders || []).filter(function (o) {
                 return ['EXECUTION_REPORT_STATUS_NEW', 'EXECUTION_REPORT_STATUS_PARTIALLYFILL'].indexOf(o.executionReportStatus) !== -1;
             });
-            if (stopsOk) T.stops = normStops(rs[1] && rs[1].stopOrders);
-            T.ordTs = Date.now();   // возраст снимка — для метки протухлости в доке
+            var stops = normStops(rs[1] && rs[1].stopOrders);
+            if (cur) {
+                T.orders = orders;
+                if (stopsOk) T.stops = stops;
+                T.ordTs = Date.now();   // возраст снимка — для метки протухлости в доке
+                T.ordErr = 0;
+            }
             // тикеры заявок — дорезолвим в память
             if (!bg) {
-                T.orders.concat(T.stops).forEach(function (o) {
+                orders.concat(stops).forEach(function (o) {
                     if (o.instrumentUid && !instrMem[o.instrumentUid]) fetchMeta(o.instrumentUid, true);
                 });
             }
-            traceOrders();        // что случилось с заявками, пропавшими из активных
-            tracePartials();      // лимитка исполнилась частично — сказать один раз
+            traceOrders(acc, orders);     // что случилось с заявками, пропавшими из активных
+            tracePartials(acc, orders);   // лимитка исполнилась частично — сказать один раз
             // сработала одна нога защиты — снять вторую. Только по СВЕЖЕМУ списку
             // стопов: без него живая пара выглядит сработавшей
-            if (stopsOk) { reconcileBrackets(at); scnFlowStops(); }
-            if (bg) return;       // вкладка не на экране — перерисовывать нечего
+            if (stopsOk) reconcileBrackets(at, acc, stops);
+            if (stopsOk && cur) scnFlowStops();
+            if (bg || !cur) return;       // вкладка или счёт не на экране — рисовать нечего
             repaintOrders();
             repaintObAll();   // метки своих заявок — сразу, не ждя тика стакана
-        }).catch(function () {});
+        }).catch(function () {
+            if (accId() === acc && !T.ordTs) { T.ordErr = 1; scnDockPaint(); }
+        });
     }
     // Цена для алертов в фоне берётся ОДНИМ запросом GetLastPrices на все
     // бумаги сразу, а не стаканом на каждую: стакан в невидимой вкладке никто
@@ -2258,7 +2329,7 @@
     // точечно (GetOrderState) и говорим пользователю, чем она кончилась.
     // Первый такт лишь ЗАПОМИНАЕТ картину: заявки, выставленные до открытия
     // терминала, не должны выстрелить очередью уведомлений.
-    var seenOrders = null;   // null = первого такта ещё не было
+    var seenOrders = {};   // счёт -> {id -> заявка}; счёта нет = первого такта ещё не было
     var FILL_ST = 'EXECUTION_REPORT_STATUS_FILL';
     var OFF_ST = 'EXECUTION_REPORT_STATUS_CANCELLED', REJ_ST = 'EXECUTION_REPORT_STATUS_REJECTED';
     // ОТПРАВЛЕННЫЕ ОТСЮДА помним отдельно (владелец 2026-12-28). Рыночная заявка
@@ -2270,16 +2341,16 @@
     var fateBusy = {};   // запрос о судьбе уже летит
     var fateDone = {};   // судьба известна: второй раз не объявляем и не защищаем
     function trackOwn(id, x) { if (id && !fateDone[id]) ownSent[id] = x; }
-    function traceOrders() {
-        var acc = accId(), now = {}, ids = {};
-        T.orders.forEach(function (o) {
+    function traceOrders(acc, list) {
+        var now = {}, ids = {};
+        list.forEach(function (o) {
             if (!o.orderId) return;
             now[o.orderId] = o;
             // заявка жива при нас: её защита встанет сразу, без проверки «не поздно ли»
             if (pendingProt[o.orderId]) pendingProt[o.orderId].late = 0;
         });
-        var was = seenOrders || {};   // снимок ДО подмены: в now пропавших заявок уже нет
-        seenOrders = now;
+        var was = seenOrders[acc] || {};   // снимок ДО подмены: в now пропавших заявок уже нет
+        seenOrders[acc] = now;
         Object.keys(was).forEach(function (id) { ids[id] = was[id]; });
         Object.keys(ownSent).forEach(function (id) { if (ownSent[id].acc === acc && !ids[id]) ids[id] = null; });
         // защита, заказанная до перезагрузки страницы: заявка могла исполниться без нас
@@ -2289,20 +2360,27 @@
             ownSent[id] = { uid: p.uid, acc: acc, px: 0, lots: 0, buy: p.side !== 'sell', q: p.q ? 1 : 0 };
             ids[id] = null;
         });
-        Object.keys(ids).forEach(function (id) { if (!now[id]) resolveFate(id, ids[id]); });
+        Object.keys(ids).forEach(function (id) { if (!now[id]) resolveFate(id, ids[id], acc); });
     }
-    function resolveFate(id, was) {
-        var c = conn(); if (!c || fateDone[id] || fateBusy[id]) return;
-        var acc = accId(), own = ownSent[id];
-        var body = { accountId: c.accountId, orderId: id };
+    // acc — счёт заявки: он мог перестать быть счётом терминала
+    function resolveFate(id, was, acc) {
+        if (!conn() || !accMine(acc) || fateDone[id] || fateBusy[id]) return;
+        var own = ownSent[id];
+        var body = { accountId: acc, orderId: id };
         if (own && own.q) body.orderIdType = 'ORDER_ID_TYPE_REQUEST';
         fateBusy[id] = 1;
         A().call('GetOrderState', body, { interactive: false }).then(function (o) {
+            // после перезагрузки паспорта бумаги может не быть: без него сделка осталась
+            // бы без названия, а лоты посчитались бы штуками
+            var uid = (o && o.instrumentUid) || (was || {}).instrumentUid || (own || {}).uid || '';
+            function same() { return o; }
+            return uid && !instrMem[uid] ? fetchMeta(uid, true).then(same, same) : o;
+        }).then(function (o) {
             delete fateBusy[id];
-            if (accId() === acc && o) settleFate(id, was, o);
+            if (accMine(acc) && o) settleFate(id, was, o, acc);
         }, function (e) {
             delete fateBusy[id];
-            if (accId() !== acc) return;
+            if (!accMine(acc)) return;
             // спросим ещё раз на следующем такте: раньше один сбой связи навсегда
             // терял судьбу заявки вместе с заказанной защитой
             var w = ownSent[id] || (ownSent[id] = {
@@ -2322,7 +2400,7 @@
                 delete ownSent[id];
                 if (pendingProt[id]) {
                     protDrop(id);
-                    protLoud((instrMem[w.uid] || {}).ticker || '', 'брокер не ответил, чем кончилась заявка');
+                    protLoud((instrMem[w.uid] || {}).ticker || '', 'брокер не ответил, чем кончилась заявка' + accWord(acc));
                 }
             }
         });
@@ -2340,9 +2418,17 @@
         if (!(ref > 0)) return list[k !== 1 ? 1 : 0];
         return list.reduce(function (b, p) { return Math.abs(p - ref) < Math.abs(b - ref) ? p : b; });
     }
+    // новость с другого счёта называет его: на экране сейчас не он
+    function accWord(acc) { return acc === accId() ? '' : accName(acc); }
+    // в журнале подключения счёт назван, если он не основной
+    function accLog(acc) { return acc === (A().getConn() || {}).accountId ? '' : accName(acc); }
+    function accName(acc) {
+        var c = conn() || {}, a = (A().accountsKnown() || []).filter(function (x) { return x.id === acc; })[0];
+        return a ? ' · ' + accShort(a) : acc === c.accountId ? ' · ' + accShort(c) : '';
+    }
     // ответ о судьбе: из GetOrderState или прямо из ответа на отправку, если
     // заявка исполнилась сразу
-    function settleFate(id, was, o) {
+    function settleFate(id, was, o, acc) {
         var own = ownSent[id] || {}, st = o.executionReportStatus, real = String(o.orderId || id);
         if (own.q && real !== id) {          // искали по своему ключу — теперь знаем номер биржи
             delete ownSent[id];
@@ -2371,21 +2457,21 @@
             var px = fillPxRub(o, uid, own.px || (was ? ordPx(was, metaSlot(uid)) : 0));
             var txt = tk + ' · ' + (buy ? 'куплено ' : 'продано ') + nLots(lots) +
                 (px > 0 ? ' по ' + fmtPx(px, { meta: ins }) + ' ₽' : '');
-            A().logEvent('order_fill', txt);
+            A().logEvent('order_fill', txt + accLog(acc));
             announce((buy ? 'Покупка исполнена' : 'Продажа исполнена'), txt, quiet);
             // маркер «вы купили тут» на линии сцены — штуки, не лоты
             addFill(uid, px, lots * (ins.lot || 1), buy);
             scnFlowEnd(id, st, lots, px);
             armProtection(id, lots, tk);   // если к заявке заказывали защиту — ставим её
             // сделка появилась на счёте — история и лимиты устарели
-            loadHist(true); pollPos(); pollPortfolio(); pollMaxLots();
+            if (acc === accId()) { loadHist(true); pollPos(); pollPortfolio(); pollMaxLots(); }
             syncBrokerCard();
         } else {
             protDrop(id);   // заявка не исполнится — защита не понадобится
-            if (st === OFF_ST) A().logEvent('order_cancel', tk + ' · заявка снята');
+            if (st === OFF_ST) A().logEvent('order_cancel', tk + ' · заявка снята' + accLog(acc));
             else {
-                A().logEvent('order_error', tk + ' · заявка отклонена биржей');
-                announce('Заявка отклонена', tk + ' · биржа не приняла заявку', quiet);
+                A().logEvent('order_error', tk + ' · заявка отклонена биржей' + accLog(acc));
+                announce('Заявка отклонена', tk + ' · биржа не приняла заявку' + accWord(acc), quiet);
             }
             scnFlowEnd(id, st, 0, 0, o.message);
         }
@@ -2411,11 +2497,11 @@
     // ---------- частичное исполнение (экран 10, карточка 5) ----------
     // Лимитка стоит в стакане, а часть уже откушена: говорим ОДИН РАЗ на
     // изменение исполненного, не каждый тик. Купленное — в портфеле сразу.
-    var partialSeen = null;   // orderId -> lotsExecuted, о которых уже сказали; null = первого такта ещё не было
-    function tracePartials() {
+    var partialSeen = {};   // счёт -> {orderId -> lotsExecuted, о которых уже сказали}; счёта нет = первого такта ещё не было
+    function tracePartials(acc, list) {
         // исполненное до открытия терминала — не новость: первый такт только запоминает
-        var now = {}, first = !partialSeen, was0 = partialSeen || {};
-        T.orders.forEach(function (o) {
+        var now = {}, first = !partialSeen[acc], was0 = partialSeen[acc] || {};
+        list.forEach(function (o) {
             if (!o.orderId) return;
             var done = +o.lotsExecuted || 0, req = +o.lotsRequested || 0;
             if (!(done > 0) || done >= req) return;
@@ -2423,10 +2509,10 @@
             if (first || done <= (was0[o.orderId] || 0)) return;
             var tk = (instrMem[o.instrumentUid] || {}).ticker || '';
             announce('Частичное исполнение',
-                tk + ': исполнено ' + done + ' из ' + req + ' лотов — остаток стоит в заявке', scnFlowSees(o.orderId));
+                tk + ': исполнено ' + done + ' из ' + req + ' лотов — остаток стоит в заявке' + accWord(acc), scnFlowSees(o.orderId));
             scnFlowLive(o.orderId, done, fillPxRub(o, o.instrumentUid, ordPx(o, metaSlot(o.instrumentUid))));
         });
-        partialSeen = now;
+        partialSeen[acc] = now;
     }
     // Отмена частично исполненной — свой диалог: разбивка по мокапу (комиссия
     // только с исполненного) и честный выбор «оставить / отменить остаток».
@@ -2466,7 +2552,7 @@
             m.close();
             var c = conn(); if (!c) return;
             A().call('CancelOrder', { accountId: c.accountId, orderId: orderId }).then(function () {
-                A().logEvent('order_cancel', 'остаток частично исполненной заявки снят');
+                A().logEvent('order_cancel', 'остаток частично исполненной заявки снят' + accLog(c.accountId));
                 toast('Остаток снят — исполненная часть в портфеле');
                 pollOrders(); pollPos();
             }, function (e) { toast(e.message, true); });
@@ -2541,22 +2627,23 @@
         });
     }
     // защита ставится на ИСПОЛНЕННЫЙ объём: заявка могла исполниться частично,
-    // и защищать надо то, что реально куплено
+    // и защищать надо то, что реально куплено. Счёт — счёт ЗАЯВКИ (p.acc), какой бы ни
+    // стоял сейчас на экране
     function armProtection(id, lots, tk) {
-        var p = pendingProt[id], c = conn();
-        if (!p || !c || p.acc !== accId()) return;
+        var p = pendingProt[id];
+        if (!p || !conn() || !accMine(p.acc)) return;
         delete pendingProt[id];
         savePend();
         lots = Math.max(0, Math.floor(lots || 0)) + (p.extra || 0);
         if (!lots) return;
-        if (!p.late) { protPlace(id, p, lots, tk, c); return; }
+        if (!p.late) { protPlace(id, p, lots, tk); return; }
         // ЗАЯВКА ИСПОЛНИЛАСЬ БЕЗ НАС: страница была закрыта. Цена могла уйти за
         // уровень (стоп сработал бы в ту же секунду), а бумаги — быть уже проданы.
         // Сначала смотрим, потом ставим; иначе говорим вслух и решает человек
         Promise.all([
             fetchMeta(p.uid, true),
             A().call('GetLastPrices', { instrumentId: [p.uid] }, { interactive: false }),
-            A().call('GetPositions', { accountId: c.accountId }, { interactive: false })
+            A().call('GetPositions', { accountId: p.acc }, { interactive: false })
         ]).then(function (rs) {
             var lp = (rs[1].lastPrices || [])[0] || {}, k = bondKUid(p.uid);
             var px = (A().q2n(lp.price) || 0) * k, have = 0, m = { meta: instrMem[p.uid] || null };
@@ -2564,21 +2651,21 @@
             (rs[2].securities || []).forEach(function (x) { if (x.instrumentUid === p.uid) have = +x.balance || 0; });
             var buy = p.side !== 'sell';
             var past = px > 0 && ((p.sl > 0 && (buy ? px <= p.sl : px >= p.sl)) || (p.tp > 0 && (buy ? px >= p.tp : px <= p.tp)));
-            if (buy && have < lots * ((m.meta || {}).lot || 1)) protLoud(tk, 'этих бумаг на счёте уже нет');
-            else if (past) protLoud(tk, 'пока терминал был закрыт, цена ушла за ваш уровень, сейчас ' + fmtPx(px, m) + ' ₽');
-            else protPlace(id, p, lots, tk, c);
-        }, function () { protLoud(tk, 'брокер не ответил, поставьте их из тикета'); });
+            if (buy && have < lots * ((m.meta || {}).lot || 1)) protLoud(tk, 'этих бумаг на счёте уже нет' + accWord(p.acc));
+            else if (past) protLoud(tk, 'пока терминал был закрыт, цена ушла за ваш уровень, сейчас ' + fmtPx(px, m) + ' ₽' + accWord(p.acc));
+            else protPlace(id, p, lots, tk);
+        }, function () { protLoud(tk, 'брокер не ответил, поставьте их из тикета' + accWord(p.acc)); });
     }
-    function protPlace(id, p, lots, tk, c) {
+    function protPlace(id, p, lots, tk) {
         // защита закрывает позицию — значит, идёт ПРОТИВ основной сделки
         var dir = p.side === 'sell' ? 'STOP_ORDER_DIRECTION_BUY' : 'STOP_ORDER_DIRECTION_SELL';
-        var pair = { uid: p.uid, slId: '', tpId: '', ts: 0, acc: accId() };
+        var pair = { uid: p.uid, slId: '', tpId: '', ts: 0, acc: p.acc };
         var bk = bondKUid(p.uid), jobs = [], done = [], bad = [];   // облигации: уровни в ₽ → брокеру в %
         function place(px, type, key, word) {
             if (!(px > 0)) return;
             var txt = word + ' ' + fmtPx(px, metaSlot(p.uid));
             jobs.push(postStop({
-                accountId: c.accountId, instrumentId: p.uid, quantity: String(lots),
+                accountId: p.acc, instrumentId: p.uid, quantity: String(lots),
                 direction: dir, stopPrice: A().n2q(px / bk), stopOrderType: type,
                 expirationType: 'STOP_ORDER_EXPIRATION_TYPE_GOOD_TILL_CANCEL'
             }).then(function (r) { pair[key] = String((r && r.stopOrderId) || ''); done.push(txt); },
@@ -2592,11 +2679,11 @@
             // одна нога — связывать нечего, но заявка выставлена и это уже польза
             pair.ts = Date.now();   // судить о паре можно по спискам, запрошенным ПОСЛЕ этого
             if (pair.slId && pair.tpId) { BRACKETS.push(pair); saveBrackets(); }
-            if (done.length) A().logEvent('order_submit', tk + ' · защита: ' + done.join(' / '));
+            if (done.length) A().logEvent('order_submit', tk + ' · защита: ' + done.join(' / ') + accLog(p.acc));
             if (bad.length) {
-                A().logEvent('order_error', tk + ' · защита не встала: ' + bad.join(' / '));
-                announce('Позиция без защиты', tk + ': не удалось поставить ' + bad.join(' и ') + ' — поставьте вручную', scnFlowSees(id), true);
-            } else if (!scnFlowSees(id)) toast('Защита выставлена: ' + done.join(' и ') + ', ' + nLots(lots));
+                A().logEvent('order_error', tk + ' · защита не встала: ' + bad.join(' / ') + accLog(p.acc));
+                announce('Позиция без защиты', tk + ': не удалось поставить ' + bad.join(' и ') + ' — поставьте вручную' + accWord(p.acc), scnFlowSees(id), true);
+            } else if (!scnFlowSees(id)) toast('Защита выставлена: ' + done.join(' и ') + ', ' + nLots(lots) + accWord(p.acc));
             scnFlowProt(id, bad.length ? 'bad' : 'ok', !!pair.slId, !!pair.tpId);
             pollOrders();
         });
@@ -2604,11 +2691,10 @@
     // одна нога пары исчезла (сработала или снята в приложении брокера) — снимаем
     // вторую. at — когда ЗАПРОСИЛИ список: ответ, улетевший раньше, чем встала
     // пара, её ещё не знает, и по нему она выглядела бы сработавшей
-    function reconcileBrackets(at) {
-        if (!BRACKETS.length) return;
-        var c = conn(); if (!c) return;
-        var acc = accId(), live = {};
-        T.stops.forEach(function (o) { live[o.stopOrderId] = 1; });
+    function reconcileBrackets(at, acc, stops) {
+        if (!BRACKETS.length || !conn()) return;
+        var live = {};
+        stops.forEach(function (o) { live[o.stopOrderId] = 1; });
         var keep = BRACKETS.filter(function (b) {
             if (b.acc !== acc || !(b.ts < at) || b.hold) return true;   // чужой счёт, рано судить или стоп переносят
             var sl = live[b.slId], tp = live[b.tpId];
@@ -2616,10 +2702,10 @@
             if (!sl && !tp) return false;                    // обеих нет — пара отработала
             var orphan = sl ? b.slId : b.tpId;
             b.hold = 1;
-            A().call('CancelStopOrder', { accountId: c.accountId, stopOrderId: orphan }).then(function () {
+            A().call('CancelStopOrder', { accountId: acc, stopOrderId: orphan }).then(function () {
                 bracketDrop(b);
-                A().logEvent('order_cancel', 'парная заявка снята (сработала защита)');
-                toast('Сработал' + (sl ? ' тейк — стоп снят' : ' стоп — тейк снят'));
+                A().logEvent('order_cancel', 'парная заявка снята (сработала защита)' + accLog(acc));
+                toast('Сработал' + (sl ? ' тейк — стоп снят' : ' стоп — тейк снят') + accWord(acc));
                 pollOrders();
             }, function () {
                 // не сняли — пробуем на следующем такте; раньше пару забывали сразу, и
@@ -2629,7 +2715,7 @@
                 if (b.tries < 6) return;
                 bracketDrop(b);
                 announce('Снимите заявку вручную', ((instrMem[b.uid] || {}).ticker || '') + ': сработал ' +
-                    (sl ? 'тейк, а стоп' : 'стоп, а тейк') + ' снять не удалось — снимите его вручную', false, true);
+                    (sl ? 'тейк, а стоп' : 'стоп, а тейк') + ' снять не удалось — снимите его вручную' + accWord(acc), false, true);
             });
             return true;
         });
@@ -2710,22 +2796,28 @@
             };
         } catch (e) { toast(body); }
     }
+    // Свободные рубли из ответа GetPositions. Ответ пришёл, а рублей в нём нет — значит, на
+    // счёте ноль, а не «неизвестно»: раньше терминал молчал о недостаче на пустом счёте
+    function freeRub(d) {
+        var rub = ((d && d.money) || []).filter(function (m) {
+            return String(m.currency || '').toLowerCase() === 'rub';
+        })[0];
+        return rub ? A().q2n(rub) : 0;
+    }
     // свободные деньги и остатки бумаг — для референсов «доступно» и «свободно»
     function pollPos() {
         if (!awake()) return;
         var c = conn(); if (!c) return;
-        A().call('GetPositions', { accountId: c.accountId }, { interactive: false }).then(function (d) {
-            var q2n = A().q2n;
-            var rub = (d.money || []).filter(function (m) {
-                return String(m.currency || '').toLowerCase() === 'rub';
-            })[0];
+        var acc = c.accountId;
+        A().call('GetPositions', { accountId: acc }, { interactive: false }).then(function (d) {
+            if (accId() !== acc) return;   // пока летел ответ, выбрали другой счёт
             var secs = {};
             (d.securities || []).forEach(function (s) {
                 var units = +s.balance || 0;
                 if (s.instrumentUid) secs[s.instrumentUid] = units;
                 if (s.figi) secs[s.figi] = units;
             });
-            T.pos = { money: rub ? q2n(rub) : null, secs: secs };
+            T.pos = { money: freeRub(d), secs: secs };
             liveSlots().forEach(repaintTicketBits);
             fsRepaintBits();   // «свободно» в полосе полноэкранного режима
         }).catch(function () { /* тихо: рефы просто не покажутся */ });
@@ -2741,16 +2833,17 @@
     function pollMaxLots(only) {
         if (maxLotsOff || !awake()) return;
         var c = conn(); if (!c) return;
+        var acc = c.accountId;
         var list = only ? [slotNo(only)] : liveSlots();
         list.forEach(function (n) {
             var s = S(n);
             if (!s.uid) return;
-            var body = { accountId: c.accountId, instrumentId: s.uid };
+            var body = { accountId: acc, instrumentId: s.uid };
             var px = s.kind === 'limit' ? +s.price : 0;
             if (px > 0) body.price = A().n2q(px / bondK(s));   // облигации: ₽ → %
             var u0 = s.uid, g0 = s.gen || 0;
             A().call('GetMaxLots', body, { interactive: false }).then(function (d) {
-                var s2 = slotAlive(n, u0, g0); if (!s2) return;   // лимиты чужой бумаги
+                var s2 = slotAlive(n, u0, g0); if (!s2 || accId() !== acc) return;   // лимиты чужой бумаги или счёта
                 maxLotsFails = 0;
                 var bl = d.buyLimits || {}, sl = d.sellLimits || {};
                 // берём лимиты СВОИХ средств, не маржинальные: «доступно» должно
@@ -2762,7 +2855,7 @@
                 };
                 repaintTicketBits(n);
             }).catch(function () {
-                var s2 = slotAlive(n, u0, g0); if (!s2) return;   // и отказ тоже не её
+                var s2 = slotAlive(n, u0, g0); if (!s2 || accId() !== acc) return;   // и отказ тоже не её
                 if (++maxLotsFails >= 2) maxLotsOff = true;
                 s2.max = null;
                 repaintTicketBits(n);
@@ -2806,58 +2899,66 @@
         if (T.histBusy) return;
         if (!force && T.histTs && Date.now() - T.histTs < HIST_TTL) return;
         T.histBusy = true; T.histErr = '';
-        if (T.otab === 'hist') repaintOrders();
-        var now = Date.now();
-        A().getOperations(new Date(now - HIST_DAYS * 86400000).toISOString(), new Date(now).toISOString())
-            .then(function (res) {
-                var ops = (res && res.operations) || [];
-                var q2n = A().q2n;
-                // комиссия приходит ОТДЕЛЬНОЙ операцией со ссылкой на родителя;
-                // связь мягкая — не сошлась, просто не покажем комиссию
-                var fees = {};
-                ops.forEach(function (o) {
-                    if (o.operationType === 'OPERATION_TYPE_BROKER_FEE' && o.parentOperationId)
-                        fees[o.parentOperationId] = (fees[o.parentOperationId] || 0) + Math.abs(q2n(o.payment));
-                });
-                var rows = [], need = [];
-                ops.forEach(function (o) {
-                    var buy = BUY_OPS[o.operationType] === 1, sell = SELL_OPS[o.operationType] === 1;
-                    if (!buy && !sell) return;
-                    var qty = Math.abs(Number(o.quantity) || 0);
-                    var price = q2n(o.price);
-                    var ts = Date.parse(o.date) || 0;
-                    if (!(qty > 0) || !(price > 0) || !ts) return;
-                    var key = o.instrumentUid || o.figi || '';
-                    rows.push({
-                        key: key, buy: buy, qty: qty, price: price, ts: ts,
-                        sum: Math.abs(q2n(o.payment)) || price * qty,
-                        fee: Math.round((fees[o.id] || 0) * 100) / 100,
-                        cur: String((o.price && o.price.currency) || 'rub').toLowerCase(),
-                        ticker: '', meta: null
-                    });
-                    if (key) need.push({ instrumentUid: o.instrumentUid, figi: o.figi });
-                });
-                rows.sort(function (a, b) { return b.ts - a.ts; });
-                rows = rows.slice(0, HIST_MAX);
-                return A().resolveInstruments(need).then(function (cache) {
-                    rows.forEach(function (r) {
-                        var ins = (cache && cache[r.key]) || instrMem[r.key] || null;
-                        r.ticker = (ins && ins.ticker) || (r.key || '').slice(0, 8) || '—';
-                        // шаг цены знаем только для бумаг, побывавших в слотах;
-                        // для остальных fmtPx возьмёт свой разумный дефолт
-                        r.meta = instrMem[r.key] || null;
-                    });
-                    T.hist = rows;
-                    T.histTs = Date.now();
-                    T.histBusy = false;
-                    if (T.otab === 'hist') repaintOrders();
-                });
-            })
-            .catch(function (e) {
-                T.histBusy = false;
-                T.histErr = (e && e.message) || 'Историю получить не удалось';
-                if (T.otab === 'hist') repaintOrders();
+        repaintHist();
+        var now = Date.now(), acc = accId();
+        // не A().getOperations: тот всегда спрашивает основной счёт подключения
+        A().call('GetOperations', {
+            accountId: acc, state: 'OPERATION_STATE_EXECUTED',
+            from: new Date(now - HIST_DAYS * 86400000).toISOString(), to: new Date(now).toISOString()
+        }).then(function (res) {
+            var ops = (res && res.operations) || [];
+            var q2n = A().q2n;
+            // комиссия приходит ОТДЕЛЬНОЙ операцией со ссылкой на родителя;
+            // связь мягкая — не сошлась, просто не покажем комиссию
+            var fees = {};
+            ops.forEach(function (o) {
+                if (o.operationType === 'OPERATION_TYPE_BROKER_FEE' && o.parentOperationId)
+                    fees[o.parentOperationId] = (fees[o.parentOperationId] || 0) + Math.abs(q2n(o.payment));
             });
+            var rows = [];
+            ops.forEach(function (o) {
+                var buy = BUY_OPS[o.operationType] === 1, sell = SELL_OPS[o.operationType] === 1;
+                if (!buy && !sell) return;
+                var qty = Math.abs(Number(o.quantity) || 0);
+                var price = q2n(o.price);
+                var ts = Date.parse(o.date) || 0;
+                if (!(qty > 0) || !(price > 0) || !ts) return;
+                rows.push({
+                    key: o.instrumentUid || o.figi || '', instrumentUid: o.instrumentUid, figi: o.figi,
+                    buy: buy, qty: qty, price: price, ts: ts,
+                    sum: Math.abs(q2n(o.payment)) || price * qty,
+                    fee: Math.round((fees[o.id] || 0) * 100) / 100,
+                    cur: String((o.price && o.price.currency) || 'rub').toLowerCase(),
+                    ticker: '', meta: null
+                });
+            });
+            rows.sort(function (a, b) { return b.ts - a.ts; });
+            rows = rows.slice(0, HIST_MAX);
+            // названия спрашиваем только у показанных строк
+            return A().resolveInstruments(rows).then(function (cache) {
+                if (accId() !== acc) return;   // выбрали другой счёт: его история летит своим запросом
+                rows.forEach(function (r) {
+                    var ins = (cache && cache[r.key]) || instrMem[r.key] || null;
+                    r.ticker = (ins && ins.ticker) || (r.key || '').slice(0, 8) || '—';
+                    // шаг цены знаем только для бумаг, побывавших в слотах;
+                    // для остальных fmtPx возьмёт свой разумный дефолт
+                    r.meta = instrMem[r.key] || null;
+                });
+                T.hist = rows;
+                T.histTs = Date.now();
+                T.histBusy = false;
+                repaintHist();
+            });
+        }).catch(function (e) {
+            if (accId() !== acc) return;
+            T.histBusy = false;
+            T.histErr = (e && e.message) || 'Историю получить не удалось';
+            repaintHist();
+        });
+    }
+    function repaintHist() {
+        if (T.otab === 'hist') repaintOrders();
+        else if (dockTab === 'hist') scnDockPaint();
     }
     function pollStatus() {
         if (!stillHere()) return;
@@ -2942,7 +3043,11 @@
         // вкладка на экране: так он уже на месте, когда с неё уходят
         startBg();
         refreshStaleMeta();
-        if (fresh) { pollOb(); pollOrders(); pollStatus(); pollTape(); pollPos(); pollMaxLots(); pollPortfolio(); }
+        acctSync();
+        if (fresh) {
+            pollOb(); pollOrders(); pollStatus(); pollTape(); pollPos(); pollMaxLots(); pollPortfolio();
+            accLoad();
+        }
     }
     function stopPolling() {
         clearInterval(T.obTimer); clearInterval(T.ordTimer); clearInterval(T.stTimer);
@@ -3394,7 +3499,7 @@
         var est = s.kind === 'limit' ? price
             : (s.kind === 'stop' ? (stopLimit > 0 ? stopLimit : stopPrice) : estPrice(s));
         var sum = est * shares;
-        ensureOrderId(s, [s.uid, s.side, s.kind, s.stopKind, s.tif, lots, price, stopPrice, stopLimit, protSl, protTp].join('|'));
+        ensureOrderId(s, [accId(), s.uid, s.side, s.kind, s.stopKind, s.tif, lots, price, stopPrice, stopLimit, protSl, protTp].join('|'));
         var needType = sum >= sumLimit();
         var typed = Math.round(sum);
         var c = conn();
@@ -3551,7 +3656,7 @@
                 saveSlots();
                 if (scn) scnProtReset(n);
             }
-            A().logEvent('order_submit', (buy ? 'покупка ' : 'продажа ') + tk + ' · ' + lots + ' лот · ' + kindTxt);
+            A().logEvent('order_submit', (buy ? 'покупка ' : 'продажа ') + tk + ' · ' + lots + ' лот · ' + kindTxt + accLog(own.acc));
             if (!isStop && oid) { protRekey(ck, oid); trackOwn(oid, own); }
             // карточка заявки сама говорит, что стало с заявкой; тост был бы вторым
             // голосом об одном событии
@@ -3559,13 +3664,13 @@
             else toast((isStop ? 'Стоп-заявка' : 'Заявка') + ' выставлена: ' + tk);
             // исполнилась или отклонена прямо в ответе — в активных её не будет
             var st = resp.executionReportStatus;
-            if (!isStop && oid && (st === FILL_ST || st === REJ_ST || st === OFF_ST)) settleFate(oid, null, resp);
+            if (!isStop && oid && (st === FILL_ST || st === REJ_ST || st === OFF_ST)) settleFate(oid, null, resp, own.acc);
             // выставленная заявка блокирует деньги/бумаги — «доступно» изменилось
             pollOrders(); pollPos(); pollMaxLots(n);
             repaintSlot(n);
         }, function (e) {
             s.busy = false;
-            A().logEvent('order_error', tk + ' · ' + ((e && e.message) || '').slice(0, 120));
+            A().logEvent('order_error', tk + ' · ' + ((e && e.message) || '').slice(0, 120) + accLog(own.acc));
             // ОБРЫВ СВЯЗИ — НЕ ОТКАЗ: заявка могла дойти. Ключ сохраняем (повтор той же
             // попытки дубля не даст), защиту держим, а судьбу ищем по ключу.
             // Отказ брокера — ответ окончательный: заявки нет, ключ и защита не нужны
@@ -3585,7 +3690,7 @@
         var c = conn(); if (!c) return;
         PF.pfConfirm({ danger: true, title: 'Снять заявку?', text: 'Заявка будет отменена на бирже.', ok: 'Снять' }, function () {
             A().call('CancelOrder', { accountId: c.accountId, orderId: orderId }).then(function () {
-                A().logEvent('order_cancel', 'заявка ' + orderId.slice(0, 8) + '…');
+                A().logEvent('order_cancel', 'заявка ' + orderId.slice(0, 8) + '…' + accLog(c.accountId));
                 toast('Заявка снята');
                 pollOrders(); pollPos();
             }, function (e) { toast(e.message, true); });
@@ -3602,7 +3707,7 @@
             if (pair) pair.hold = 1;
             A().call('CancelStopOrder', { accountId: c.accountId, stopOrderId: stopOrderId }).then(function () {
                 if (pair) bracketDrop(pair);
-                A().logEvent('order_cancel', 'стоп-заявка снята');
+                A().logEvent('order_cancel', 'стоп-заявка снята' + accLog(c.accountId));
                 toast('Стоп-заявка снята');
                 scnFlowStopOff(stopOrderId);
                 pollOrders();
@@ -3683,15 +3788,15 @@
                 // разбирать его судьбу нельзя. Защита и слежка — на новом номере,
                 // а уже исполненные лоты запоминаем, их защищать тоже надо
                 fateDone[orderId] = 1;
-                if (seenOrders) delete seenOrders[orderId];
+                if (seenOrders[c.accountId]) delete seenOrders[c.accountId][orderId];
                 delete ownSent[orderId];
                 if (nid) {
-                    trackOwn(nid, { uid: o.instrumentUid, acc: accId(), px: snapped, lots: left, buy: buy, at: Date.now() });
+                    trackOwn(nid, { uid: o.instrumentUid, acc: c.accountId, px: snapped, lots: left, buy: buy, at: Date.now() });
                     if (pendingProt[orderId]) pendingProt[orderId].extra = (pendingProt[orderId].extra || 0) + (+o.lotsExecuted || 0);
                     protRekey(orderId, nid);
                     scnFlowMove(orderId, nid, snapped, left);
                 }
-                A().logEvent('order_replace', tk + ' · цена ' + fmtPx(cur, ms) + ' → ' + fmtPx(snapped, ms));
+                A().logEvent('order_replace', tk + ' · цена ' + fmtPx(cur, ms) + ' → ' + fmtPx(snapped, ms) + accLog(c.accountId));
                 toast('Заявка перенесена на ' + fmtPx(snapped, ms) + ' ₽');
                 pollOrders(); pollMaxLots();
             }, function (e) {
@@ -3796,7 +3901,7 @@
             var chain = Promise.resolve(), ok = 0, failed = [];
             // снимаем всё сразу — пары больше не связаны: иначе вторую ногу терминал
             // снимал бы сам, будто сработала первая
-            BRACKETS = BRACKETS.filter(function (b) { return b.acc !== accId(); });
+            BRACKETS = BRACKETS.filter(function (b) { return b.acc !== c.accountId; });
             saveBrackets();
             // «снято N из M» не говорит, ЧТО осталось висеть — а висящая заявка
             // это заблокированные деньги/бумаги; называем несниёмные поимённо
@@ -3835,6 +3940,11 @@
     // сменился терминалом (и наоборот) без ручной перезагрузки страницы
     window.addEventListener('broker-conn-change', function () {
         if (!tradeReady()) stopPolling();
+        else {
+            acctSync();                              // подключили другой счёт — данные прежнего долой
+            if (!A().accountsKnown()) accLoad();
+            else accCheck();                         // счёт терминала мог пропасть из токена
+        }
         // тихая проверка подключения отвечает через пару секунд после загрузки. Сцена уже
         // на экране и счёт тот же — менять в ней нечего
         if (PF.pftSceneStays()) return;
@@ -3878,11 +3988,18 @@
         for (var k = 0; k < nums.length; k++) if (used.indexOf(nums[k]) < 0) return nums[k];
         return nums[0] || 1;
     }
-    // legs: [{ticker, side:'buy'|'sell', qty (в ШТУКАХ)}]
-    PF.pftLoadPlan = function (legs) {
+    // legs: [{ticker, side:'buy'|'sell', qty (в ШТУКАХ)}]; acc — счёт, по которому план
+    // считали (портфель-зеркало): терминал переходит на него, иначе продавали бы бумаги,
+    // которых на выбранном счёте нет
+    PF.pftLoadPlan = function (legs, acc) {
         if (!tradeReady()) {
             toast('Подключите брокера в режиме «Торговля» — тогда план можно будет исполнить', true);
             return;
+        }
+        var base = A().getConn();
+        if (acc && acc === base.accountId && acc !== accId() &&
+            acctSet({ id: base.accountId, name: base.accountName, type: base.accountType })) {
+            toast('План посчитан по счёту «' + accShort(conn()) + '». Терминал перешёл на него');
         }
         legs = (legs || []).filter(function (l) { return l && l.ticker; }).slice(0, MAX_SLOTS_SCREEN);
         if (!legs.length) return;
@@ -3951,7 +4068,9 @@
     // ВНИМАНИЕ: это реальные сделки на счёте — вызывающий обязан спросить подтверждение.
     PF.pftPlaceOrders = function (legs) {
         if (!tradeReady()) return Promise.reject(new Error('Брокер не подключён или торговля недоступна'));
-        var c = conn(); if (!c || !c.accountId) return Promise.reject(new Error('Нет счёта брокера'));
+        // ОСНОВНОЙ счёт подключения, а не счёт терминала: ребаланс считан по портфелю,
+        // который зеркалит именно его
+        var c = A().getConn(); if (!c || !c.accountId) return Promise.reject(new Error('Нет счёта брокера'));
         legs = (legs || []).filter(function (l) { return l && l.ticker && (+l.qty) > 0; });
         if (!legs.length) return Promise.resolve([]);
         var results = [], chain = Promise.resolve();
@@ -4019,6 +4138,7 @@
         try { o = JSON.parse(localStorage.getItem(STAGE_KEY) || 'null'); } catch (e) {}
         if (!o || typeof o !== 'object') o = { stage: 'start', layers: {} };
         if (!o.layers || typeof o.layers !== 'object') o.layers = {};
+        if (o.layers.acct) o.layers.deck = 1;   // «Счёт» стоит рядом со списками, один не открывается
         if (o.stage !== 'start') { o.stage = 'start'; saveStageRaw(o); }
         try { localStorage.removeItem('bt_simple_v1'); localStorage.removeItem('bt_fs_v1'); } catch (e) {}
         stageState = o;
@@ -4098,12 +4218,191 @@
         return '<span class="bts-link ' + worst.state + '" title="' + esc(worst.msg) + '"><i></i>' +
             (worst.state === 'wait' ? 'ждём данные' : 'нет связи · ' + ageTxt(worst.ageMs)) + '</span>';
     }
+    // ================= СЧЁТ ДЛЯ СДЕЛОК =================
+    // Кнопка стоит в верхней строке, рядом с «Портфели» (владелец 2026-12-28:
+    // «непонятно, где происходит выбор портфеля»): с какого счёта уйдёт заявка, видно
+    // всегда, а не только в проверке. Смена счёта ничего у брокера не отправляет и не
+    // снимает — меняется то, что показывает и чем торгует терминал.
+    // Копилки, фонды и карты в список не попадают: биржевых заявок с них не бывает
+    var ACC_NOT_EX = /INVEST_BOX|INVEST_FUND|DEBIT|SAVING|DFA/;
+    var IC_PF = svgI('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/>', 15, 1.8);
+    var accSum = {};        // счёт -> {key, free, total, err, ts, busy}: суммы меню, живут минуту
+    var accListErr = '';    // почему не пришёл список счетов
+    var accFresh = false;   // счёт только что сменили: первую рыночную заявку проверяем всегда
+    // Деньги счёта на экране. Пока не пришли ОБА ответа, итога нет: половина суммы,
+    // которая через секунду вырастет втрое, хуже прочерка
+    function acctNow() {
+        var free = T.pos.money, val = T.port.ts ? portValue() || 0 : null;
+        return { free: free, val: val, total: free != null && val != null ? free + val : null };
+    }
+    function accMoney(id) {
+        var m = id === accId() ? acctNow() : null, z = accSum[id];
+        if (m && m.total != null) return m;
+        return z && z.key === A().connKey(conn()) ? z : { total: null, free: null };
+    }
+    function accKind(a) {
+        if ((conn() || {}).sandbox) return 'Деньги не настоящие';
+        if (a.type === 'ACCOUNT_TYPE_TINKOFF_IIS') return 'Инвестиционный счёт';
+        return a.type === 'ACCOUNT_TYPE_TINKOFF' ? 'Обычный счёт' : 'Счёт';
+    }
+    function accBtnInner() {
+        var c = conn(), t = accMoney(accId()).total;
+        // «песочница» уже написано справа в этой же строке
+        return IC_PF + '<span>' + esc(accShort({ name: c.accountName, id: c.accountId })) + '</span>' +
+            '<em>' + (t != null ? fmtRub(t) : '—') + '</em>' + svgI(ICP.down, 13, 2);
+    }
+    function accHtml() {
+        // в реплее счёт виртуальный: выбирать нечего
+        if (RP || !conn()) return '';
+        return '<span class="n-pfw"><button type="button" class="n-pf" id="btScnAccBtn" aria-haspopup="menu" aria-expanded="false" ' +
+            'title="Счёт, с которого уходят заявки" onclick="pftScAccMenu()">' + accBtnInner() + '</button></span>';
+    }
+    // счета для меню: текущий виден всегда, даже пока список летит
+    function accList() {
+        var cur = accId(), c = conn(), list = (A().accountsKnown() || []).filter(function (a) {
+            return a.id === cur || !ACC_NOT_EX.test(a.type);
+        });
+        if (list.some(function (a) { return a.id === cur; })) return list;
+        return [{ id: cur, name: c.accountName, type: c.accountType, level: 'trade' }].concat(list);
+    }
+    function accMenuInner() {
+        var cur = accId(), list = accList(), known = A().accountsKnown(), sand = !!conn().sandbox;
+        var rows = list.map(function (a) {
+            var on = a.id === cur, can = a.level === 'trade', m = accMoney(a.id);
+            return '<button type="button" role="menuitemradio" aria-checked="' + on + '"' + (on ? ' class="on"' : '') +
+                (can ? '' : ' disabled') + ' onclick="pftScAcc(\'' + jsArg(a.id) + '\')">' +
+                '<span class="ck">' + (on ? svgI(ICP.tick, 15, 2.4) : '') + '</span>' +
+                '<span>' + esc(accShort({ name: a.name, id: a.id })) + '<small>' + (can ? accKind(a)
+                    : a.level === 'read' ? 'Токен разрешает здесь только просмотр' : 'Токену этот счёт закрыт') + '</small></span>' +
+                (can ? '<span class="m"><b>' + (m.total != null ? fmtRub(m.total) : m.err ? 'нет ответа' : '—') + '</b><small>' +
+                    (m.free != null ? 'свободно ' + fmtRub(m.free) : '&nbsp;') + '</small></span>' : '') + '</button>';
+        }).join('');
+        var hint = accListErr ? 'Остальные счета не загрузились: ' + esc(accListErr) + ' <u role="button" tabindex="0" onclick="pftScAccAgain()">Повторить</u>'
+            : !known ? 'Спрашиваем у брокера остальные счета…'
+            : known.length < 2 && !sand ? 'Токен видит один счёт. Остальные появятся здесь, если выпустить токен на все счета.' : '';
+        return rows + (hint ? '<p>' + hint + '</p>' : '') +
+            '<p>Портфелей с ручным учётом здесь нет: с них нельзя отправить заявку.</p>';
+    }
+    function accPaint() {
+        if (!conn()) return;
+        scnSet('btScnAccBtn', accBtnInner());
+        if (scnPopIs('btScnAccM')) scnSet('btScnAccM', accMenuInner());
+    }
+    window.pftScAccMenu = function () {
+        if (scnPopIs('btScnAccM')) { scnPopClose(); return; }
+        var btn = dq('btScnAccBtn');
+        if (!btn) return;
+        btn.insertAdjacentHTML('afterend', '<div class="n-menu" id="btScnAccM" role="menu" aria-label="Счёт для сделок">' +
+            accMenuInner() + '</div>');
+        scnPopOpen(btn, dq('btScnAccM'));
+        accLoad(!!accListErr).then(accSums);
+    };
+    window.pftScAccAgain = function () { accLoad(1).then(accSums); };
+    // список счетов токена. Нужен не только меню: без него терминал не знает, чьи это
+    // счета в памяти о недоделанной защите (см. dutyAccs)
+    function accLoad(force) {
+        if (!tradeReady()) return Promise.resolve();
+        accListErr = '';
+        accPaint();
+        return A().accounts(force).then(function () {
+            accCheck();
+            if (dutyAccs().length) pollOrders(document.hidden);
+            accPaint();
+        }, function (e) {
+            accListErr = String((e && e.message) || 'брокер не ответил').replace(/\.$/, '') + '.';
+            accPaint();
+        });
+    }
+    // суммы остальных счетов — только когда меню открыли: два запроса на счёт
+    function accSums() {
+        var key = A().connKey(conn());
+        accList().forEach(function (a) {
+            var z = accSum[a.id];
+            if (a.id === accId() || a.level !== 'trade') return;
+            if (z && z.key === key && (z.busy || (z.total != null && Date.now() - z.ts < 60000))) return;
+            z = accSum[a.id] = { key: key, ts: Date.now(), busy: 1, total: z && z.key === key ? z.total : null, free: z && z.key === key ? z.free : null };
+            Promise.all([
+                A().call('GetPortfolio', { accountId: a.id }, { interactive: false }),
+                A().call('GetPositions', { accountId: a.id }, { interactive: false })
+            ]).then(function (r) {
+                var val = portList(r[0]).reduce(function (x, p) { return x + p.val; }, 0), free = freeRub(r[1]);
+                if (accSum[a.id] === z) accSum[a.id] = { key: key, ts: Date.now(), free: free, total: free + val };
+                accPaint();
+            }, function () {
+                if (accSum[a.id] === z) accSum[a.id] = { key: key, ts: 0, free: null, total: null, err: 1 };
+                accPaint();
+            });
+        });
+    }
+    // счёт терминала закрыли или отобрали у токена — торговать с него нечем
+    function accCheck() {
+        var list = A().accountsKnown(), c = conn(), base = A().getConn();
+        if (!list || !list.length || !c || c.accountId === base.accountId) return;
+        if (list.some(function (a) { return a.id === c.accountId && a.level === 'trade'; })) return;
+        var gone = accShort(c);
+        acctSet({ id: base.accountId, name: base.accountName, type: base.accountType });
+        toast(gone + ' больше не доступен этому токену. Терминал вернулся на ' + accShort(conn()), true);
+    }
+    // Всё, что на экране относится к счёту. Чужие деньги и заявки не должны провисеть ни
+    // секунды: до первого ответа нового счёта честнее прочерк. Бумага, сторона, тип и цена
+    // остаются — их выбирали не под счёт; сумма, стоп и тейк набраны под него и уходят
+    function acctReset() {
+        T.orders = []; T.stops = []; T.ordTs = T.ordErr = 0;
+        T.pos = { money: null, secs: {} };
+        T.port = { list: [], ts: 0 };
+        T.hist = []; T.histTs = 0; T.histBusy = false; T.histErr = '';
+        maxLotsFails = 0; maxLotsOff = false; scnClosesTs = 0;
+        Object.keys(SLOTS).forEach(function (n) {
+            var s = SLOTS[n];
+            s.max = null; s.prot = false; s.protSl = s.protTp = '';
+        });
+        saveSlots();
+        simpleSum = ''; scnUnit = '';
+        scnCf = null;
+        if (scnFlow) scnFlow.on = 0;   // чем кончится прежняя заявка, доскажет тост
+    }
+    // Данные в T принадлежат счёту T.acc. Сменилось подключение или счёт — старое долой
+    function acctSync() {
+        var cur = accId();
+        if (T.acc && cur && T.acc !== cur) acctReset();
+        if (cur) T.acc = cur;
+    }
+    function acctSet(a) {
+        var c = conn(), old = accId(), id = normId(a && a.id), was = acctNow();
+        if (!c || !id || id === old) return false;
+        // За этим счётом терминал не следил: его старые заявки — не новость, а снимок
+        // прошлого раза выдал бы снятое без нас за свежее событие
+        if (dutyAccs().indexOf(id) < 0) { delete seenOrders[id]; delete partialSeen[id]; }
+        if (was.total != null) accSum[old] = { key: A().connKey(c), ts: Date.now(), free: was.free, total: was.total };
+        tradeAcc = { key: A().connKey(c), id: id, name: String(a.name || 'Счёт').slice(0, 80), type: a.type || '' };
+        A().setTradeAccount(tradeAcc);
+        A().logEvent('account_pick', accShort(conn()));
+        accFresh = true;
+        acctSync();
+        scnPopClose();
+        if (sceneLive() && PF.renderNoAnim) PF.renderNoAnim();
+        pollOrders(); pollPos(); pollMaxLots(); pollPortfolio();
+        if (T.otab === 'hist' || dockTab === 'hist') loadHist(true);
+        return true;
+    }
+    window.pftScAcc = function (id) {
+        var a = accList().filter(function (x) { return x.id === id; })[0];
+        if (!a || a.level !== 'trade') return;
+        if (id === accId()) { scnPopClose(); return; }
+        // ответ на заявку ещё летит — пусть сначала придёт туда, откуда она ушла
+        if (Object.keys(SLOTS).some(function (n) { return SLOTS[n].busy; })) {
+            toast('Заявка ещё отправляется. Счёт можно сменить через секунду', true);
+            return;
+        }
+        if (acctSet(a)) toast('Заявки теперь уходят с «' + accShort(conn()) + '»');
+    };
+
     // тумблер ☀⇄☾ — видимый, в строке среды: тема сцены не следует за темой сайта
     function scnThemeHtml() {
         var night = sceneNight();
         return '<button type="button" class="bts-th" onclick="pftSceneTheme()" ' +
             'title="Тема сцены — светлая или тёмная" aria-label="Переключить тему сцены">' +
-            '<i class="' + (night ? '' : 'on') + '">☀</i><i class="' + (night ? 'on' : '') + '">☾</i></button>';
+            '<i class="' + (night ? '' : 'on') + '">' + svgI(ICP.sun, 14, 1.8) + '</i><i class="' + (night ? 'on' : '') + '">' + svgI(ICP.moon, 14, 1.8) + '</i></button>';
     }
     function envRowHtml() {
         var c = conn();
@@ -4116,9 +4415,10 @@
         // (владелец 2026-07-31): рейка открывается справа, кнопка — над ней
         var star = '<button type="button" class="bts-star' + (wlOn() ? ' on' : '') + '" onclick="pftScWl()" ' +
             'title="Полоса избранного — клавиша F" aria-label="Полоса избранного" ' +
-            'aria-pressed="' + wlOn() + '">' + (wlOn() ? '★' : '☆') + '</button>';
+            'aria-pressed="' + wlOn() + '">' + IC_STAR + '</button>';
         return '<div class="bts-top" id="pftBar">' +
             '<button type="button" class="bts-b" onclick="pftSceneBack()">' + IC_BACK + '<span>Портфели</span></button>' +
+            accHtml() +
             '<span class="sc-tabs" id="btScnScr">' + scnScreensHtml() + '</span>' +
             // омнибокс ⌘K (этап 6) пока открывает готовый поиск бумаг раунда 1
             '<button type="button" class="bts-omni" onclick="pftFsSearch()" title="Найти бумагу">' + IC_LENS +
@@ -4218,7 +4518,7 @@
         host.insertAdjacentHTML('beforeend',
             '<div class="veil" id="btOmniVeil"></div>' +
             '<div class="pal" id="btOmni" role="dialog" aria-modal="true" aria-label="Омнибокс">' +
-                '<div class="pal-in">⌕<input id="btOmniIn" type="text" autocomplete="off" spellcheck="false" ' +
+                '<div class="pal-in">' + svgI('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', 17, 1.9) + '<input id="btOmniIn" type="text" autocomplete="off" spellcheck="false" ' +
                     'placeholder="Бумага, команда или «сбер 30к»" aria-label="Поиск и команды">' +
                     '<kbd>esc</kbd></div>' +
                 '<div class="pal-body" id="btOmniBody">' + omniBodyHtml() + '</div>' +
@@ -4321,20 +4621,21 @@
     function omniCmds() {
         var out = [];
         out.push(candlesOn()
-            ? { ic: '◫', t: 'Линия вместо свечей', em: 'холст', go: function () { window.pftScMode(0); } }
-            : { ic: '◫', t: 'Свечи вместо линии', em: 'холст', go: function () { window.pftScMode(1); } });
-        out.push({ ic: '◐', t: sceneNight() ? 'Светлая сцена' : 'Тёмная сцена',
+            ? { ic: '<path d="m3 17 5.5-6 4 3.5L21 6"/>', t: 'Линия вместо свечей', em: 'холст', go: function () { window.pftScMode(0); } }
+            : { ic: '<path d="M8 3v4M8 15v6M16 3v6M16 17v4"/><rect x="5.5" y="7" width="5" height="8" rx="1"/><rect x="13.5" y="9" width="5" height="8" rx="1"/>',
+                t: 'Свечи вместо линии', em: 'холст', go: function () { window.pftScMode(1); } });
+        out.push({ ic: sceneNight() ? ICP.sun : ICP.moon, t: sceneNight() ? 'Светлая сцена' : 'Тёмная сцена',
             em: 'тумблер — и в строке среды', go: function () { window.pftSceneTheme(); } });
-        out.push({ ic: '＋', t: 'Новый экран', em: 'свои бумаги и раскладка', go: function () { window.pftScScreenAdd(); } });
+        out.push({ ic: ICP.plus, t: 'Новый экран', em: 'свои бумаги и раскладка', go: function () { window.pftScScreenAdd(); } });
         out.push(scnCmpGet().length
-            ? { ic: '⊕', t: 'Убрать сравнение', em: 'снять все линии с холста', go: function () { window.pftScCmpOff(); } }
-            : { ic: '⊕', t: 'Сравнить с индексом', em: 'IMOEX поверх свечей, до девяти линий',
+            ? { ic: ICP.cmp, t: 'Убрать сравнение', em: 'снять все линии с холста', go: function () { window.pftScCmpOff(); } }
+            : { ic: ICP.cmp, t: 'Сравнить с индексом', em: 'IMOEX поверх свечей, до девяти линий',
                 go: function () { window.pftScCmpSet('index', 'IMOEX', 'IMOEX'); } });
-        out.push({ ic: '★', t: wlOn() ? 'Скрыть полосу избранного' : 'Полоса избранного',
+        out.push({ ic: ICP.star, t: wlOn() ? 'Скрыть полосу избранного' : 'Полоса избранного',
             em: 'клавиша F · бумаги на цифрах 1–9', go: function () { window.pftScWl(); } });
         out.push(RP
-            ? { ic: '⏵', t: 'Выйти из реплея', em: 'вернуть живую сцену', go: function () { window.pftScRpExit(); } }
-            : { ic: '⏵', t: 'Реплей: неделя из прошлого', em: 'тренажёр — настоящая история, виртуальные деньги',
+            ? { ic: ICP.play, t: 'Выйти из реплея', em: 'вернуть живую сцену', go: function () { window.pftScRpExit(); } }
+            : { ic: ICP.play, t: 'Реплей: неделя из прошлого', em: 'тренажёр — настоящая история, виртуальные деньги',
                 go: function () { window.pftScReplay(); } });
         var word = (omni.intent ? '' : String(omni.q).trim().toLowerCase());
         if (!word) return out;
@@ -4392,7 +4693,7 @@
             }
             if (sect !== 'c') { sect = 'c'; html += '<div class="pal-sec">Команды сцены</div>'; }
             html += '<div class="pal-row' + (on ? ' on' : '') + '" data-omni="' + idx + '">' +
-                '<span class="cic">' + r.c.ic + '</span>' +
+                '<span class="cic">' + svgI(r.c.ic, 14, 1.9) + '</span>' +
                 '<span><b>' + esc(r.c.t) + '</b>' + (r.c.em ? ' <em>' + esc(r.c.em) + '</em>' : '') + '</span></div>';
             idx++;
         });
@@ -5133,6 +5434,12 @@
         swap: '<path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>',
         down: '<path d="m6 9 6 6 6-6"/>',
         up: '<path d="m6 15 6-6 6 6"/>',
+        go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+        sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
+        moon: '<path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/>',
+        star: '<path d="m12 3.6 2.6 5.3 5.8.85-4.2 4.1 1 5.75L12 16.9l-5.2 2.7 1-5.75-4.2-4.1 5.8-.85z"/>',
+        cmp: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+        play: '<path d="M6.5 4.5v15l12-7.5Z"/>',
         tick: '<path d="M5 12.5 10 17.5 19.5 7"/>',
         x: '<path d="M6 6l12 12M18 6 6 18"/>',
         warn: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.8h.01"/>',
@@ -5152,6 +5459,7 @@
     // деньги со знаком: плюс у прибыли обязателен — одного цвета мало, его
     // не различают люди с цветослепотой
     function fmtSgn(v) { return Math.abs(v) < 0.005 ? fmtKop(0) : (v > 0 ? '+' : '') + fmtKop(v); }
+    function fmtSgnPct(v, d) { return (Math.abs(v) < 0.5 / Math.pow(10, d) ? '' : v > 0 ? '+' : '−') + fmtN(v, d) + ' %'; }
     // «Брокерский ··2287»: куда уйдёт заявка. Слово «счёт» рядом с «··2287» лишнее
     function accShort(a) {
         if (!a) return '';
@@ -5917,7 +6225,7 @@
                 var uid = x.instrumentUid || x.figi, px = q2n(x.price);
                 if (uid && px > 0) map[uid] = px;
             });
-            T.closes = map;
+            T.closes = Object.assign(T.closes || {}, map);   // опоздавший ответ прежнего счёта не стирает нынешний
             sxTick();
         }).catch(function () { /* тихо: чипы просто без дневной дельты */ });
     }
@@ -5954,11 +6262,11 @@
             return pills + '<em class="ps-none">пока пусто</em>' + acctW;
         }
         var chips = list.slice(0, POS_CHIPS).map(function (p) {
-            var cl = (T.closes || {})[p.uid];
+            var cl = closeOf(p);
             var d = (cl > 0 && p.last > 0) ? (p.last / cl - 1) * 100 : null;
+            // знак обязателен: один цвет не различают люди с цветослепотой
             var em = d == null ? '' :
-                '<em class="' + (d >= 0 ? 'pup up' : 'pdn dn') + '">' +
-                Math.abs(d).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' %</em>';
+                '<em class="' + (Math.abs(d) < 0.05 ? '' : d > 0 ? 'up' : 'dn') + '">' + fmtSgnPct(d, 1) + '</em>';
             var uid = jsArg(p.uid);
             // клик всей плитки грузит бумагу; ховер раскрывает два действия
             // плитка мокапа: тикер голым текстом (моно 700 у самой плитки),
@@ -5970,7 +6278,7 @@
         }).join('');
         var more = list.length > POS_CHIPS
             ? '<button type="button" class="ps-more" onclick="pftSceneBack()" ' +
-              'title="Полный разбор позиций — в «Портфелях»">ещё ' + (list.length - POS_CHIPS) + ' →</button>'
+              'title="Полный разбор позиций — в «Портфелях»">ещё ' + (list.length - POS_CHIPS) + svgI(ICP.go, 13, 2) + '</button>'
             : '';
         // обёртка .ps-chips — из мокапа: она держит свой зазор между плитками
         // и отступ от ряда пилюль, а не наследует общий gap полосы
@@ -5989,7 +6297,7 @@
         return '<button type="button" class="ps-acct' + (acctOn ? ' on' : '') + '" onclick="pftScAcct()" ' +
             'title="Деньги и итог счёта' + (free != null ? ' · свободно ' + fmtRub(free) : '') + '">' +
             'Счёт' + (free != null ? ' <b>' + fmtRub(free) + '</b>' : '') +
-            ' <i>' + (acctOn ? '⌄' : '⌃') + '</i></button>';
+            svgI(acctOn ? ICP.down : ICP.up, 11, 2.2) + '</button>';
     }
     window.pftScChip = function (uid) {
         loadInstrument(sxSlot(), uid, function () {
@@ -6582,7 +6890,6 @@
         var b = document.querySelector('.bts-right .bts-star');
         if (b) {
             b.classList.toggle('on', wlOn());
-            b.textContent = wlOn() ? '★' : '☆';
             b.setAttribute('aria-pressed', String(wlOn()));
         }
         scnKResizeSoon();
@@ -6680,8 +6987,8 @@
         var favs = wlList().slice(0, 9);
         var s = S(sxSlot());
         if (!favs.length) {
-            return '<div class="wl-scroll"><div class="wl-none">Пока пусто. Жмите звезду ☆ у имени бумаги в сцене ' +
-                '(или на «Рынке» и в «Избранном» Портфелей) — бумаги появятся здесь и получат клавиши 1–9.</div></div>';
+            return '<div class="wl-scroll"><div class="wl-none">Пока пусто. Отметьте бумагу звездой рядом с её названием, ' +
+                'и она появится здесь, на клавишах 1–9.</div></div>';
         }
         var rows = favs.map(function (tk, i) {
             wlLoad(tk);
@@ -7523,7 +7830,7 @@
         var l = box && K.lv.filter(function (x) { return x.key === box.getAttribute('data-k'); })[0];
         if (!l) return;
         if (!b.classList.contains('x')) {
-            if (l.act === 'draft') scnProtShow(l.k); else window.pftScDeckShow('orders');
+            if (l.act === 'draft') scnProtShow(l.k); else window.pftScDeckShow('orders', l.id);
         } else if (l.act === 'ord') window.pftScCancelPart(l.id);
         else if (l.act === 'live') window.pftCancelStop(l.id);
         else if (l.act === 'pend') window.pftScPendClr(l.oid, l.k);
@@ -8287,120 +8594,193 @@
         for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 997;
         return SCN_HUES[h % SCN_HUES.length];
     }
-    // ---- док-«росток»: Заявки · Позиции · История · Алерты ----
-    // Вариант А (владелец 2026-07-23): полоса позиций раскрывается ВВЕРХ в
-    // панель, герой с графиком поджимается по высоте (та же пружина, что у
-    // сплита стакана). Жест-вход Г: клик по плашке заявки на графике.
+    // ================= НИЖНИЙ ЭТАЖ: СПИСКИ И «СЧЁТ» =================
+    // Стоят под графиком рядом и одной высоты (владелец 2026-12-28: «при открытом счёте
+    // он должен быть вместе с блоком, под графиком»). Заявке со стаканом остаётся вся
+    // высота экрана, кнопка «Купить» не сдвигается, что бы внизу ни открыли. Открывают
+    // этаж кнопки нижней полосы и щелчок по плашке заявки на графике.
+    var DOCK_TABS = [['orders', 'Заявки'], ['pos', 'Позиции'], ['hist', 'История'], ['alerts', 'Алерты']];
     var dockTab = 'orders';
     window.pftScDeck = function (k) {
-        var o = stageObj();
-        var open = !!o.layers.deck;
-        if (open && (!k || dockTab === k)) o.layers.deck = 0;   // повторный клик закрывает
-        else {
-            o.layers.deck = 1;
-            if (k) dockTab = k;
-            if (dockTab === 'hist') loadHist();
-        }
-        saveStageRaw(o);
-        var sc = dq('btScene'); if (sc) sc.dataset.deck = o.layers.deck ? '1' : '0';
-        scnSet('btScnDock', scnDockHtml());
-        scnSet('btScnPos', scnPosInner());   // стрелки-ярлыки полосы
-        scnDockFit();
+        var la = stageObj().layers;
+        // повторное нажатие закрывает этаж целиком: «Счёт» один под графиком не стоит
+        if (la.deck && (!k || dockTab === k)) la.deck = la.acct = 0;
+        else { la.deck = 1; if (k) dockTab = k; }
+        scnLowSet();
     };
-    // «показать»: в отличие от вкладок полосы, открытую не закрывает
-    window.pftScDeckShow = function (k) {
+    window.pftScAcct = function () {
+        var la = stageObj().layers;
+        la.acct = la.acct ? 0 : 1;
+        if (la.acct) la.deck = 1;
+        scnLowSet();
+    };
+    // «показать»: открытую вкладку не закрывает. id — чью строку подсветить
+    window.pftScDeckShow = function (k, id) {
         if (!stageObj().layers.deck || dockTab !== k) window.pftScDeck(k);
+        var box = dq('btScnDkB'), row = id && box && Array.prototype.filter.call(box.querySelectorAll('tr[data-id]'), function (r) {
+            return r.getAttribute('data-id') === id;
+        })[0];
+        if (!row) return;
+        row.classList.add('fl');
+        try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
     };
     window.pftScDockTab = function (k) {
         dockTab = k;
         if (k === 'hist') loadHist();   // тяжёлый метод — только по требованию
-        scnSet('btScnDock', scnDockHtml());
-        scnDockFit();
-    };
-    window.pftScDockShev = function () {
-        window.pftScDeck();   // шеврон — просто «закрыть росток»
+        scnDockPaint();
+        scnSet('btScnPos', scnPosInner());   // кнопка нижней полосы ходит за вкладкой
     };
     window.pftScAlertDrop = function (i) {
         ALERTS.splice(i, 1);
         saveAlerts();
         sxTick();
-        scnSet('btScnDock', scnDockHtml());
+        scnDockPaint();
     };
-    function dockOrdersRows() {
+    function scnLowSet() {
+        var la = stageObj().layers, sc = dq('btScene');
+        saveStageRaw(stageObj());
+        if (la.deck && dockTab === 'hist') loadHist();
+        if (sc) { sc.dataset.deck = la.deck ? '1' : '0'; sc.dataset.acct = la.acct ? '1' : '0'; }
+        scnDockPaint();
+        scnSet('btScnAcct', scnAcctHtml());
+        scnSet('btScnPos', scnPosInner());
+        scnKResizeSoon();   // графику досталась другая высота
+    }
+    // Вкладки и список обновляются порознь: прокрутка и фокус переживают любые котировки
+    function scnDockPaint() {
+        if (!sceneLive()) return;
+        var b = dq('btScnDkB');
+        if (!stageObj().layers.deck || !b) { scnSet('btScnDock', scnDockHtml()); return; }
+        Array.prototype.forEach.call(dq('btScnDkT').querySelectorAll('[role="tab"]'), function (t) {
+            var k = t.getAttribute('data-k'), on = k === dockTab, em = t.querySelector('em'), n = dockCount(k);
+            t.classList.toggle('on', on);
+            t.setAttribute('aria-selected', String(on));
+            if (em.textContent !== String(n || '')) em.textContent = n || '';
+        });
+        if (b.getAttribute('data-k') !== dockTab) { b.setAttribute('data-k', dockTab); b.scrollTop = 0; }
+        scnSet('btScnDkB', dockBodyHtml());
+    }
+    function dockCount(k) {
+        return k === 'orders' ? T.orders.length + T.stops.length : k === 'pos' ? (T.port.list || []).length
+            : k === 'alerts' ? ALERTS.length : 0;
+    }
+    function scnDockHtml() {
+        if (!stageObj().layers.deck) return '';
+        return '<div class="dock-tabs"><span role="tablist" id="btScnDkT" aria-label="Списки терминала">' + DOCK_TABS.map(function (t) {
+                return '<button type="button" role="tab" data-k="' + t[0] + '" aria-controls="btScnDkB" class="' + (t[0] === dockTab ? 'on' : '') + '" ' +
+                    'aria-selected="' + (t[0] === dockTab) + '" onclick="pftScDockTab(\'' + t[0] + '\')">' + t[1] +
+                    '<em>' + (dockCount(t[0]) || '') + '</em></button>';
+            }).join('') + '</span>' +
+            '<button type="button" class="keys" onclick="pftFsKeys()">? клавиши</button>' +
+            '<button type="button" class="shev" onclick="pftScDeck()" aria-label="Свернуть списки">' + svgI(ICP.down, 14, 2) + '</button></div>' +
+            '<div class="dk-body" id="btScnDkB" role="tabpanel" tabindex="0" data-k="' + dockTab + '">' + dockBodyHtml() + '</div>';
+    }
+    function dockBodyHtml() {
+        return dockTab === 'orders' ? dockOrders() : dockTab === 'pos' ? dockPos() : dockTab === 'hist' ? dockHist() : dockAlerts();
+    }
+    // ТАБЛИЦЫ. Настоящий <table>: столбцы шапки и строк совпадают сами, числа стоят по
+    // правому краю знак ₽ под знаком ₽, а на узком экране столбец сжимается до своего
+    // содержимого, но не обрезается (владелец 2026-12-28: «цены не выровнены по значку ₽»).
+    // heads: [подпись, 'n' у числовых]
+    function dkTable(kind, heads, rows) {
+        return '<table class="dk-t dk-' + kind + '"><thead><tr>' + heads.map(function (h) {
+            return '<th scope="col"' + (h[1] ? ' class="' + h[1] + '"' : '') + '>' + h[0] + '</th>';
+        }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+    }
+    // пусто, загрузка, отказ: слово и, если есть что сделать, кнопка
+    function dkNote(txt, act, fn) {
+        return '<div class="dk-empty"><p>' + txt + '</p>' +
+            (act ? '<button type="button" onclick="' + fn + '">' + act + '</button>' : '') + '</div>';
+    }
+    function dkTk(uid, tk) { return '<b>' + esc(tk || (instrMem[uid] || {}).ticker || '—') + '</b>'; }
+    // шаг цены знаем не у каждой бумаги портфеля: дешёвую без паспорта не превращаем в «0,02»
+    function dkPx(px, uid) {
+        var m = instrMem[uid];
+        return (m || !(px < 1) ? fmtPx(px, { meta: m || null })
+            : px.toLocaleString('ru-RU', { maximumSignificantDigits: 4 })) + ' ₽';
+    }
+    function dkSide(buy) { return '<td class="' + (buy ? 'g' : 'r') + '">' + (buy ? 'Покупка' : 'Продажа') + '</td>'; }
+    // o: {id, uid, buy, kind, px, req, done, stop, off}. Количество — ОСТАТОК в штуках:
+    // сколько ещё может купиться; исполненное рядом, «30 из 100»
+    function dkOrder(o) {
+        var ins = instrMem[o.uid];
+        function q(l) { return ins ? (l * (ins.lot || 1)).toLocaleString('ru-RU') : '…'; }
+        return '<tr data-id="' + esc(o.id) + '"><td>' + dkTk(o.uid) + '</td>' + dkSide(o.buy) +
+            '<td>' + o.kind + '</td><td class="n"><b>' + (o.px > 0 ? dkPx(o.px, o.uid) : '—') + '</b></td>' +
+            '<td class="n"><b>' + q(o.req - o.done) + '</b></td>' +
+            '<td class="o">' + (o.stop ? 'ждёт цены' : q(o.done) + ' из ' + q(o.req)) + '</td>' +
+            '<td><span class="dk-st">' + (o.done > 0 ? 'Частично' : 'Активна') + '</span></td>' +
+            '<td class="n"><button type="button" class="dk-x" onclick="' + o.off + '">Отменить</button></td></tr>';
+    }
+    function dockOrders() {
+        // после смены счёта «заявок нет» до первого ответа было бы неправдой
+        if (!T.ordTs) return dkNote(T.ordErr ? 'Брокер не ответил. Через несколько секунд спросим ещё раз.' : 'Загружаем заявки…');
         var rows = T.orders.map(function (o) {
-            var ms = metaSlot(o.instrumentUid);
-            var tk = (instrMem[o.instrumentUid] || {}).ticker || '—';
-            var buy = o.direction === 'ORDER_DIRECTION_BUY';
             var lim = o.orderType === 'ORDER_TYPE_LIMIT';
-            var px = ordPx(o, ms);
-            var req = +o.lotsRequested || 0, done = +o.lotsExecuted || 0;
-            var lot = (instrMem[o.instrumentUid] || {}).lot || 1;
-            return '<div class="dk-r"><b>' + esc(tk) + '</b>' +
-                '<span class="' + (buy ? 'g' : 'r') + '">' + (buy ? 'Покупка' : 'Продажа') + '</span>' +
-                '<span>' + (lim ? 'Лимит · <b>' + fmtPx(px, ms) + ' ₽</b>' : 'По рынку') + '</span>' +
-                '<span><b>' + (req * lot).toLocaleString('ru-RU') + '</b> шт</span>' +
-                '<span>' + done + ' из ' + req + '</span>' +
-                '<span class="dk-st act">' + (done > 0 ? 'Частично · ' + done + '/' + req : 'Активна') + '</span>' +
+            return dkOrder({
+                id: o.orderId, uid: o.instrumentUid, buy: o.direction === 'ORDER_DIRECTION_BUY',
+                kind: lim ? 'Лимит' : 'По рынку', px: lim ? ordPx(o, metaSlot(o.instrumentUid)) : 0,
+                req: +o.lotsRequested || 0, done: +o.lotsExecuted || 0,
                 // частично исполненную снимает свой диалог (разбивка и выбор)
-                '<span class="dk-x" role="button" tabindex="0" onclick="pftScCancelPart(\'' + jsArg(o.orderId) + '\')">Отменить</span></div>';
-        });
-        T.stops.forEach(function (o) {
-            var ms = metaSlot(o.instrumentUid);
-            var tk = (instrMem[o.instrumentUid] || {}).ticker || '—';
-            var buy = o.direction === 'STOP_ORDER_DIRECTION_BUY';
-            var px = A().q2n(o.stopPrice) * bondKUid(o.instrumentUid);   // облигации: % → ₽
-            var tp = o.stopOrderType === 'STOP_ORDER_TYPE_TAKE_PROFIT';
-            rows.push('<div class="dk-r"><b>' + esc(tk) + '</b>' +
-                '<span class="' + (buy ? 'g' : 'r') + '">' + (buy ? 'Покупка' : 'Продажа') + '</span>' +
-                '<span>' + (tp ? 'Тейк' : 'Стоп') + ' · <b>' + fmtPx(px, ms) + ' ₽</b></span>' +
-                '<span><b>' + (+o.lotsRequested || 0) + '</b> лот</span>' +
-                '<span>ждёт цены</span>' +
-                '<span class="dk-st act">Активна</span>' +
-                '<span class="dk-x" role="button" tabindex="0" onclick="pftCancelStop(\'' + jsArg(o.stopOrderId) + '\')">Отменить</span></div>');
-        });
-        // пустое состояние — приглашение с действием, не голая констатация
-        // (владелец 2026-07-23): ссылка ведёт в тикет с готовой лимиткой
-        return rows.length ? rows.join('')
-            : '<div class="dk-empty">Активных заявок нет — поставьте лимитку, она появится здесь и в стакане' +
-              '<u role="button" tabindex="0" onclick="pftScDockLim()">Поставить лимитку</u></div>';
+                off: 'pftScCancelPart(\'' + jsArg(o.orderId) + '\')'
+            });
+        }).concat(T.stops.map(function (o) {
+            var t = String(o.stopOrderType || '');
+            return dkOrder({
+                id: o.stopOrderId, uid: o.instrumentUid, buy: o.direction === 'STOP_ORDER_DIRECTION_BUY',
+                kind: /TAKE_PROFIT/.test(t) ? 'Тейк' : /STOP_LIMIT/.test(t) ? 'Стоп-лимит' : 'Стоп',
+                px: A().q2n(o.stopPrice) * bondKUid(o.instrumentUid),   // облигации: проценты в рубли
+                req: +o.lotsRequested || 0, done: 0, stop: 1,
+                off: 'pftCancelStop(\'' + jsArg(o.stopOrderId) + '\')'
+            });
+        }));
+        if (!rows.length) return dkNote('Активных заявок нет. Поставите лимитную — она появится здесь и в стакане.', 'Поставить лимитную', 'pftScDockLim()');
+        return dkTable('ord', [['Бумага'], ['Сторона'], ['Тип'], ['Цена', 'n'], ['Кол-во', 'n'], ['Исполнено', 'o'], ['Статус'], ['<span class="n-sr">Действие</span>']], rows);
     }
-    function dockPosRows() {
+    function dockPos() {
         var list = T.port.list || [];
-        if (!list.length) return '<div class="dk-empty">' + (T.port.ts
-            ? 'Позиций нет — купленное появится здесь' +
-              '<u role="button" tabindex="0" onclick="pftScDockBuy()">К покупке</u>'
-            : 'Загружаем…') + '</div>';
-        return list.map(function (p) {
-            var up = p.pnl >= 0;
-            var pct = p.avg > 0 ? Math.abs(p.last / p.avg - 1) * 100 : 0;
-            return '<div class="dk-r dk-pos" role="button" tabindex="0" onclick="pftScChip(\'' + jsArg(p.uid) + '\')">' +
-                '<b>' + esc(p.ticker) + '</b>' +
-                '<span>' + p.qty.toLocaleString('ru-RU') + ' шт</span>' +
-                '<span><b>' + fmtPx(p.avg, { meta: p.meta }) + ' ₽</b></span>' +
-                '<span><b>' + fmtPx(p.last, { meta: p.meta }) + ' ₽</b></span>' +
-                '<span class="' + (up ? 'g' : 'r') + '">' + (up ? '+' : '−') + fmtKop(Math.abs(p.pnl)) + '</span>' +
-                '<span class="' + (up ? 'g' : 'r') + '">' + (up ? '+' : '−') +
-                    pct.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' %</span>' +
-                '<span class="dk-go">в сцену →</span></div>';
-        }).join('');
+        if (!T.port.ts) return dkNote(T.port.err ? 'Брокер не ответил. Через несколько секунд спросим ещё раз.' : 'Загружаем позиции…');
+        if (!list.length) return dkNote('Позиций нет. Купленное появится здесь.', 'К покупке', 'pftScDockBuy()');
+        return dkTable('pos', [['Бумага'], ['Кол-во', 'n'], ['Средняя', 'n'], ['Текущая', 'n'], ['Прибыль', 'n'], ['Доходность', 'n'], ['<span class="n-sr">Действие</span>', 'go']],
+            list.map(function (p) {
+                // процент — от тех же денег, что в «Прибыли»: знаки не разойдутся
+                var pct = p.avg > 0 && p.qty ? p.pnl / (p.avg * Math.abs(p.qty)) * 100 : null;
+                var c = Math.abs(p.pnl) < 0.005 ? '' : p.pnl > 0 ? ' g' : ' r';
+                // нажимают всю строку, клавиатуре достаётся кнопка-тикер
+                return '<tr class="dk-hit" onclick="pftScChip(\'' + jsArg(p.uid) + '\')">' +
+                    '<td><button type="button" class="dk-tk" title="Открыть бумагу на графике">' + dkTk(p.uid, p.ticker) + '</button></td>' +
+                    '<td class="n">' + p.qty.toLocaleString('ru-RU') + '</td>' +
+                    '<td class="n"><b>' + dkPx(p.avg, p.uid) + '</b></td><td class="n"><b>' + dkPx(p.last, p.uid) + '</b></td>' +
+                    '<td class="n' + c + '">' + fmtSgn(p.pnl) + '</td>' +
+                    '<td class="n' + c + '">' + (pct == null ? '—' : fmtSgnPct(pct, 2)) + '</td>' +
+                    '<td class="n go"><span class="dk-go">на график' + svgI(ICP.go, 13, 2) + '</span></td></tr>';
+            }));
     }
-    function dockHistRows() {
-        if (T.histBusy) return '<div class="dk-empty">Загружаем историю…</div>';
-        if (T.histErr) return '<div class="dk-empty">' + esc(T.histErr) + '</div>';
-        if (!T.hist.length) return '<div class="dk-empty">За последний месяц исполненных сделок нет</div>';
-        return T.hist.slice(0, 12).map(function (r) {
+    function dockHist() {
+        if (T.histErr) return dkNote(esc(T.histErr), 'Повторить', 'pftHistReload()');
+        if (!T.histTs) return dkNote('Загружаем историю…');
+        if (!T.hist.length) return dkNote('За последний месяц исполненных сделок нет.');
+        var today = new Date().toDateString();
+        return dkTable('hist', [['Когда'], ['Бумага'], ['Сделка'], ['Кол-во', 'n'], ['Цена', 'n'], ['Сумма', 'n']], T.hist.map(function (r) {
             var d = new Date(r.ts);
-            return '<div class="dk-r"><b>' + esc(r.ticker) + '</b>' +
-                '<span class="' + (r.buy ? 'g' : 'r') + '">' + (r.buy ? 'Покупка' : 'Продажа') + '</span>' +
-                '<span>по <b>' + fmtPx(r.price, { meta: r.meta }) + ' ₽</b></span>' +
-                '<span><b>' + r.qty.toLocaleString('ru-RU') + '</b> шт</span>' +
-                '<span>' + fmtKop(r.sum) + '</span>' +
-                '<span class="dk-st done">' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) + ' · ' +
-                    d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '</span>' +
-                '<span></span></div>';
-        }).join('');
+            return '<tr><td>' + (d.toDateString() === today ? 'сегодня' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')) + ', ' +
+                d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '</td>' +
+                '<td>' + dkTk(r.key, r.ticker) + '</td>' + dkSide(r.buy) +
+                '<td class="n">' + r.qty.toLocaleString('ru-RU') + '</td>' +
+                '<td class="n"><b>' + dkPx(r.price, r.key) + '</b></td>' +
+                '<td class="n"' + (r.fee > 0 ? ' title="Комиссия ' + fmtKop(r.fee) + '"' : '') + '>' + fmtKop(r.sum) + '</td></tr>';
+        }));
     }
-    // из пустого состояния — сразу к делу: тикет с лимиткой или полем суммы
+    function dockAlerts() {
+        if (!ALERTS.length) return dkNote('Алертов нет. Колокольчик в шапке бумаги следит за ценой.', 'Поставить алерт', 'event.stopPropagation(); pftScBell()');
+        return dkTable('al', [['Бумага'], ['Условие'], ['Цена', 'n'], ['Статус'], ['<span class="n-sr">Действие</span>']], ALERTS.map(function (a, i) {
+            return '<tr><td>' + dkTk(a.uid, a.ticker) + '</td><td>' + (a.dir === 'up' ? 'выше' : 'ниже') + '</td>' +
+                '<td class="n"><b>' + dkPx(a.px, a.uid) + '</b></td>' +
+                '<td><span class="dk-st" title="Сработает один раз">ждёт цены</span></td>' +
+                '<td class="n"><button type="button" class="dk-x" onclick="pftScAlertDrop(' + i + ')">Убрать</button></td></tr>';
+        }));
+    }
+    // из пустого списка — сразу к делу: лимитная заявка или поле суммы
     window.pftScDockLim = function () {
         if (scnTktView() === 'depth') window.pftScTkt('deal');
         window.pftScKind(1);   // переключит на лимит и сфокусирует поле цены
@@ -8409,55 +8789,8 @@
         if (scnTktView() === 'depth') window.pftScTkt('deal');
         var i = dq('btSxSum'); if (i) try { i.focus(); } catch (e) {}
     };
-    function dockAlertRows() {
-        if (!ALERTS.length) return '<div class="dk-empty">Алертов нет — звоночек в шапке бумаги следит за ценой' +
-            '<u role="button" tabindex="0" onclick="event.stopPropagation(); pftScBell()">Поставить алерт</u></div>';
-        // колонки строго по шапке (Бумага·Условие·Цена·—·—·Статус·действие):
-        // «сработает один раз» кочевал по чужой колонке и ломал строй
-        return ALERTS.map(function (a, i) {
-            return '<div class="dk-r"><b>' + esc(a.ticker || '—') + '</b>' +
-                '<span>' + (a.dir === 'up' ? 'выше' : 'ниже') + '</span>' +
-                '<span><b>' + fmtPx(a.px, { meta: instrMem[a.uid] || null }) + ' ₽</b></span>' +
-                '<span></span><span></span>' +
-                '<span class="dk-st act" title="Сработает один раз">ждёт цены</span>' +
-                '<span class="dk-x" role="button" tabindex="0" onclick="pftScAlertDrop(' + i + ')">Убрать</span></div>';
-        }).join('');
-    }
-    function scnDockHtml() {
-        // закрытый росток — пустой узел (.dock:empty спрятан): полоса позиций
-        // и есть его свёрнутое состояние
-        if (!stageObj().layers.deck) return '';
-        function tab(k, lab, cnt) {
-            return '<span class="' + (dockTab === k ? 'on' : '') + '" role="tab" tabindex="0" ' +
-                'aria-selected="' + (dockTab === k) + '" onclick="pftScDockTab(\'' + k + '\')">' + lab +
-                (cnt ? ' <em>' + cnt + '</em>' : '') + '</span>';
-        }
-        var tabs = '<div class="dock-tabs">' +
-            tab('orders', 'Заявки', T.orders.length + T.stops.length) +
-            tab('pos', 'Позиции', (T.port.list || []).length) +
-            tab('hist', 'История') +
-            tab('alerts', 'Алерты', ALERTS.length) +
-            '<button type="button" class="keys" onclick="pftFsKeys()">? клавиши</button>' +
-            '<button type="button" class="shev" onclick="pftScDockShev()" aria-label="Свернуть панель">⌄</button></div>';
-        var body = dockTab === 'orders' ? dockOrdersRows()
-            : dockTab === 'pos' ? dockPosRows()
-            : dockTab === 'hist' ? dockHistRows()
-            : dockAlertRows();
-        // шапка — у КАЖДОЙ вкладки (владелец 2026-07-31: «выровнять таблицы»):
-        // история и алерты жили голыми строками, и колонки нечем было читать
-        var head = dockTab === 'orders'
-            ? '<div class="dk-hd"><span>Бумага</span><span>Сторона</span><span>Тип и цена</span><span>Кол-во</span><span>Исполнено</span><span>Статус</span><span></span></div>'
-            : dockTab === 'pos'
-                ? '<div class="dk-hd"><span>Бумага</span><span>Кол-во</span><span>Средняя</span><span>Текущая</span><span>Прибыль</span><span>Доходность</span><span></span></div>'
-            : dockTab === 'hist'
-                ? '<div class="dk-hd"><span>Бумага</span><span>Сторона</span><span>Цена</span><span>Кол-во</span><span>Сумма</span><span>Когда</span><span></span></div>'
-                : '<div class="dk-hd"><span>Бумага</span><span>Условие</span><span>Цена</span><span></span><span></span><span>Статус</span><span></span></div>';
-        return tabs + head + '<div class="dk-body">' + body + '</div>';
-    }
 
-    // ---- «Счёт» — выезжающий блок правого нижнего угла (владелец 2026-07-23):
-    // деньги собраны у места, где их тратят. Низ карточки = низ ростка (96),
-    // раскрывается вверх из-под карточки сделки, ручка — в полосе позиций
+    // ---- «Счёт»: деньги выбранного счёта, справа от списка ----
     function acctBlocked() {
         var sum = 0;
         T.orders.forEach(function (o) {
@@ -8469,65 +8802,38 @@
         });
         return sum;
     }
+    // Цена закрытия в рублях. У облигаций биржа отдаёт её в процентах от номинала, а
+    // «текущая» приходит в рублях: без перевода дневной итог был бы выдуман. Нет паспорта
+    // с номиналом — нет и ответа (0)
+    function closeOf(p) {
+        var cl = (T.closes || {})[p.uid];
+        if (!(cl > 0)) return 0;
+        return !p.bond ? cl : instrMem[p.uid] ? cl * bondKUid(p.uid) : 0;
+    }
     function acctDayPnl() {
-        var sum = 0, have = false;
+        var sum = 0, have = false, wait = false;
         (T.port.list || []).forEach(function (p) {
-            var cl = (T.closes || {})[p.uid];
+            var cl = closeOf(p);
+            if (p.bond && !instrMem[p.uid]) wait = true;
             if (!(cl > 0) || !(p.last > 0)) return;
             sum += (p.last - cl) * p.qty;
             have = true;
         });
-        return have ? sum : null;
+        return have && !wait ? sum : null;
     }
     function scnAcctHtml() {
         if (!stageObj().layers.acct) return '';
-        var free = T.pos.money;
-        var val = portValue();
-        var blk = acctBlocked();
-        var pnl = acctDayPnl();
-        function row(lab, v, cls) {
-            return '<div class="ac-r' + (cls || '') + '"><span>' + lab + '</span><b>' + v + '</b></div>';
-        }
-        var total = (free != null || val != null) ? (free || 0) + (val || 0) : null;
-        return '<div class="ac-h"><b>Счёт</b><em>' + ((conn() || {}).sandbox ? 'песочница' : 'брокерский') + '</em>' +
-            '<button type="button" class="shev" onclick="pftScAcct()" aria-label="Свернуть счёт">⌄</button></div>' +
-            row('Свободные деньги', free != null ? fmtRub(free) : '—') +
-            (blk > 0 ? row('Ждут в заявках на покупку', '≈ ' + fmtRub(blk)) : '') +
-            row('Портфель', val != null ? fmtRub(val) : '—') +
-            (pnl != null ? row('Итог дня', (pnl >= 0 ? '+' : '−') + fmtRub(Math.abs(pnl)),
-                pnl >= 0 ? ' g' : ' r') : '') +
-            (total != null ? row('Всего средств', fmtRub(total), ' sum') : '');
-    }
-    window.pftScAcct = function () {
-        var o = stageObj();
-        o.layers.acct = o.layers.acct ? 0 : 1;
-        saveStageRaw(o);
-        var sc = dq('btScene'); if (sc) sc.dataset.acct = o.layers.acct ? '1' : '0';
-        scnSet('btScnAcct', scnAcctHtml());
-        scnSet('btScnAcctW', scnAcctBtnHtml());   // стрелка на ручке
-        scnAcctFit();
-    };
-    // карточка сделки поджимается вверх над открытым «Счётом» (владелец
-    // 2026-07-24) — та же механика, что у героя над ростком (scnDockFit).
-    // Кнопка «Купить» обязана остаться на экране (закон «контент виджета
-    // подстраивается»): вторичные строки прячет CSS [data-acct], а если сцене
-    // не хватает высоты — счёт частично накрывает тикет (z-index), но тикету
-    // гарантирован минимум высоты под рабочие строки
-    var TKT_MIN_H = 540;
-    function scnAcctFit() {
-        var el = dq('btScene'), a = dq('btScnAcct');
-        if (!el) return;
-        if (a && a.childElementCount) {
-            var want = a.offsetHeight + 96 + 12;
-            var lim = el.clientHeight - 122 - TKT_MIN_H;   // тикету — минимум
-            el.style.setProperty('--bts-acct', Math.max(96 + 12, Math.min(want, lim)) + 'px');
-        } else el.style.removeProperty('--bts-acct');
-        scnDockFit();   // высота счёта — минимум высоты ростка (верхи вровень)
-        // глубина карточного стакана зависит от высоты — пересчитать после пружины
-        clearTimeout(scnAcctFit._t);
-        scnAcctFit._t = setTimeout(function () {
-            if (sceneLive()) scnDepthRepaint();
-        }, 520);
+        var m = acctNow(), day = acctDayPnl(), c = conn() || {};
+        function rub(v) { return v != null ? fmtRub(v) : '—'; }
+        function row(lab, v, cls) { return '<div class="ac-r' + (cls || '') + '"><span>' + lab + '</span><b>' + v + '</b></div>'; }
+        // строк всегда пять: карточка одной высоты со списком и не прыгает
+        return '<div class="ac-h"><b>Счёт</b><em>' + esc(accShort({ name: c.accountName, id: c.accountId })) + '</em>' +
+            '<button type="button" class="shev" onclick="pftScAcct()" aria-label="Свернуть счёт">' + svgI(ICP.down, 14, 2) + '</button></div>' +
+            row('Свободные деньги', rub(m.free)) +
+            row('Ждут в заявках', T.ordTs ? fmtRub(acctBlocked()) : '—') +
+            row('Портфель', rub(m.val)) +
+            row('Итог дня', day == null ? '—' : (day >= 0.5 ? '+' : '') + fmtRub(day), day == null || Math.abs(day) < 0.5 ? '' : day > 0 ? ' g' : ' r') +
+            row('Всего средств', rub(m.total), ' sum');
     }
 
     // ---- экраны trading:N — вкладки в строке среды (механика раунда 1) ----
@@ -8546,7 +8852,7 @@
             // ✕ нет только у последнего оставшегося
             var x = tabs.length > 1
                 ? '<i class="sct-x" role="button" tabindex="0" aria-label="Удалить экран" ' +
-                  'onclick="pftScScreenDel(event,\'' + jsArg(t) + '\')">✕</i>'
+                  'onclick="pftScScreenDel(event,\'' + jsArg(t) + '\')">' + svgI(ICP.x, 10, 2.6) + '</i>'
                 : '';
             // ВКЛАДКА МОКАПА — сам <b> в .sc-tabs (был <span> с <b> внутри:
             // правило мокапа .sc-tabs b попадало во вложенную подпись, и вкладка
@@ -8561,7 +8867,7 @@
         }).join('');
         if (tabs.length < SCN_SCREENS_MAX) {
             html += '<b class="sct add" role="button" tabindex="0" onclick="pftScScreenAdd()" ' +
-                'title="Новый экран со своими бумагами">＋</b>';
+                'title="Новый экран со своими бумагами" aria-label="Новый экран">' + svgI(ICP.plus, 12, 2) + '</b>';
         }
         return html;
     }
@@ -8652,7 +8958,7 @@
             x.classList.add('arm');
             x.textContent = 'удалить?';
             setTimeout(function () {
-                if (x.isConnected) { x.classList.remove('arm'); x.textContent = '✕'; }
+                if (x.isConnected) { x.classList.remove('arm'); x.innerHTML = svgI(ICP.x, 10, 2.6); }
             }, 3000);
             return;
         }
@@ -8705,15 +9011,10 @@
         var st = stageObj();
         var n = sxSlot(), s = S(n);
         var tktVw = RP ? 'deal' : scnTktView();
-        // РАСКЛАДКА МОКАПА (экран 22): сцена — ПОТОК, а не слои друг на друге.
-        // Строка среды · тело (рейка | герой | колонка заявки со «Счётом» под ней)
-        // · росток этажом · полоса позиций. Раскрытая панель ДВИГАЕТ контент:
-        // герой и тикет ужимаются, кнопка сделки остаётся на месте, ничего не
-        // ложится поверх. Прежде всё висело position:absolute, а «Счёт» и росток
-        // выезжали НАД тикетом — из-за этого сцена и не читалась как мокап.
-        // РОСТОК — В КОЛОНКЕ ГЕРОЯ, не этажом под всей сценой (владелец
-        // 2026-07-31): он кончается там, где начинается «Счёт», а колонка заявки
-        // держит полную высоту тела — стакану и заявке достаётся эта высота
+        // РАСКЛАДКА: сцена — ПОТОК, а не слои друг на друге. Верхняя строка · тело (график |
+        // избранное | стакан с заявкой) · нижняя полоса. Списки и «Счёт» открываются
+        // этажом под графиком и поджимают только его; колонка стакана и заявки держит
+        // полную высоту тела, кнопка сделки не сдвигается
         // «ИЗБРАННОЕ» — В ПРАВОЙ ЧАСТИ (идея владельца 2026-07-31): рейка стоит
         // МЕЖДУ графиком и колонкой заявки, а не у левого края. Так все
         // выдвижные панели (рейка, стакан сплита, счёт) живут справа одним
@@ -8726,13 +9027,13 @@
                       scnHeroHtml(n, s) +
                       // реплей: на месте ростка — планка плёнки
                       (RP ? '<div class="rp-bar" id="btScnRp">' + rpBarHtml() + '</div>'
-                          : '<div class="dock" id="btScnDock">' + scnDockHtml() + '</div>') +
+                          : '<div class="n-low"><div class="dock" id="btScnDock">' + scnDockHtml() + '</div>' +
+                            '<div class="acct" id="btScnAcct">' + scnAcctHtml() + '</div></div>') +
                   '</div>' +
                   '<aside class="bts-wl" id="btScnWl">' + scnWlHtml() + '</aside>' +
                   '<div class="tkt-col">' +
                       '<aside class="tkt' + (tktVw === 'split' ? ' tkt-x2' : '') + '" id="btScnTicket">' +
                           scnTicketHtml(n) + '</aside>' +
-                      (RP ? '' : '<div class="acct" id="btScnAcct">' + scnAcctHtml() + '</div>') +
                   '</div>' +
               '</div>'
             : '<div class="bts-body">' +
@@ -8784,7 +9085,11 @@
             scnHoldQ[id] = html;
             return;
         }
+        // фокус клавиатуры стоит на кнопке внутри узла — вернём его на то же место
+        var act = document.activeElement, at = -1, sel = 'button, [tabindex]';
+        if (act && act !== el && act.tagName !== 'INPUT' && el.contains(act)) at = Array.prototype.indexOf.call(el.querySelectorAll(sel), act);
         el.__btHtml = html; el.innerHTML = html;
+        if (at >= 0 && (act = el.querySelectorAll(sel)[at])) try { act.focus({ preventScroll: true }); } catch (e) {}
     }
     // тик данных: цена, факты, график, тикет и чипы — точечно, поле ввода не трогаем
     function sxTick() {
@@ -8805,11 +9110,10 @@
             if (RP) scnSet('btScnChart', rpChartHtml(s));
             else { scnKMount(); scnKNow(s); scnKLv(); scnKFills(); }
             scnDepthRepaint();
-            // открытый росток заявок/позиций — жив теми же тиками
-            if (stageObj().layers.deck) { scnSet('btScnDock', scnDockHtml()); scnDockFit(); }
-            // открытый «Счёт» — деньги и итог дня живут тиками
-            if (stageObj().layers.acct) { scnSet('btScnAcct', scnAcctHtml()); scnAcctFit(); }
+            scnDockPaint();
+            scnSet('btScnAcct', scnAcctHtml());
         }
+        accPaint();
         scnSet('btScnPos', scnPosInner());
         scnSet('btScnAcctW', scnAcctBtnHtml());
         wlPaint();   // активная строка рейки избранного ходит за бумагой сцены
@@ -8892,8 +9196,6 @@
         var z = parseFloat(getComputedStyle(document.body).zoom) || 1;
         var h = (window.innerHeight - el.getBoundingClientRect().top) / z;
         if (h > 480) el.style.height = h + 'px';
-        scnDockFit();
-        scnAcctFit();
         // Сцена стала ПОТОКОМ (раскладка мокапа): открытая рейка, «Счёт» или
         // росток теперь МЕНЯЮТ ширину и высоту героя, а движок графика сам
         // такого не замечает — холст остался бы прежнего размера в новом окне.
@@ -8909,28 +9211,6 @@
         if (scnHeroRO) scnHeroRO.disconnect();
         scnHeroRO = new ResizeObserver(function () { scnKResizeSoon(); });
         scnHeroRO.observe(hero);
-    }
-    // низ героя — от фактической высоты открытого ростка: она меняется
-    // вкладкой дока, а зазор к ней обязан оставаться воздухом 12px
-    // высота ростка ОДНА И ТА ЖЕ с открытым «Счётом» и без него (владелец
-    // 2026-07-31: раньше одиночный росток открывался ниже и прыгал при
-    // открытии счёта). Открытый счёт меряем и запоминаем; пока не меряли —
-    // стартовая прикидка равна его типовой карточке из четырёх строк
-    var scnAcctHMem = 208;
-    function scnDockFit() {
-        var el = dq('btScene'), d = dq('btScnDock');
-        if (!el) return;
-        // 96 — низ ростка выровнен с низом карточки сделки (владелец 2026-07-23)
-        if (d && d.childElementCount) {
-            var a = dq('btScnAcct');
-            var ah = a && a.childElementCount ? a.offsetHeight : 0;
-            if (ah) scnAcctHMem = ah;
-            d.style.minHeight = (ah || scnAcctHMem) + 'px';
-            el.style.setProperty('--bts-dock', (d.offsetHeight + 96 + 12) + 'px');
-        } else {
-            if (d) d.style.minHeight = '';
-            el.style.removeProperty('--bts-dock');
-        }
     }
     window.addEventListener('resize', scnFit);
     // ---- поля заявки ----
@@ -9028,7 +9308,7 @@
     // Двойной щелчок по «Купить» заявку не отправит (CF_GUARD), клавиша тоже:
     // подтверждение принимается только мышью или касанием.
     var CF_GUARD = 400;
-    var scnCf = null;   // {n, lots, fp, t0}
+    var scnCf = null;   // {n, acc, lots, fp, t0}
     // отпечаток заявки: изменилось хоть что-то — проверять уже нечего, а карточка
     // результата прежней заявки уступает место расчёту
     function scnFormFp(n) {
@@ -9037,7 +9317,7 @@
             simpleSum, unitOf(s)].join('|');
     }
     function scnCfFp(n) { var v = protVals(S(n)); return [scnFormFp(n), v.sl, v.tp].join('|'); }
-    function scnCfOn(n) { return !!scnCf && !RP && scnCf.n === n && scnCf.fp === scnCfFp(n); }
+    function scnCfOn(n) { return !!scnCf && !RP && scnCf.n === n && scnCf.acc === accId() && scnCf.fp === scnCfFp(n); }
     function scnCfCalc(n) {
         var s = S(n), px = scnDealPx(s), q = scnCf.lots * lotOf(s);
         if (!(px > 0)) return null;
@@ -9144,8 +9424,10 @@
         // реплей: сделка виртуальная и мгновенная — по цене плёнки, без брокера
         if (RP) { rpTrade(n, c, s.side !== 'sell'); return; }
         if (velBlock()) return;
-        if (kindOf(s) === 'market' && !scnCfAuction(s) && noAsk() && byHand(ev)) { scnSend(n, c); return; }
-        scnCf = { n: n, lots: c.lots, fp: scnCfFp(n), t0: Date.now() };
+        // после смены счёта первую заявку показываем всегда: «не спрашивать» человек
+        // разрешал, глядя на другой счёт
+        if (kindOf(s) === 'market' && !scnCfAuction(s) && noAsk() && !accFresh && byHand(ev)) { scnSend(n, c); return; }
+        scnCf = { n: n, acc: accId(), lots: c.lots, fp: scnCfFp(n), t0: Date.now() };
         scnTicketRedraw(n);
         var box = dq('btScnChk'); if (box) try { box.focus({ preventScroll: true }); } catch (e) {}
     };
@@ -9162,6 +9444,7 @@
         var c = scnCfCalc(n), ask = dq('btScnCfAsk');
         if (ask && ask.checked) noAskSet(1);
         scnCf = null;
+        accFresh = false;
         scnSend(n, c);
     };
     // Единственная дверь, через которую заявка сцены уходит брокеру
@@ -9174,7 +9457,7 @@
         s.tif = 'gtc';   // срок сцена не спрашивает: выбор из обычного тикета уехал бы молча
         if (k !== 'market') s.price = String(px);
         if (k === 'stop') { s.stopKind = s.stopKind === 'lim' ? 'lim' : 'sl'; s.stopLimit = s.price; }
-        ensureOrderId(s, ['sx', s.uid, s.side, auc ? 'auction' : k, k === 'stop' ? s.stopKind : '', c.lots,
+        ensureOrderId(s, ['sx', accId(), s.uid, s.side, auc ? 'auction' : k, k === 'stop' ? s.stopKind : '', c.lots,
             k === 'market' ? '' : px, sl, tp].join('|'));
         saveSlots();
         scnFlowStart(n, c, px, k, auc, sl, tp);
@@ -9195,7 +9478,7 @@
         var s = S(n);
         if (scnFlow) clearTimeout(scnFlow.timer);
         scnFlow = { n: n, uid: s.uid, tk: s.meta.ticker, buy: s.side !== 'sell', kind: k, auc: auc, lots: c.lots, lot: c.lot, px: px,
-            sl: sl, tp: tp, state: 'sending', on: 1, fp: scnFormFp(n), orderId: s.orderId, done: 0, dpx: 0, prot: '', tries: 0, timer: null };
+            sl: sl, tp: tp, state: 'sending', on: 1, fp: scnFormFp(n), orderId: s.orderId, acc: accId(), done: 0, dpx: 0, prot: '', tries: 0, timer: null };
     }
     function scnFlowOn(n) {
         var f = scnFlow;
@@ -9236,8 +9519,8 @@
     // первое время спрашиваем о своей заявке чаще
     function scnFlowPoll(f) {
         f.timer = setTimeout(function () {
-            if (scnFlow !== f || fateDone[f.orderId] || !awake()) return;
-            resolveFate(f.orderId, null);
+            if (scnFlow !== f || fateDone[f.orderId] || !awake() || !f.on) return;
+            resolveFate(f.orderId, null, f.acc);
             if (++f.tries < (f.kind === 'market' ? 12 : 4)) scnFlowPoll(f);
             else scnFlowPaint();   // рыночная застряла в очереди — её тоже можно снять
         }, 1000);
@@ -9471,8 +9754,10 @@
                 return;
             }
         }
-        // стрелки двигают цену на шаг инструмента — привычный жест терминалов
+        // стрелки двигают цену на шаг инструмента — привычный жест терминалов.
+        // В нижнем списке и в меню счетов они прокручивают, а не меняют заявку
         var arrow = e.code === 'ArrowUp' ? 1 : (e.code === 'ArrowDown' ? -1 : 0);
+        if (scene && arrow && t && t.closest && t.closest('.dk-body, .n-menu')) return;
         if (scene && arrow) {
             var leg = t && t.id === 'btScnProtSl' ? 'sl' : (t && t.id === 'btScnProtTp' ? 'tp' : '');
             var ss = S(sxSlot());

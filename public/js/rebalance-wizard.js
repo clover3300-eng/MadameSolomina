@@ -1421,7 +1421,7 @@
             { ticker: brokerLegTicker(ctx.buyClass, 'buy', ctx.buy), side: 'buy', qty: d.buyQty, orderType: 'limit', price: ctx.buy.price, nm: nameOf(ctx.buy, ctx.buyClass), cls: ctx.buyClass }
         ];
         if (!brokerCanTrade() || !PF.pftPlaceOrders) {
-            if (PF.pftLoadPlan) { try { PF.pftLoadPlan(legs.map(function (l) { return { ticker: l.ticker, side: l.side, qty: l.qty }; })); } catch (e) {} }
+            if (PF.pftLoadPlan) { try { PF.pftLoadPlan(legs.map(function (l) { return { ticker: l.ticker, side: l.side, qty: l.qty }; }), p.broker && p.broker.acc); } catch (e) {} }
             else toast('Подключите брокера в «Торговле», чтобы выставить заявки', true);
             return;
         }
