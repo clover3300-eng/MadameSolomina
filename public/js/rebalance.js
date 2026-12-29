@@ -104,15 +104,18 @@ function updateRebalanceStats() {
    Обещание живёт в КОНЦЕ абзаца, а не подписью у кнопки: два серых текста по
    краям витрины читались как два разных сообщения.
 
-   Статус справа (сколько портфелей просят ребаланса) показываем ТОЛЬКО когда
-   цепочка #pfLazySrc уже загружена: своих источников у вкладки нет, а тянуть
-   модуль «Портфелей» ради одной строки — платить 236КБ за подпись. Ровно так же
-   ведёт себя табло капитала в колонке (#sbCap пуст без PF). */
+   Статус справа (сколько портфелей просят ребаланса) — то же число, что у метки
+   «Ребаланса» в сайдбаре (sbDriftCount, js/sidebar-ctx.js): две цифры об одном
+   на одном экране расходиться не должны. На телефоне сайдбара нет, там считаем,
+   только если модуль «Портфелей» уже загружен. */
 function rbxAuthed() {
     try { return !!(window.supa && window.supa.enabled && window.supa.isAuthed()); } catch (e) { return false; }
 }
 function rbxDriftCount() {
-    try { return (window.PF && PF.pfDriftCount) ? PF.pfDriftCount() : 0; } catch (e) { return 0; }
+    try {
+        const n = window.sbDriftCount ? window.sbDriftCount() : null;
+        return n != null ? n : (window.PF && PF.pfDriftCount) ? PF.pfDriftCount() : 0;
+    } catch (e) { return 0; }
 }
 function rbxPlural(n, one, few, many) {
     const m10 = n % 10, m100 = n % 100;
@@ -121,9 +124,8 @@ function rbxPlural(n, one, few, many) {
     return many;
 }
 const RBX_LEAD_BASE = 'Недооценённые бумаги рынка: ОФЗ с самой высокой доходностью и акции с наибольшим потенциалом роста';
-// Вход в академию стоит во втором уровне колонки, но её нет ни в рейке 84px, ни
-// на мобиле — там кнопка возвращается сюда. Прячет её CSS по body.sb-ctx, а не
-// JS: признак ставит sbCtxSync, и держать на него подписку было бы лишней связью.
+// Вход в разборы Академии. Карточка в сайдбаре на этой странице не показывается
+// (и её можно убрать совсем), поэтому кнопка стоит здесь всегда.
 const RBX_ACAD_BTN =
     '<button type="button" class="rbx-top-btn ghost rbx-acad-btn" onclick="rbxAcademyOpen()">' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
@@ -760,11 +762,15 @@ function rbxAcademyOpen() {
     document.body.classList.add('rbxa-open');
     panel.classList.add('open');
     const body = panel.querySelector('.rbxa-body');
-    if (body) body.scrollTop = 0;
+    if (body) {
+        body.scrollTop = 0;
+        if (!body.__seen) { body.__seen = true; body.addEventListener('scroll', rbxAcademyWatch, { passive: true }); }
+    }
     // тренажёры — в исходное состояние при каждом открытии
     rbxLevelReset();
     rbxInsidePick(rbxiState.mode);
     rbxAcademyStep(1, true);
+    rbxAcademyWatch();
     if (window.Telegram?.WebApp?.HapticFeedback) {
         window.Telegram.WebApp.HapticFeedback.selectionChanged();
     }
@@ -779,6 +785,24 @@ function rbxAcademyClose() {
     rbxAcademyStopPlay();
 }
 
+// Разбор пройден, когда его пролистали до конца, — по этому считает прогресс
+// карточка Академии в сайдбаре (sbAcademyDone, js/sidebar-ctx.js). Короткий
+// разбор, которому прокрутка не нужна, засчитывается через пять секунд чтения.
+let rbxaReadTimer = 0;
+function rbxAcademyWatch(e) {
+    const panel = document.getElementById('rbxAcademy');
+    const body = panel && panel.querySelector('.rbxa-body');
+    const tab = panel && panel.querySelector('.rbxa-tab.act');
+    clearTimeout(rbxaReadTimer);
+    if (!body || !tab || !panel.classList.contains('open') || !window.sbAcademyDone) return;
+    const rest = body.scrollHeight - body.clientHeight;
+    if (rest <= 24) {
+        rbxaReadTimer = setTimeout(() => {
+            if (panel.classList.contains('open')) window.sbAcademyDone(tab.dataset.atab);
+        }, 5000);
+    } else if (e && body.scrollTop >= rest - 24) window.sbAcademyDone(tab.dataset.atab);
+}
+
 // Переключение разделов академии (Два уровня / Внутри классов / Раз в год)
 function rbxAcademyTab(name) {
     document.querySelectorAll('#rbxAcademy .rbxa-tab').forEach(btn => {
@@ -789,6 +813,7 @@ function rbxAcademyTab(name) {
     });
     const body = document.querySelector('#rbxAcademy .rbxa-body');
     if (body) body.scrollTop = 0;
+    rbxAcademyWatch();
     if (name !== 'annual') rbxAcademyStopPlay();   // ушли со вкладки — автопрогон не крутим вслепую
 }
 

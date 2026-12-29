@@ -90,12 +90,6 @@ body.dark-mode .rbx-top-btn { color: #0b1017; background: #eef2f7; }
 body.dark-mode .rbx-top-btn:hover { background: #ffffff; }
 body.dark-mode .rbx-top-btn.ghost { background: transparent; color: #9aa7ba; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
 body.dark-mode .rbx-top-btn.ghost:hover { background: rgba(255, 255, 255, 0.06); color: #eef2f7; }
-/* Вход в академию живёт во втором уровне колонки; на странице он нужен ровно
-   там, где второго уровня нет — в рейке 84px и на мобиле (body.sb-ctx ставит
-   sbCtxSync). Условие в CSS, а не в JS: подписка на чужой признак была бы
-   лишней связью между вкладкой и сайдбаром. */
-body.sb-ctx .rbx-acad-btn { display: none; }
-
 /* ─────────────── ДВА БЛОКА (R7) ───────────────
    Вместо единой карты с разделителем — самостоятельные карточки в языке
    карточки регистрации Главной (.hg-auth в home-register.css): белый фон,
@@ -194,9 +188,8 @@ body.dark-mode .rbx-hint { color: #67748a; }
 body.dark-mode .rbx-hint:hover { color: #eef2f7; background: rgba(255, 255, 255, 0.06); }
 
 /* Манифест-колонка «Зачем нужно ребалансировать» (.rbx-block-why и весь набор
-   .rbx-wc-*) удалена 2026-07-28 вместе со своими стилями: блок переехал во
-   второй уровень сайдбара (#sbCtx, .sbc-why в css/sidebar-rail.css), где у
-   «Академии» пустовал слот. Полная редакция текста — в шторке #rbxAcademy. */
+   .rbx-wc-*) удалена 2026-07-28 вместе со своими стилями. Полная редакция
+   текста — в шторке #rbxAcademy. */
 
 /* Кнопки сортировки (Доходность / Цена) живут ТОЛЬКО в ряду заголовков колонок
    (.rbx-colhead), поэтому их палитра — палитра этого ряда, а не своя: неактивный
@@ -520,8 +513,8 @@ body.dark-mode .rbx-tile .bar { background: rgba(255, 255, 255, 0.09); }
 /* ═══════════════════ АКАДЕМИЯ РЕБАЛАНСИРОВКИ (шторка справа) ═══════════════════
    Паттерн #stockDetailCard (rebalance-r4.css): панель живёт в body (переносится
    при открытии из #screen-assets), position:fixed + inset — устойчиво под
-   desktop zoom. Открывается из второго уровня сайдбара (карточка .sbc-acad),
-   а где его нет — кнопкой «Академия» в витрине вкладки (.rbx-acad-btn). */
+   desktop zoom. Открывается из карточки Академии в сайдбаре (#sbxPromo),
+   и кнопкой «Академия» в витрине вкладки (.rbx-acad-btn). */
 #rbxAcademy {
     display: flex;
     flex-direction: column;

@@ -10,7 +10,7 @@
     }
 
     // ---- Два состояния сайдбара (мокап Г1 «Мастер») ----
-    // sb-collapsed — выбор пользователя: колонка 268px или рейка 76px.
+    // sb-collapsed — выбор пользователя: колонка или узкая рейка.
     // sb-rail — ПРОИЗВОДНЫЙ признак «сейчас показана рейка», по нему живёт весь
     // css/sidebar-rail.css. Кроме свёрнутого состояния в него попадает
     // «Главная»: колонка во всю высоту поверх манифеста с живой картой читалась
@@ -27,37 +27,19 @@
     }
     window.sbRailSync = sbRailSync;
 
-    // В рейке 84px подпись раздела обрезается многоточием (переименованная из
-    // админки «Академия Ребалансировки» просит 185px), и целиком имя показывает
-    // только подсказка. Статический title из разметки после переименования врал
-    // бы — держим его равным тому, что реально написано в подписи.
-    // Подсказка называет ещё и ВЕЛИЧИНУ события, если у раздела горит метка:
-    // «Ребаланс · дрейф 4,1 п.п. в 1 портфеле». Точное число — единственное,
-    // чего сетке не сказать: панель остаётся навигацией, а «насколько»
-    // отвечает по наведению. Текст кладёт badgeSync (js/sidebar-ctx.js) в
-    // data-sb-note, чтобы у title остался ОДИН владелец — иначе после
-    // switchTab подсказка затирала бы сама себя.
+    // Подсказка исходной ссылки равна её подписи: вкладку могли переименовать в
+    // админке (js/tab-gates.js), и статический title из разметки врал бы.
     function sbTitleSync() {
         document.querySelectorAll('#sbNav .sb-item[data-tab]').forEach(function (it) {
             var lbl = it.querySelector('.sb-label');
             var tx = lbl ? lbl.textContent.trim() : '';
-            if (!tx) return;
-            var note = it.getAttribute('data-sb-note');
-            var full = note ? (tx + ' · ' + note) : tx;
-            if (it.getAttribute('title') !== full) it.setAttribute('title', full);
+            if (tx && it.getAttribute('title') !== tx) it.setAttribute('title', tx);
         });
     }
     window.sbTitleSync = sbTitleSync;
 
-    // СЕТКИ РАЗДЕЛОВ БОЛЬШЕ НЕТ (раунд 6): разделы стоят строками, и число
-    // колонок считать не от чего. Вместе с ней удалены sbNavColsSync(), признак
-    // data-cols и MutationObserver, следивший за составом ради пересчёта колонок:
-    // строка не зависит от того, сколько разделов видно, поэтому наблюдать за
-    // «Админкой» по роли и за своими вкладками из админки больше незачем.
-
-    // Умолчание — РАЗВЁРНУТО: колонка и есть навигация раздела, прятать её по
-    // умолчанию значило бы прятать второй уровень. Явный выбор пользователя
-    // (localStorage) старше умолчания.
+    // Умолчание — РАЗВЁРНУТО: в колонке видны портфели и их доходность, прятать
+    // их без спроса незачем. Явный выбор (localStorage) старше умолчания.
     function applySidebarDefault() {
         try {
             var stored = localStorage.getItem('sbCollapsed');
@@ -74,11 +56,8 @@
     else if (sbMqDesktop.addListener) sbMqDesktop.addListener(applySidebarDefault);
     window.addEventListener('load', applySidebarDefault);
 
-    // Hover-peek ОТМЕНЁН вместе с переходом на рейку «Подъём»: подглядывание
-    // существовало ровно ради подписей разделов, а на рейке 76px подписи есть
-    // всегда. Класс sb-peek больше никто не ставит; правила под него в
-    // site-layout.css остались нейтральными (css/sidebar-rail.css задаёт
-    // ширины для обоих состояний одинаково).
+    // Hover-peek отменён: подписи пунктов рейки показывает подсказка
+    // (js/sidebar-ctx.js). Класс sb-peek больше никто не ставит.
     document.addEventListener('DOMContentLoaded', function() {
         applySidebarDefault();
         document.body.classList.remove('sb-peek');
@@ -94,33 +73,24 @@
             if (lbl) lbl.textContent = collapsed ? 'Закрепить' : 'Свернуть';
             btn.title = collapsed ? 'Закрепить меню' : 'Свернуть меню';
         }
-        // та же кнопка внизу колонки: подпись обязана говорить, что произойдёт.
-        // В развёрнутой колонке её больше не видно (css: свернуть можно шевроном
-        // у имени), но в рейке она — единственный способ вернуть колонку.
-        var rb = document.querySelector('#sbRailFoot .sbc-btn');
-        if (rb) {
-            var t = collapsed ? 'Развернуть меню' : 'Свернуть в рейку';
-            rb.title = t;
-            rb.setAttribute('aria-label', t);
-        }
         // квадрат-марка: в рейке он разворачивает колонку, в колонке — обновляет
         // страницу. Подсказка обязана называть то, что случится (см. sbReload).
         var mark = document.querySelector('#sbHead .sb-logo-mark');
         if (mark) {
-            var mt = markExpands() ? 'Развернуть колонку' : 'Обновить страницу';
-            mark.title = mt;
-            mark.setAttribute('aria-label', mt);
+            mark.setAttribute('aria-label', markExpands() ? 'Развернуть колонку' : 'Обновить страницу');
+            if (window.sbMarkTip) window.sbMarkTip(markExpands());
         }
     }
     window.updateCollapseLabel = updateCollapseLabel;
 
-    window.toggleSidebarCollapse = function() {
+    // quiet — колонка раскрыта только ради поиска: выбор пользователя не меняем
+    window.toggleSidebarCollapse = function(quiet) {
         var collapsed = document.body.classList.toggle('sb-collapsed');
         document.body.classList.remove('sb-peek');
-        try { localStorage.setItem('sbCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+        if (quiet !== true) { sbForSearch = false; try { localStorage.setItem('sbCollapsed', collapsed ? '1' : '0'); } catch (e) {} }
         sbRailSync();
         updateCollapseLabel();
-        if (window.sbCtxSync) window.sbCtxSync();   // колонка второго уровня прячется/возвращается
+        if (window.sbCtxSync) window.sbCtxSync();   // колонка и рейка — разная разметка
         // ширина сайдбара изменилась → пересчитываем левый край портфеля
         requestAnimationFrame(function() {
             window.pfSyncLeftEdge && window.pfSyncLeftEdge();
@@ -134,8 +104,7 @@
     //   • колонка развёрнута — ОБНОВЛЕНИЕ страницы. Путь вкладки живёт в адресе
     //     (route-hash.js), так что возвращается ровно тот же раздел;
     //   • колонка свёрнута в рейку — марка РАЗВОРАЧИВАЕТ её (просьба владельца
-    //     2026-07-28). В рейке 84px это самая крупная мишень сверху, а шеврон
-    //     разворота стоит в самом низу — тянуться к нему через всю колонку.
+    //     2026-07-28): других кнопок разворота в рейке нет, есть Ctrl/⌘ B.
     // На «Главной» рейка не про свёртку, а про саму вкладку (sbRailSync), и
     // разворот там ничего бы не изменил — марка остаётся обновлением.
     function markExpands() {
@@ -186,6 +155,7 @@
     // аватара, а стоит открытым наверху колонки — на месте снятого слота
     // виджетов. Поэтому «открыто/закрыто» теперь означает не поле, а ПАЛИТРУ:
     // класс .on висит на #sbCmd только пока она развёрнута.
+    var sbForSearch = false;     // рейку раскрыли ради поиска — после него свернём обратно
     function sbSearchSet(on) {
         var row = document.getElementById('sbCmd');
         var inp = document.getElementById('sbSearchInput');
@@ -215,13 +185,11 @@
         if (e) { e.preventDefault(); e.stopPropagation(); }
         var row = document.getElementById('sbCmd');
         var open = !(row && row.classList.contains('on'));
-        // в рейке 84px поля нет вовсе — там на его месте кнопка-лупа. Сперва
-        // разворачиваем колонку, потом открываем палитру: клик по лупе всё
-        // равно должен приводить к поиску, а не только к ширине.
+        // в рейке поля нет — там кнопка-лупа. Сперва раскрываем колонку, потом
+        // открываем палитру; после поиска рейка вернётся сама
         if (open && document.body.classList.contains('sb-rail') && document.body.classList.contains('sb-collapsed')) {
-            window.toggleSidebarCollapse();
-            setTimeout(function () { sbSearchSet(true); }, 270);   // после перехода ширины
-            return;
+            window.toggleSidebarCollapse(true);
+            sbForSearch = true;
         }
         sbSearchSet(open);
     };
@@ -249,85 +217,64 @@
                     var back = document.getElementById('sbCmd');
                     if (back && back.classList.contains('on')) return;
                     document.body.classList.remove('sbs-open');
+                    if (sbForSearch) { sbForSearch = false; window.toggleSidebarCollapse(true); }
                 }, 260);
             }
             return r;
         };
     })();
 
-    // ===== КЛАВИАТУРА: стрелки ходят по колонке =====
-    // Tab по сайдбару работал и раньше (разделы — <a href>, второй уровень —
-    // <button>), но Tab идёт ПО ОДНОМУ узлу и не знает про сетку: чтобы попасть
-    // из «Расчёта» в «Тест» под ним, нужно было пройти весь первый ряд. Стрелки
-    // говорят на языке раскладки — влево/вправо по ряду, вверх/вниз по столбцу,
-    // а на границе сетки фокус перетекает во второй уровень и обратно.
-    // Раскладку НЕ ЗАШИВАЕМ: число колонок читаем из реального положения ячеек
-    // (в рейке колонка одна, в сетке четыре) — иначе рейка ходила бы по правилам
-    // сетки, которой в ней нет.
-    var NAVKEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Home: 1, End: 1 };
-    function sbVisible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
-    function sbNavCells() {
-        var nav = document.getElementById('sbNav');
-        if (!nav) return [];
-        // БЕЗ ФИЛЬТРА [data-tab]: видимый первый уровень на десктопе — это
-        // строки, сгенерированные в #sbFlat (sidebar-ctx.js), и data-tab у них
-        // нет — подвкладки «Портфелей» ходят через data-act="pfx"/"trading",
-        // копии настоящих вкладок несут только href/onclick, а «Ещё» — это
-        // data-act="flatmore". Отбор по data-tab оставлял бы список пустым (или
-        // ловил бы скрытые исходные ссылки) — и стрелки на этих строках молчали.
-        // Скрытые исходники отсеивает sbVisible, порядок отдаёт сам DOM.
-        return Array.prototype.filter.call(nav.querySelectorAll('.sb-item'), sbVisible);
+    // ===== КЛАВИАТУРА =====
+    // Ctrl/⌘ K (поиск) — в js/top-search.js, Ctrl/⌘ B сворачивает колонку.
+    // Судим по e.code, а не по букве: в русской раскладке клавиша B даёт «и».
+    // Внутри колонки: ↑↓ по строкам, → к глазу или периоду справа, ← обратно,
+    // Home/End к краям; с первой строки ↑ ведёт в поиск, из пустого поиска ↓ —
+    // к первой строке.
+    function sbShown() {
+        var sb = document.getElementById('sideBar');
+        return sbIsDesktop() && !sbIsHome() && !!sb && sb.getClientRects().length > 0;
     }
-    function sbCtxCells() {
-        var ctx = document.getElementById('sbCtx');
-        if (!ctx || !document.body.classList.contains('sb-ctx')) return [];
-        return Array.prototype.filter.call(ctx.querySelectorAll('.sbc-it'), sbVisible);
+    window.sbShown = sbShown;
+    function sbRows() {
+        return Array.prototype.filter.call(document.querySelectorAll('#sbRail [data-n]'), function (el) { return el.getClientRects().length > 0; });
     }
-    // РЯД — ВСЕГДА ОДНА СТРОКА (раунд 6). Прежний sbPerRow() считал ячейки в
-    // первом ряду по offsetTop, потому что разделы стояли сеткой 3–4 в ряд, а в
-    // рейке — столбиком. Теперь и в колонке, и в рейке это список: вверх-вниз
-    // ходят по одному пункту, влево-вправо делают то же самое (в списке им
-    // больше нечего значить, а отнимать привычный ход не за что).
-    function sbFocus(el) { if (el) { try { el.focus(); } catch (e) {} } }
+    function sbFocusRow(cur) {
+        var rows = sbRows(), to = cur && rows.filter(function (r) { return r.hasAttribute('aria-current'); })[0];
+        if (to || rows[0]) (to || rows[0]).focus();
+    }
     function onSbKey(e) {
-        if (!sbIsDesktop() || !NAVKEYS[e.key]) return;
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        var t = e.target;
-        if (!t || !t.closest) return;
-        // поле поиска само обрабатывает стрелки (выбор строки в палитре)
-        if (t.id === 'sbSearchInput') return;
-        var inNav = !!t.closest('#sbNav'), inCtx = !!t.closest('#sbCtx');
-        if (!inNav && !inCtx) return;
-        var cells = inNav ? sbNavCells() : sbCtxCells();
-        var i = cells.indexOf(t.closest(inNav ? '.sb-item' : '.sbc-it'));
-        if (i < 0) return;
-        var per = 1;
-        var to = null, other;
-        if (e.key === 'Home') to = cells[0];
-        else if (e.key === 'End') to = cells[cells.length - 1];
-        else if (e.key === 'ArrowRight') to = cells[Math.min(i + 1, cells.length - 1)];
-        else if (e.key === 'ArrowLeft') to = cells[Math.max(i - 1, 0)];
-        else if (e.key === 'ArrowDown') {
-            if (inNav && i + per >= cells.length) {
-                // с последнего раздела — в первый пункт второго уровня
-                other = sbCtxCells();
-                to = other.length ? other[0] : cells[cells.length - 1];
-            } else to = cells[Math.min(i + per, cells.length - 1)];
-        } else if (e.key === 'ArrowUp') {
-            if (inCtx && i === 0) {
-                other = sbNavCells();
-                to = other.length ? other[other.length - 1] : null;
-            } else to = cells[Math.max(i - per, 0)];
+        if (!sbShown() || e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target, k = e.key;
+        if (t.id === 'sbSearchInput') {
+            // со словом в поле стрелки ходят по найденному (js/top-search.js)
+            if (k === 'ArrowDown' && !t.value.trim()) { e.preventDefault(); window.sbSearchClose(); sbFocusRow(false); }
+            else if (k === 'Escape') setTimeout(function () { sbFocusRow(true); }, 0);
+            return;
+        }
+        var row = t.closest('[data-n], [data-e]');
+        if (!row) return;
+        var wrap = row.closest('.sbx-wrap, .sbx-head'), line = wrap ? Array.prototype.slice.call(wrap.querySelectorAll('[data-n], [data-e]')) : [row];
+        var to = null;
+        if (k === 'ArrowRight' || k === 'ArrowLeft') to = line[line.indexOf(row) + (k === 'ArrowRight' ? 1 : -1)];
+        else if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Home' || k === 'End') {
+            var rows = sbRows(), i = rows.indexOf(line[0]);
+            if (k === 'ArrowUp' && i === 0) to = document.body.classList.contains('sb-rail') ? null : document.getElementById('sbSearchInput');
+            else to = rows[k === 'Home' ? 0 : k === 'End' ? rows.length - 1 : Math.min(i + (k === 'ArrowDown' ? 1 : -1), rows.length - 1)];
         }
         if (!to) return;
         e.preventDefault();
-        sbFocus(to);
+        to.focus();
     }
     document.addEventListener('DOMContentLoaded', function () {
         var sb = document.getElementById('sideBar');
         // на самом сайдбаре, а не на документе: стрелки в таблицах и полях
         // страницы остаются страничными
         if (sb) sb.addEventListener('keydown', onSbKey);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.code !== 'KeyB' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !sbShown()) return;
+        e.preventDefault();
+        window.toggleSidebarCollapse();
     });
 
     window.openSidebarDrawer = function() {
@@ -442,35 +389,9 @@
         return !!(e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
             (typeof e.button === 'number' && e.button !== 0)));
     }
-    // ---- Клик по разделу управляет вторым уровнем ----
-    // Чужой раздел: переходим и РАЗВОРАЧИВАЕМ колонку — нажатие на раздел это
-    // запрос «покажи, что внутри», отвечать на него одной сменой контента,
-    // оставляя второй уровень спрятанным, неправильно.
-    // Свой (уже активный) раздел: клик схлопывает колонку в рейку и обратно.
-    // Перехода при этом НЕ делаем: мы уже здесь, а лишний switchTab перерисовал
-    // бы вкладку впустую.
-    // На мобиле не трогаем ничего: колонки там нет, а флаг общий.
-    function sbSectionOf(tab) { return SB_GROUP_OF[tab] || tab; }
-    function sbSetCollapsed(on) {
-        document.body.classList.toggle('sb-collapsed', !!on);
-        try { localStorage.setItem('sbCollapsed', on ? '1' : '0'); } catch (e) {}
-        sbRailSync();
-        updateCollapseLabel();
-        if (window.sbCtxSync) window.sbCtxSync();
-    }
-    // true — клик обслужен колонкой, переход не нужен
-    function sbColumnClick(tab) {
-        if (!sbIsDesktop() || !window.sbCtxHas || !window.sbCtxHas(tab)) return false;
-        var cur = sbSectionOf(typeof currentTab !== 'undefined' ? currentTab : '');
-        var collapsed = document.body.classList.contains('sb-collapsed');
-        if (cur === tab) { sbSetCollapsed(!collapsed); return true; }
-        if (collapsed) sbSetCollapsed(false);
-        return false;
-    }
     window.sbGo = function(e, tab) {
         if (sbModClick(e)) return true;
         if (e) e.preventDefault();
-        if (sbColumnClick(tab)) return false;
         if (tab === 'home' && typeof window.goHome === 'function') window.goHome();
         else switchTab(tab);
         return false;
@@ -478,7 +399,6 @@
     window.sbGoParent = function(e, group) {
         if (sbModClick(e)) return true;
         if (e) e.preventDefault();
-        if (sbColumnClick(group)) return false;
         window.sbNavParent(group, e);
         return false;
     };
@@ -508,9 +428,7 @@
         sbPersonalSync();
         // поиск, раскрытый в подвале, уходить вместе с вкладкой не должен зависать
         if (window.sbSearchClose) window.sbSearchClose();
-        // Второй уровень зеркалит эти же .sb-sub («Расчёт»/«Рынок») и спрашивает
-        // PF о «Портфелях» — пересобирается ПОСЛЕ простановки .active, а ещё он
-        // встаёт в разметку сразу за активным разделом (см. placeCtx)
+        // колонка и вкладки страницы (js/sidebar-ctx.js) — после смены вкладки
         if (window.sbCtxSync) window.sbCtxSync();
     }
     window.sbSyncActive = sbSyncActive;

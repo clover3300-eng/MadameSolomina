@@ -798,6 +798,7 @@
     window.addEventListener('resize', function () { schedule(); schedulePaint(); });
     // тест из колонки сайдбара открывает полку подбора, а не оверлей r5
     window.r5OpenQuiz = openQuiz;
+    window.r5CloseQuiz = closeQuiz;   // вкладка «Подбор» над страницей
     render();
     // цены MOEX приходят асинхронно — досчитываем, когда появятся
     var t2 = 0;

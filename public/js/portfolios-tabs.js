@@ -11,7 +11,7 @@
     var PF = window.PF;
     // импорт ядра (уже загружено):
     var attr = PF.attr, calcPf = PF.calcPf, clamp = PF.clamp, colorVal = PF.colorVal, dayDelta = PF.dayDelta, dq = PF.dq;
-    var esc = PF.esc, findPf = PF.findPf, fmtPct = PF.fmtPct, fmtPrice = PF.fmtPrice, fmtQty = PF.fmtQty, fmtRub = PF.fmtRub;
+    var esc = PF.esc, findPf = PF.findPf, fmtPrice = PF.fmtPrice, fmtQty = PF.fmtQty, fmtRub = PF.fmtRub;
     var jsArg = PF.jsArg, pfQuotesWarming = PF.pfQuotesWarming, ruDate = PF.ruDate, skelHtml = PF.skelHtml, toast = PF.toast, visibleItems = PF.visibleItems;
     // импорт конструктора (portfolios-dash.js, уже загружен):
     var DASH_KEY = PF.DASH_KEY, DASH_TABS_KEY = PF.DASH_TABS_KEY, PFD_PLUS_SVG = PF.PFD_PLUS_SVG, dashCfgFor = PF.dashCfgFor, pfTabCfgs = PF.pfTabCfgs;
@@ -26,7 +26,7 @@
     // ====================================================================
     // ---- подвкладки (Обзор | Портфели | Аналитика | Отчёты | Операции | Настройки) ----
     // [ключ, подпись]. С 2026-07-28 они рисуются вторым уровнем колонки сайдбара
-    // (PF.sbSideModel ниже), иконки им даёт js/sidebar-ctx.js по ключу.
+    // (PF.sbModel ниже), иконки им даёт js/sidebar-ctx.js по ключу.
     var PFX_TABS = [
         ['overview',  'Обзор'],
         // «Мои портфели», не «Портфели»: вкладка сайдбара уже зовётся «Портфели» —
@@ -211,187 +211,46 @@
             pfxSyncPath();
         }
     }
-    // шестерёнка «Настроек» — с 2026-07-21 подвкладка рендерится иконкой, а с
-    // 2026-07-22 живёт не в ряду, а в ПРАВОМ кластере шапки сразу за «Поиском»
-    // (кнопка #pfGearBtn, скин звоночка #nfBell): это конфиг, а не восьмой вид
-    // данных, и в кластере действий ему место честнее, чем в ряду разделов
-    // подвкладки, живущие РЯДОМ (без «Настроек» — они ушли в шестерёнку шапки)
-    function pfxRowTabs() { return PFX_TABS.filter(function (t) { return t[0] !== 'settings'; }); }
-
-    // ================= МОДЕЛЬ БОКОВОЙ КОЛОНКИ (сайдбар «Подъём») =================
-    // С этой правкой второй уровень «Портфелей» живёт НЕ в шапке, а в колонке
-    // сайдбара (js/sidebar-ctx.js рисует, мы отдаём данные). Сюда переехали:
-    // ряд подвкладок (был #topBarPfMarket), шестерёнка «Настроек» (была в правом
-    // кластере шапки), список открытых вкладок-портфелей (был попапом на пилюле)
-    // и экраны «Торговли» третьим уровнем (полоса внизу экрана осталась).
+    // ================= МОДЕЛЬ ДЛЯ КОЛОНКИ САЙДБАРА =================
+    // Рисует js/sidebar-ctx.js, мы отдаём данные: какая подвкладка открыта, у
+    // каждого портфеля сумма, доходность за всё время и за сегодня, какие
+    // портфели ушли от цели и насколько свежи цены.
     //
-    // Числа только ЧЕСТНЫЕ: счётчик появляется, когда его есть откуда взять, а
-    // дневное изменение портфеля — лишь при наличии вчерашнего снимка (dayDelta
-    // возвращает null, пока снимка нет; выдумывать проценты нельзя).
-    function pfxSideCount(key) {
-        try {
-            if (key === 'ports') return PF.store.items.length || null;
-            if (key === 'ops') {
-                var n = PF.collectTrades ? PF.collectTrades(true).length : 0;
-                return n || null;
-            }
-            if (key === 'trading') {
-                var s = PF.pfxTradeTabs ? PF.pfxTradeTabs().length : 0;
-                return s > 1 ? s : null;      // один экран — не число, а данность
-            }
-        } catch (e) {}
-        return null;
-    }
-    // дневное изменение портфеля в процентах (или null — снимка ещё нет)
-    function pfxSideDay(p, value) {
-        var d = dayDelta(p, value);
-        if (d == null) return null;
-        var base = value - d;
-        if (!(base > 0)) return null;
-        var pct = d / base * 100;
+    // Числа только ЧЕСТНЫЕ. Нет вложений или вчерашней точки отсчёта (dayDelta
+    // вернул null) — отдаём null, и колонка ставит прочерк. Пока котировок не
+    // было ни разу, calcPf считает по ценам покупки и у всех вышел бы ноль:
+    // settled/okTs говорят колонке, что таким числам верить нельзя.
+    function sbPct(pct) {
         if (!isFinite(pct)) return null;
-        return { tx: (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1).replace('.', ',') + '%', neg: pct < 0 };
+        var tx = Math.abs(pct).toFixed(1).replace('.', ',');
+        if (tx === '0,0') return { tx: '0,0%', s: 0 };
+        return { tx: (pct > 0 ? '+' : '−') + tx + '%', s: pct > 0 ? 1 : -1 };
     }
-    // ---- КАПИТАЛ ДЛЯ ШАПКИ КОЛОНКИ (сайдбар «Верстак», мокап Б) ----
-    // Отдельно от sbSideModel: блок капитала висит в сайдбаре на ЛЮБОЙ вкладке,
-    // а модель второго уровня собирается только для «Портфелей».
-    // Суммируем ВСЕ портфели, включая скрытые: p.hidden прячет карточку на
-    // «Обзоре», но не деньги (см. память hide-scope-overview-only).
-    // Дневное изменение — только при вчерашнем снимке: dayDelta вернул null у
-    // всех ⇒ chip остаётся null и в разметке его просто нет.
-    // ВОЗРАСТ ЦЕН. PF.quotesOkTs (portfolios-core.js) — время последних РЕАЛЬНО
-    // пришедших котировок, а не последней попытки: если MOEX молчит, оно стоит
-    // на месте. Пока цены моложе порога, табло молчит тоже — метка появляется
-    // ровно тогда, когда числам перестало быть можно верить как «сейчас».
-    var STALE_MS = 5 * 60000;
-    function capStale() {
-        var ok = PF.quotesOkTs || 0;
-        if (!ok) return PF.quotesTs ? 'Цены ещё не пришли' : null;   // попытки были, ответа нет
-        if (Date.now() - ok < STALE_MS) return null;
-        var d = new Date(ok), p = function (n) { return n < 10 ? '0' + n : '' + n; };
-        return 'Цены на ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    function sbDay(p, value) {
+        var d = dayDelta(p, value);
+        return d == null || !(value - d > 0) ? null : sbPct(d / (value - d) * 100);
     }
-    PF.sbCapModel = function () {
-        if (!pfxWide()) return null;
-        var items = (PF.store && PF.store.items) || [];
-        // ПУСТО — это тоже состояние, а не «нечего показывать»: колонка отдаёт
-        // вход вместо схлопнутой дыры (js/sidebar-ctx.js)
-        if (!items.length) return { empty: 'new' };
-        var total = 0, day = 0, dayKnown = false;
-        items.forEach(function (p) {
-            var c = calcPf(p);
-            total += c.value;
-            var d = dayDelta(p, c.value);
-            if (d != null) { day += d; dayKnown = true; }
-        });
-        // Портфель заведён, но бумаг в нём нет: капитала всё равно нет, а звать
-        // заводить ВТОРОЙ портфель было бы советом мимо — зовём наполнить этот
-        if (!(total > 0)) return { empty: 'fill' };
-        var chip = null, dayRub = null;
-        if (dayKnown && total - day > 0) {
-            var pct = day / (total - day) * 100;
-            if (isFinite(pct)) chip = { tx: (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1).replace('.', ',') + '%', neg: pct < 0 };
-            // день В РУБЛЯХ — из тех же снимков, что дают dayDelta; отдельного
-            // расчёта не нужно, только знак и формат (раунд 4)
-            dayRub = (day >= 0 ? '+' : '−') + fmtRub(Math.abs(day));
-        }
+    PF.sbModel = function () {
         return {
-            total: total,                 // сырое число — под интрадей-ряд спарклайна
-            cap: fmtRub(total),
-            chip: chip,
-            dayRub: dayRub,
-            // Долей классов табло больше не показывает: полоса с насечкой цели
-            // снята в пользу линии дня (2026-07-28). Дрейф остался бейджем на
-            // кружке «Ребаланса» — его и считаем.
-            drift: (PF.pfDriftCount ? PF.pfDriftCount() : 0),
-            // возраст цен: строка-метка либо null, если числа свежие
-            stale: capStale()
-        };
-    };
-    PF.sbSideModel = function () {
-        if (!pfxWide()) return null;              // на мобиле колонки нет вовсе
-        var eff = pfxEffTab();
-        var items = PF.store.items;
-        // шапка колонки: капитал и его изменение за день — суммарно по ВСЕМ
-        // портфелям (скрытые тоже считаются: деньги никуда не деваются)
-        var total = 0, day = 0, dayKnown = false;
-        items.forEach(function (p) {
-            var c = calcPf(p);
-            total += c.value;
-            var d = dayDelta(p, c.value);
-            if (d != null) { day += d; dayKnown = true; }
-        });
-        var chip = null;
-        if (dayKnown && total - day > 0) {
-            var pct = day / (total - day) * 100;
-            if (isFinite(pct)) chip = { tx: (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1).replace('.', ',') + '%', neg: pct < 0 };
-        }
-        // ---- разделы ----
-        var secs = [];
-        pfxRowTabs().forEach(function (t) {
-            var key = t[0];
-            var on = key === 'trading' ? pfxIsTradeTab(eff) : eff === key;
-            secs.push({
-                act: key === 'trading' ? 'trading' : 'pfx', key: key, tx: t[1],
-                icon: null, iconKey: key, on: on, n: pfxSideCount(key)
-            });
-            // экраны «Торговли» — третий уровень, разворачивается на своём разделе
-            if (key === 'trading' && on) {
-                var tabs = PF.pfxTradeTabs ? PF.pfxTradeTabs() : ['trading'];
-                if (tabs.length > 1) {
-                    tabs.forEach(function (tt) {
-                        secs.push({
-                            act: 'pfx', key: tt, cls: 'lvl3',
-                            tx: (PF.pfxTradeName && PF.pfxTradeName(tt)) || 'Основной',
-                            on: eff === tt
-                        });
-                    });
-                }
-            }
-        });
-        // ---- ПОРТФЕЛИ ----
-        // Показываем ВСЕ портфели, а не только те, чьи вкладки открыты (просьба
-        // 2026-08-05): колонка — перечень того, что у пользователя есть, и искать
-        // свой портфель по вкладкам «а открыт ли он» неоткуда. Клик по строке
-        // открывает вкладку (pfxOpenPfTab заводит её при надобности), крестик
-        // остаётся только у ОТКРЫТЫХ — закрывать нечего, если вкладки нет.
-        var curPid = pfxIsPfTab(eff) ? eff.slice(3) : null;
-        var ports = PF.store.items.map(function (p) {
-            var c = calcPf(p);
-            // ДОХОДНОСТЬ ЗА ВСЁ ВРЕМЯ ВМЕСТО СУММЫ (просьба 2026-08-04). Сумма
-            // отвечала на «сколько здесь», но в перечне из четырёх строк это
-            // четыре длинных числа, между которыми нечего сравнивать. Процент
-            // сравним сразу — и он же говорит, стоило ли; сама сумма осталась в
-            // подсказке строки. Считаем к вложенному (c.pnlPct), как на карточке.
-            var ret = c.invested > 0 && isFinite(c.pnlPct)
-                ? { tx: fmtPct(c.pnlPct), neg: c.pnlPct < 0 } : null;
-            return {
-                act: 'pf', key: p.id, tx: p.name, dot: colorVal(p.color),
-                on: curPid === p.id, cls: p.hidden ? 'dim' : '',
-                title: p.name + ' · ' + fmtRub(c.value) + (ret ? ' · ' + ret.tx + ' за всё время' : ''),
-                ret: ret,
-                chg: pfxSideDay(p, c.value),
-                // всплывающий глаз (js/sidebar-ctx.js, act 'pf-hide'): скрытие портфеля
-                // осталось единственным в проекте, и держать его только в меню «Видимость»
-                // в шапке — далеко от самого портфеля
-                hide: { act: 'pf-hide', key: p.id, off: !!p.hidden },
-                close: pfxOpenPfTabs.indexOf(p.id) >= 0 ? { act: 'pf-close', key: p.id } : null
-            };
-        });
-        ports.push({ act: 'pf-new', key: '', tx: 'Новый портфель', iconKey: 'plus', cls: 'gh' });
-        var groups = [{ label: 'Разделы', items: secs }];
-        groups.push({ label: 'Портфели', items: ports });
-        return {
-            title: 'Портфели',
-            cap: items.length ? fmtRub(total) : null,
-            chip: chip,
-            groups: groups,
-            foot: { act: 'pfx', key: 'settings', tx: 'Настройки', iconKey: 'settings', on: eff === 'settings' }
+            tab: pfxEffTab(),
+            settled: PF.quotesTs > 0 && !PF.pfQuotesWarming(),   // попытка получить цены завершена
+            // когда цены пришли в последний раз; в демо-режиме (js/data.js) — никогда:
+            // там цены облигаций выдуманы
+            okTs: window.demoData ? 0 : PF.quotesOkTs || 0,
+            drift: PF.pfDriftList ? PF.pfDriftList() : [],
+            items: PF.store.items.map(function (p) {
+                var c = calcPf(p);
+                return {
+                    id: p.id, empty: !(c.value > 0), sum: fmtRub(c.value),
+                    all: c.invested > 0 ? sbPct(c.pnlPct) : null,
+                    day: c.value > 0 ? sbDay(p, c.value) : null
+                };
+            })
         };
     };
     // Обёртка контента #pfxTabPanel. Ролей ARIA у неё БОЛЬШЕ НЕТ: tabpanel без
     // tablist невалиден, а кнопок-вкладок в документе не осталось — второй
-    // уровень уехал в колонку сайдбара (PF.sbSideModel + js/sidebar-ctx.js).
+    // уровень уехал в колонку сайдбара (PF.sbModel + js/sidebar-ctx.js).
     // Сам узел жив как точка опоры разметки: на #pfxTabPanel завязаны отступы
     // полноэкранных сцен (css/broker.css, полоса экранов «Торговли»).
     function pfxPanelWrap(inner) {
@@ -977,7 +836,7 @@
             // у гостя «Портфель» — единственное осмысленное действие: подсвечен синим
             '<button type="button" class="pfab-btn' + (empty ? ' primary' : '') + '" onclick="pfAddPortfolio()" data-tip="Портфель" title="Создать новый портфель">' + PF.PLUS_SVG + '<span>Портфель</span></button>' +
             // «ВИДИМОСТЬ» ИЗ ПАНЕЛИ УБРАНА (2026-08-04): глаз стоит на самой строке
-            // портфеля во втором уровне сайдбара (js/sidebar-ctx.js, act 'pf-hide') —
+            // портфеля в колонке сайдбара (js/sidebar-ctx.js, act 'eye') —
             // там, где портфель и живёт. Меню в углу было вторым входом в то же
             // действие, причём дальше от объекта. На мобиле кнопка остаётся
             // (topBarActionsHtml): колонки сайдбара там нет.

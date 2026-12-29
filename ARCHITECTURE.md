@@ -69,7 +69,7 @@
 | 15 | app-state.js | Персист состояния в localStorage (`msolominа_state`): расчёт, бэктест, вкладка, тема |
 | 16 | calc-r5.js | Вкладка «Расчёт» R5 (2 карточки, перенос nd-узлов) |
 | 17 | dashboard.js | Дашборд (`dash_portfolio_v1`) |
-| 18 | sidebar.js | Сайдбар с раскрывающимися подразделами |
+| 18 | sidebar.js, sidebar-ctx.js | Сайдбар. `sidebar.js` — свёртка, поиск, клавиатура, мобильная шторка; `sidebar-ctx.js` — колонка десктопа (разделы, портфели, карточка Академии) и вкладки страниц `#pgTabs`. Ключи: `sb_prefs_v1` (в облако), `sb_pf_v1`, `sb_last_v1` (только в браузере) |
 | 19 | stock-terminal.js | Рынок·Акции (Google-CSV, US-формат чисел!) |
 | 20 | bond-terminal.js | Рынок·Облигации (`bnd_fav_v1`) |
 | 21 | table-tooltip.js | Тултипы таблиц |

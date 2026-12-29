@@ -136,6 +136,7 @@
 
 function loadDemoData() {
     console.log('[DEMO] Loading demo data (API unavailable)');
+    window.demoData = true;   // цены облигаций ниже выдуманы — сайдбар не выдаёт их за живые (PF.sbModel)
 
     // Ставки
     ratesData = { keyRate: '21.0%', depositRate: '21.5%', inflation: '9.13%', ofz10: '15.8%' };

@@ -743,7 +743,7 @@ function pfHoverPrime(e) {
         document.removeEventListener('pointerover', pfHoverPrime);
         return;
     }
-    var el = e.target && e.target.closest ? e.target.closest('a[href="/portfolios"], [data-tab="portfolios"]') : null;
+    var el = e.target && e.target.closest ? e.target.closest('a[href^="/portfolios"], [data-tab="portfolios"]') : null;
     if (el) {
         document.removeEventListener('pointerover', pfHoverPrime);
         window.ensurePortfoliosJs();
