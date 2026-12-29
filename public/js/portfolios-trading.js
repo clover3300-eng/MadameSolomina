@@ -1894,7 +1894,7 @@
         for (var i = 0; i < nums.length; i++) if (S(nums[i]).uid === uid) return nums[i];
         return nums[0] || 1;
     }
-    function loadInstrument(n, uid, then) {
+    function loadInstrument(n, uid, then, fail) {
         var s = S(n);
         if (s.uid === uid && !s.loading) { if (then) then(s); return; }
         // Пока паспорт новой бумаги летит, в слоте её uid и СТАРОЕ название: заявку в
@@ -1917,6 +1917,7 @@
         }, function (e) {
             if (s.uid !== uid) return;
             s.loading = false; s.uid = s.back; clearBook(s);
+            if (fail) fail();
             repaintSlot(n); pollOb();
             toast('Бумага не открылась' + (s.uid && s.meta ? ', остаёмся на ' + s.meta.ticker : '') + ': ' + e.message, true);
         });
@@ -3998,7 +3999,7 @@
             if (l.qty > 0 && !k) {
                 toast('По плану ' + l.tk + ' — ' + l.qty + ' шт, это меньше лота (' + lotOf(s) + ' шт). Объём выберите сами', true);
             }
-        });
+        }, function () { planRest.unshift(l); scnTicketBits(); });   // не открылась — остаётся в плане, можно повторить
     }
     function planSay(l) { return (l.sell ? 'продать ' : 'купить ') + l.tk; }
     function scnPlanInner() {
@@ -9188,6 +9189,7 @@
         }
         scnSet('btScnTypes', scnTypesHtml(n));
         scnSet('btScnStale', scnStaleInner(n));   // возраст данных в баннере тикает
+        scnSet('btScnPlan', scnPlanInner());
         scnSet('btScnPxNow', scnPxNow(s));
         scnSet('btScnGap', scnPxGap(s));
         var gap = dq('btScnGap'); if (gap) gap.classList.toggle('r', scnPxFar(s));

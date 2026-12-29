@@ -262,11 +262,6 @@
 .bts-chart { position: relative; flex: 1; min-height: 0; margin-top: 20px; display: flex; flex-direction: column; }
 .bts-canvas { position: relative; flex: 1; min-height: 0; }
 .bts-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.bts-line { fill: none; stroke: var(--acc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; vector-effect: non-scaling-stroke; }
-.bts-area { fill: var(--acc); opacity: 0.08; }
-.bts-close { stroke: var(--hair); stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
-.bts-cdot { fill: var(--acc); }
-.bts-cdot.halo { opacity: 0.18; }
 .bts-cnote { flex: 1; display: grid; place-items: center; font: 500 12px var(--font-ui); color: var(--dim); }
 .bts .ptag {
     position: absolute; right: 0;
@@ -276,25 +271,6 @@
 .bts .ax-dates {
     display: flex; justify-content: space-between;
     font: 400 9.5px var(--font-num); color: var(--dim); padding: 6px 2px 0;
-}
-/* маркер своей сделки на линии */
-.bts .trm {
-    position: absolute; width: 9px; height: 9px; border-radius: 50%;
-    background: var(--grn); z-index: 6; transform: translate(-50%, -50%);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--grn) 22%, transparent), 0 0 0 1.5px var(--card) inset;
-}
-.bts .trm.sell { background: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent), 0 0 0 1.5px var(--card) inset; }
-.bts .trm-tag {
-    position: absolute; display: inline-flex; align-items: center; gap: 6px;
-    font: 600 10px var(--font-num); color: var(--grn);
-    background: color-mix(in srgb, var(--grn) 8%, var(--card));
-    border: 1px solid color-mix(in srgb, var(--grn) 35%, transparent);
-    border-radius: 7px; padding: 3px 8px; z-index: 6; white-space: nowrap;
-}
-.bts .trm-tag.sell {
-    color: var(--red);
-    background: color-mix(in srgb, var(--red) 8%, var(--card));
-    border-color: color-mix(in srgb, var(--red) 35%, transparent);
 }
 
 /* ---------- тикет-колонка ---------- */
@@ -414,9 +390,6 @@
 /* ЛОВУШКА ИМЁН: обёртка квитанции звалась .sum — и ловила строку «Всего
    средств» счёта (.ac-r.sum), сажая её в колонку. Теперь .tk-sumw. */
 .bts .tk-sumw:empty { display: none; }
-.bts .sum-hint { font: 400 11.5px/1.5 var(--font-ui); color: var(--mut); padding: 5px 0; }
-.bts .sum-hint b { font: 700 11.5px var(--font-num); color: var(--ink); }
-.bts .sum-hint .mut { color: var(--dim); }
 .bts .sum-lead {
     display: flex; align-items: baseline; gap: 8px;
     font: 400 11.5px var(--font-ui); color: var(--mut); padding: 5px 0;
@@ -532,23 +505,10 @@
 /* плашка-пресет = .tk-pre b мокапа: КОМПАКТНАЯ, по содержимому, не растянутая
    на всю ширину; выбранная заливается нейтрально, а не акцентом */
 .bts .presets { display: flex; gap: 5px; flex-wrap: wrap; }
-.bts .pch {
-    font: 600 10.5px var(--font-num); color: var(--mut);
-    border: 1px solid rgba(15, 23, 42, 0.09); border-radius: 7px; padding: 3px 8px;
-    cursor: pointer; user-select: none; white-space: nowrap;
-}
-.bts.night .pch { border-color: rgba(255, 255, 255, 0.1); }
-.bts .pch:hover { color: var(--ink); }
-.bts .pch.on { color: var(--ink); background: rgba(15, 23, 42, 0.045); }
-.bts.night .pch.on { background: rgba(255, 255, 255, 0.06); }
-.bts .pch.off { opacity: 0.45; cursor: default; }
 .bts .apx { font: 400 12.5px/1.5 var(--font-ui); color: var(--mut); }
 .bts .apx b { font: 600 13px var(--font-num); color: var(--ink); }
 .bts .apx .mut { color: var(--dim); }
 .bts .apx:empty, .bts .presets:empty { display: none; }
-/* разбивка «≈ N акций … лоты»: итог слева, лотность тихим хвостом справа */
-.bts .apx-flex { display: flex; align-items: baseline; gap: 10px; width: 100%; }
-.bts .apx-r { margin-left: auto; font: 400 11px var(--font-ui); color: var(--dim); white-space: nowrap; }
 /* спред-гвард: предупреждение, не замок (мокап 08) */
 .bts .warn {
     display: flex; align-items: center; gap: 8px;
@@ -560,24 +520,6 @@
 .bts .warn b { font: 600 12px var(--font-num); }
 .bts .warn u { text-decoration: none; font-weight: 700; color: var(--acc); margin-left: auto; white-space: nowrap; cursor: pointer; }
 .bts .tkt-space { flex: 1; }
-/* глоссарий новичка: пунктир + тултип одной фразой */
-.bts .gl {
-    position: relative; text-decoration: underline dotted;
-    text-decoration-color: var(--dim); text-underline-offset: 3px; cursor: help;
-}
-.bts .gl .gl-tip {
-    display: none; position: absolute; bottom: calc(100% + 10px); right: -14px;
-    width: 238px; background: var(--card); border: 1px solid var(--line);
-    border-radius: 13px; padding: 12px 14px; z-index: 46;
-    box-shadow: 0 20px 44px -22px rgba(24, 38, 60, 0.45);
-    font: 400 11px/1.5 var(--font-ui); color: var(--mut); text-decoration: none;
-}
-.bts .gl:hover .gl-tip, .bts .gl:focus .gl-tip { display: block; }
-.bts .gl-tip em {
-    display: block; font-style: normal;
-    font: 700 9.5px var(--font-ui); letter-spacing: 0.09em; text-transform: uppercase;
-    color: var(--dim); margin-bottom: 4px;
-}
 /* «что нужно знать» развёрнуто — держит середину высокого тикета смыслом.
    Кегль 13 и маркеры-точки (владелец 2026-07-23: на десктопе было не видно) */
 .bts .knowx {
@@ -1129,7 +1071,6 @@
 }
 .bts .cmp-chip s:hover { color: var(--red); }
 .bts-cmpleg > em { font: 400 10px var(--font-ui); font-style: normal; color: var(--dim); white-space: nowrap; }
-.bts .cmp-hint { font: 400 10px var(--font-ui); color: var(--dim); padding: 2px 10px 6px; }
 /* ярлыки заявок поверх холста: линия — оверлей движка, ярлык — DOM.
    Слой ярлыков ВЫШЕ слоя кроссхейра, а ховер по ярлыку гасит плашку цены
    кроссхейра (владелец 2026-07-23: она замирала ровно на «✕» стопа и не
@@ -1207,24 +1148,11 @@
    мягкий градиент ЗА числом лотов, крупная стена (d-big) гуще и жирнее,
    лучшие цены у спреда (d-best) — акцентом. Ширина по sqrt-шкале, тик
    патчит живые узлы — transition даёт стакану «дышать» */
-.bts .d-row {
-    position: relative; display: flex; align-items: center;
-    height: 24px; flex: none; padding: 0 8px; overflow: hidden;
-    font: 400 12px var(--font-num); cursor: pointer; border-radius: 6px;
-}
-.bts .d-row:hover { background: color-mix(in srgb, var(--acc) 8%, transparent); }
 .bts .d-fill {
     position: absolute; top: 3px; bottom: 3px; right: 0;
     border-radius: 4px 0 0 4px; pointer-events: none;
     transition: width 0.6s ease;
 }
-.bts .d-ask .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--red) 15%, transparent), transparent); }
-.bts .d-bid .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--grn) 15%, transparent), transparent); }
-.bts .d-ask.d-big .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--red) 30%, transparent), color-mix(in srgb, var(--red) 4%, transparent)); }
-.bts .d-bid.d-big .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--grn) 30%, transparent), color-mix(in srgb, var(--grn) 4%, transparent)); }
-.bts .d-row .pr { font-weight: 600; position: relative; }
-.bts .d-ask .pr { color: var(--red); }
-.bts .d-bid .pr { color: var(--grn); }
 /* уровень с ВАШЕЙ заявкой — плашка с остатком лотов СЛЕВА, у цены с
    воздухом (владелец 2026-07-23), со склонением; исполняется — число тает */
 .bts .d-my {
@@ -1235,9 +1163,7 @@
     border-radius: 6px; padding: 1px 6px;
 }
 .bts .d-my:empty { display: none; }
-.bts .d-best .pr { font-weight: 700; font-size: 12.5px; }
 .bts .d-vol { color: var(--dim); text-align: right; position: relative; font-variant-numeric: tabular-nums; margin-left: auto; }
-.bts .d-big .d-vol { color: var(--ink); font-weight: 600; }
 /* СЕРЕДИНА СТЫКА (владелец 2026-07-24): не только спред — сама цена сделки
    крупно со стрелкой направления, спред мелким подтекстом под ней */
 .bts .d-mid { display: flex; align-items: center; gap: 10px; margin: 7px 0; flex: none; }
@@ -1253,13 +1179,6 @@
 .bts .d-mid-px.up { color: var(--grn); }
 .bts .d-mid-px.down { color: var(--red); }
 .bts .d-mid-c em { font: 400 10px var(--font-ui); font-style: normal; color: var(--dim); white-space: nowrap; }
-/* закреплённый свип «до сюда»: путь от спреда до уровня подсвечен акцентом */
-.bts .d-row.d-sel { background: color-mix(in srgb, var(--acc) 13%, transparent); }
-.bts .d-row.d-sel .pr { font-weight: 700; }
-.bts .d-row.d-sel::after {
-    content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px;
-    border-radius: 0 3px 3px 0; background: var(--acc);
-}
 /* строка цены тикета: рынок ⇄ лимит — мини-сегмент в идиоме тикета
    (владелец 2026-07-23 поверх мокапа: текстовые ссылки читались плохо) */
 .bts .fld-price { display: flex; align-items: center; gap: 10px; }
@@ -1366,11 +1285,6 @@
 .bts .bp-cta { border: 0; border-radius: 11px; text-align: center; font: 700 12px var(--font-ui); color: var(--bg); background: var(--ink); padding: 9px 0; cursor: pointer; }
 .bts .bp-note { font: 400 10px/1.45 var(--font-ui); color: var(--dim); }
 
-.bts .d-row.d-t { display: grid; grid-template-columns: 62px 1fr 52px; gap: 8px; cursor: default; }
-.bts .d-row.d-t:hover { background: none; }
-.bts .d-t .tt { color: var(--dim); }
-.bts .d-t .pr.g { color: var(--grn); }
-.bts .d-t .pr.r { color: var(--red); }
 /* тейк/стоп вне видимого диапазона — метки у края со стрелкой */
 .bts .ord-off {
     position: absolute; right: 34px;
@@ -1422,15 +1336,7 @@
 .bts .prot-chip u { text-decoration: none; font: 600 12px var(--font-ui); opacity: 0.55; cursor: pointer; padding: 0 1px; }
 .bts .prot-chip u:hover { opacity: 1; }
 .bts .prot > u { text-decoration: none; margin-left: auto; color: var(--acc); font-weight: 600; cursor: pointer; }
-.bts .prot-e { gap: 12px; }
-.bts .prot-e label { display: inline-flex; align-items: baseline; gap: 6px; font: 600 12px var(--font-ui); color: var(--dim); }
 /* поля тейка/стопа крупнее (владелец 2026-07-23) */
-.bts .prot-e input {
-    width: 8ch; border: 0; border-bottom: 1px dashed var(--dim);
-    background: none; padding: 0; font: 600 16px var(--font-num); color: var(--ink);
-    font-variant-numeric: tabular-nums;
-}
-.bts .prot-e input:focus { outline: none; border-bottom-color: var(--acc); }
 @keyframes btDeckUp { from { opacity: 0; transform: translateY(14px); } }
 .bts-hero { transition: right 0.45s cubic-bezier(0.25, 0.9, 0.3, 1), bottom 0.45s cubic-bezier(0.25, 0.9, 0.3, 1); }
 /* экраны trading:N — вкладки в строке среды */
@@ -1538,15 +1444,6 @@
     border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
     border-radius: 6px; padding: 2px 6px; margin-left: 4px;
 }
-/* отказ брокера словами */
-.bts-fail-ic, .btr-cf .bts-fail-ic {
-    width: 44px; height: 44px; border-radius: 50%; margin: 4px auto 10px;
-    background: color-mix(in srgb, #dc2626 12%, transparent); color: #dc2626;
-    display: grid; place-items: center; font-size: 19px;
-}
-.bts-fail-raw { margin-top: 10px; font: 400 11px var(--font-ui); color: var(--dim, #94a3b8); }
-.bts-fail-raw summary { cursor: pointer; }
-.bts-fail-raw code { display: block; margin-top: 6px; font: 400 10.5px var(--font-num); word-break: break-all; opacity: 0.8; }
 
 /* ---------- узкие десктопы ----------
    Зазор тикет↔сцена держим ЯВНО: right героя = right тикета + ширина + гэп */
@@ -1574,7 +1471,6 @@
 
 /* кумулятивная глубина по ховеру: диапазон до спреда + чип ёмкости */
 .bts .tkt-depth { position: relative; }
-.bts .d-row.d-cum { background: color-mix(in srgb, var(--acc) 7%, transparent); }
 .bts .d-cumtip {
     position: absolute; right: 10px; z-index: 6; pointer-events: none;
     background: var(--ink); color: var(--bg); border-radius: 8px;
@@ -1587,12 +1483,6 @@
     0% { background: color-mix(in srgb, #16a34a 22%, transparent); }
     100% { background: transparent; }
 }
-.bts .d-row.d-hit { animation: btRowHit 0.9s ease-out; }
-@keyframes btMyBump {
-    0% { transform: scale(1.35); }
-    100% { transform: scale(1); }
-}
-.bts .d-my.d-bump { animation: btMyBump 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
 
 /* вкладки экранов: ✕ на ховере (двухшаговое удаление) */
 .bts .sct { display: inline-flex; align-items: center; gap: 6px; }
@@ -1606,72 +1496,9 @@
 .bts .sct .sct-x:hover { color: #b3452e; background: color-mix(in srgb, #b3452e 10%, transparent); }
 .bts .sct .sct-x.arm { opacity: 1; color: #fff; background: #b3452e; }
 
-/* ═══════ ДИАЛОГИ ДЕНЕГ: ОДИН скелет .cf (мокап overview3, экраны 23–24) ═══════
-   Вопрос перед деньгами (.cf2) и итог сделки (.cf3) — один и тот же прямоугольник:
-   человек видит ту же карточку до и после. Три зоны на волосках, как в мокапе:
-   шапка со значком состояния · тело · подвал с кнопками у правого края.
-   Порт мокапного .cf/.cf-h/.cf-b/.cf-f — величины взяты один в один. */
-.bts .cf2, .bts .cf3 {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    z-index: 60; width: 430px; max-width: calc(100% - 48px);
-    max-height: calc(100% - 64px); overflow: hidden auto; scrollbar-width: thin;
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: 0 26px 60px -28px rgba(24, 38, 60, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-.bts.night .cf2, .bts.night .cf3 {
-    box-shadow: 0 26px 60px -28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-/* шапка: значок состояния · заголовок с подписью · закрыть */
-.bts .cf2-h, .bts .cf3-h {
-    display: flex; align-items: center; gap: 12px;
-    padding: 16px 18px; border-bottom: 1px solid var(--hair);
-}
-.bts .cf2-ic, .bts .cf3-ic {
-    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-    font: 700 15px var(--font-ui); color: var(--mut);
-    background: rgba(15, 23, 42, 0.06);
-}
-.bts.night .cf2-ic, .bts.night .cf3-ic { background: rgba(255, 255, 255, 0.07); }
 /* мокапный --blu: синий «ждём» отличается от акцента ссылок/кнопок */
 .bts { --blu: #4a6fa5; }
 .bts.night { --blu: #7ea1cc; }
-.bts .cf3-ic.wait, .bts .cf3-ic.queue { background: color-mix(in srgb, var(--blu) 16%, transparent); color: var(--blu); }
-.bts .cf3-ic.ok { background: color-mix(in srgb, var(--grn) 16%, transparent); color: var(--grn); }
-.bts .cf3-ic.warn { background: color-mix(in srgb, var(--amb) 18%, transparent); color: var(--amb); }
-.bts .cf3-ic.bad { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
-.bts .cf2-t, .bts .cf3-t { min-width: 0; }
-.bts .cf2-t b, .bts .cf3-t b { display: block; font: 400 17px/1.2 var(--font-title); color: var(--ink); }
-.bts .cf2-t > span, .bts .cf3-t > span { font: 400 11.5px var(--font-ui); color: var(--mut); }
-/* песочница — единственная плашка диалога: она про режим, а не про данные */
-.bts .cf2-t i {
-    font-style: normal; font: 700 9px var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--amb); background: color-mix(in srgb, var(--amb) 14%, transparent);
-    border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 1px;
-}
-.bts .cf2-x, .bts .cf3-x {
-    margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; background: none; cursor: pointer;
-    border-radius: 7px; color: var(--dim); font: 400 13px var(--font-ui);
-}
-.bts .cf2-x:hover, .bts .cf3-x:hover { color: var(--ink); background: rgba(15, 23, 42, 0.05); }
-.bts.night .cf2-x:hover, .bts.night .cf3-x:hover { background: rgba(255, 255, 255, 0.07); }
-/* тело */
-.bts .cf2-b, .bts .cf3-b { padding: 14px 18px; }
-.bts .cf2-r, .bts .cf3-r {
-    display: flex; justify-content: space-between; gap: 10px;
-    padding: 7px 0; font: 400 12px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-r b, .bts .cf3-r b {
-    font: 700 12px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right;
-}
-.bts .cf2-tot, .bts .cf3-tot {
-    display: flex; justify-content: space-between; gap: 10px;
-    padding-top: 11px; margin-top: 5px; border-top: 1px solid var(--hair);
-    font: 400 12.5px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-tot b, .bts .cf3-tot b {
-    font: 700 14px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums;
-}
-.bts .cf2-rest { font: 400 11.5px var(--font-ui); color: var(--dim); text-align: right; margin-top: 4px; }
 /* «что произойдёт» / «что нужно знать» — тот же блок .wn, что у предупреждений */
 .bts .wn {
     display: flex; align-items: flex-start; gap: 11px; border-radius: 12px; padding: 12px 14px;
@@ -1695,66 +1522,6 @@
 .bts .wn.bad { background: color-mix(in srgb, var(--red) 10%, transparent); }
 .bts .wn.bad .ic { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
 .bts .wn.bad b { color: var(--red); }
-/* шаги отправки: видно, где именно заявка, а не «крутится спиннер» */
-.bts .cf3-steps { display: flex; flex-direction: column; gap: 9px; }
-.bts .cf3-s { display: flex; align-items: center; gap: 10px; font: 400 12px var(--font-ui); color: var(--dim); }
-.bts .cf3-s i {
-    flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-    font-style: normal; font-size: 10px; border: 1px solid var(--line);
-}
-.bts .cf3-s.done { color: var(--mut); }
-.bts .cf3-s.done i { background: color-mix(in srgb, var(--grn) 16%, transparent); color: var(--grn); border-color: transparent; }
-.bts .cf3-s.now { color: var(--ink); font-weight: 700; }
-.bts .cf3-s.now i { background: color-mix(in srgb, var(--blu) 16%, transparent); color: var(--blu); border-color: transparent; }
-/* «было → стало»: волосок, а не подложка — это продолжение тех же строк */
-.bts .cf3-after {
-    display: flex; flex-direction: column; gap: 8px;
-    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair);
-}
-.bts .cf3-a { display: flex; align-items: baseline; gap: 10px; font: 400 12px var(--font-ui); color: var(--mut); }
-.bts .cf3-a b {
-    margin-left: auto; font: 700 12px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums;
-}
-.bts .cf3-a em {
-    flex: none; width: 110px; text-align: right; font-style: normal;
-    font: 400 10.5px var(--font-num); color: var(--dim);
-}
-.bts .cf3-raw { margin: 12px 0 0; font: 400 11px var(--font-ui); color: var(--dim); }
-.bts .cf3-raw summary { cursor: pointer; }
-.bts .cf3-raw code { display: block; margin-top: 6px; font: 400 10.5px var(--font-num); word-break: break-all; }
-/* подвал: кнопки у ПРАВОГО края, растянутых нет */
-.bts .cf2-f, .bts .cf3-f {
-    display: flex; align-items: center; gap: 10px;
-    padding: 13px 18px; border-top: 1px solid var(--hair);
-}
-.bts .cf2-f .sp, .bts .cf3-f .sp { flex: 1; }
-.bts .cf2-gh, .bts .cf3-gh {
-    border: 0; background: none; cursor: pointer;
-    font: 700 12px var(--font-ui); color: var(--mut); padding: 8px 12px; border-radius: 9px;
-}
-.bts .cf2-gh:hover, .bts .cf3-gh:hover { color: var(--ink); background: rgba(15, 23, 42, 0.05); }
-.bts.night .cf2-gh:hover, .bts.night .cf3-gh:hover { background: rgba(255, 255, 255, 0.07); }
-.bts .cf2-go, .bts .cf3-go {
-    border: 0; cursor: pointer; white-space: nowrap;
-    font: 700 12.5px var(--font-ui); color: var(--bg); background: var(--ink);
-    border-radius: 10px; padding: 9px 18px;
-}
-.bts .cf2-go.sell { background: var(--red); color: #fff; }
-/* «больше не спрашивать» — только у рыночной заявки; квадратик рисует ::before */
-.bts .cf2-chk {
-    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-    font: 400 11px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-chk::before {
-    content: ''; flex: none; width: 13px; height: 13px; border-radius: 4px;
-    border: 1.5px solid var(--dim); background: none;
-}
-.bts .cf2-chk:has(input:checked)::before {
-    border-color: var(--acc); background: var(--acc);
-    box-shadow: inset 0 0 0 2px var(--card);
-}
-.bts .cf2-chk input { position: absolute; opacity: 0; width: 0; height: 0; }
-.bts .cf2-chk:hover { color: var(--ink); }
 
 /* ═══════ ТИП ЗАЯВКИ ОТДЕЛЬНЫМ РЯДОМ (мокап overview3, экран 23) ═══════
    Порт .tk-types/.tk-pre/.tk-lab span — величины один в один. Стеклянные
@@ -1912,8 +1679,6 @@
 }
 
 /* ── стакан ── */
-.bts .d-row { font-size: 11px; padding: 3px 6px; gap: 8px; }
-.bts .d-row.d-t { display: flex; font-size: 10.5px; border-radius: 0; padding: 2px 0; }
 .bts .d-bal { gap: 2px; }
 .bts .d-mid { padding: 9px 6px; }
 /* хвост поэлементной сверки: величины мокапа, найденные вторым проходом */
@@ -1929,7 +1694,7 @@
    полосы, ростка и тикета были выше задуманных на несколько пикселей каждый. */
 .bts, .bts * { line-height: normal; }
 /* обратно — там, где перенос строки реально нужен */
-.bts .know2 .k2t, .bts .wn, .bts .cf2-b, .bts .cf3-b, .bts .sum-hint,
+.bts .know2 .k2t, .bts .wn,
 .bts .wl-ft, .bts .wl-none, .bts .eg-bannerw { line-height: 1.5; }
 .bts .price-big { line-height: 1; }
 .bts .ih-nm h3 { line-height: 1.1; }
@@ -1955,7 +1720,6 @@
 /* ── квитанция и стакан ── */
 .bts .sum-line { align-items: normal; justify-content: space-between; }
 .bts .d-mid { align-items: baseline; }
-.bts .d-row.d-t { align-items: normal; }
 /* обёртка плиток позиций (мокап .ps-chips): свой зазор и отступ от пилюль */
 .bts .ps-chips { display: flex; gap: 8px; margin-left: 6px; align-items: center; }
 /* хвост второго прохода */
@@ -2022,7 +1786,6 @@
 #btScene .dep-r:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 #btScene .dep-r.d-sel { background: color-mix(in srgb, var(--acc) 10%, transparent); }
 #btScene .dep-r.d-cum { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-#btScene .dep-r.d-best b { font-weight: 700; }
 #btScene .dep-r .d-fill { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 6px; }
 #btScene .dep-r.a .d-fill { background: color-mix(in srgb, var(--red) 14%, transparent); }
 #btScene .dep-r.b .d-fill { background: color-mix(in srgb, var(--grn) 14%, transparent); }
@@ -2070,28 +1833,11 @@
 #btScene .tk-go.sell::before { background:var(--red) }
 #btScene .tk-go.dis { background:var(--gl-in);color:var(--dim);box-shadow:none }
 #btScene .tk-go.dis::before { display:none }
-#btScene .tk-cap { font-size:10px;color:var(--dim);text-align:center }
 #btScene .tk-zone { border:1px solid var(--gl-in-edge);border-radius:12px;overflow:hidden;margin-bottom:11px }
-#btScene .tk-zt { display:flex;align-items:baseline;gap:8px;padding:8px 11px;border-bottom:1px solid var(--hair);
-    font-size:11.5px;font-weight:700 }
-#btScene .tk-zt em { font-style:normal;font-family:var(--font-num);font-size:10px;font-weight:600;color:var(--dim);margin-left:auto }
-#btScene .tk-pair { display:flex }
-#btScene .tk-cell { flex:1;min-width:0;padding:9px 11px }
-#btScene .tk-cell + .tk-cell { border-left:1px solid var(--hair) }
-#btScene .tk-lab { display:flex;align-items:baseline;gap:8px;font-family:var(--font-num);font-size:9px;font-weight:700;
-    letter-spacing:.12em;text-transform:uppercase;color:var(--dim) }
-#btScene .tk-lab span { margin-left:auto;letter-spacing:0;text-transform:none;font-size:10px;font-weight:600 }
-#btScene .tk-big { display:flex;align-items:baseline;gap:6px;margin-top:5px;font-family:var(--font-num);font-size:19px;
-    font-weight:700;font-variant-numeric:tabular-nums }
-#btScene .tk-big small { font-size:56%;font-weight:600;color:var(--mut) }
-#btScene .tk-big u { margin-left:auto;text-decoration:none;font-family:var(--font-ui);font-size:10px;font-weight:600;color:var(--dim) }
 #btScene .tk-sl { height:4px;border-radius:99px;background:var(--gl-in);margin-top:9px;position:relative }
 #btScene .tk-sl i { display:block;height:100%;border-radius:99px;background:color-mix(in srgb,var(--ink) 45%,transparent) }
 #btScene .tk-sl u { position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:var(--ink);
     border:2px solid var(--gl-hero) }
-/* в узкой колонке сплита цена и сумма встают друг под друга, а не рядом */
-#btScene .tkt-sub-deal .tk-pair { flex-direction:column }
-#btScene .tkt-sub-deal .tk-cell + .tk-cell { border-left:0;border-top:1px solid var(--hair) }
 /* предупреждения — тот же .wn, что у мастера и подтверждений */
 #btScene .wn { display:flex;align-items:flex-start;gap:11px;border-radius:12px;padding:12px 14px;font-size:12px;
     line-height:1.5;margin-top:12px }
@@ -2115,22 +1861,7 @@
 #btScene.night .tk-side b.on.sell { color: #ff8a8a; }
 #btScene .tk-pre b.off { opacity: .45; cursor: default; }
 #btScene .tk-pre:empty, #btScene .tk-sl:empty, #btScene .tk-warnw:empty { display: none; }
-/* редактируемые поля цены и суммы — числом мокапа: инпут неотличим от текста */
-#btScene .tk-big .tk-in {
-    min-width: 0; border: 0; padding: 0; margin: 0; background: none; color: inherit;
-    font: inherit; font-variant-numeric: inherit; text-align: left;
-}
-#btScene .tk-big #btSxSum { flex: 1; }
-#btScene .tk-big #btScnLimIn { width: 5.5em; }
-#btScene .tk-big .tk-in:focus { outline: none; }
-#btScene .tk-big .tk-in::placeholder { color: var(--dim); }
-#btScene .tk-cell.err .tk-lab { color: var(--red); }
-#btScene .tk-cell.err .tk-big .tk-in { color: var(--red); }
 /* «по рынку» и «по лимиту» — слово вместо числа: заголовочная антиква, как в мокапе */
-#btScene .tk-big .tk-w { font: 400 19px var(--font-title); letter-spacing: -0.01em; color: var(--ink); }
-#btScene .tk-big .tk-w.sm { font-size: 15px; }
-#btScene .tk-big u[role="button"] { cursor: pointer; }
-#btScene .tk-big u[role="button"]:hover { color: var(--ink); }
 #btScene .tk-sl { cursor: pointer; }
 #btScene .tk-go:not(.dis) { cursor: pointer; border: 0; width: 100%; font-family: var(--font-ui); }
 #btScene .tk-go.dis { border: 0; width: 100%; font-family: var(--font-ui); cursor: default; }
@@ -2142,9 +1873,6 @@
 #btScene .wn .wn-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 #btScene .tkt-sub-deal .wn { padding: 9px 13px; }
 #btScene .wn.warn b, #btScene .wn.warn .ic { color: var(--at); }
-#btScene .tk-cap b { font-family: var(--font-num); font-weight: 700; color: var(--mut); }
-/* подпись под ячейкой стопа: в мокапе инлайном text-align:left;margin-top:6px */
-#btScene .tk-cap-l { text-align: left; margin-top: 6px; }
 /* переключатель вида карточки = .tkt-tabs мокапа */
 #btScene .tkt-tabs { display:flex;gap:2px;border:1px solid var(--gl-in-edge);border-radius:8px;padding:2px;margin-left:auto }
 #btScene .tkt-tabs i { width:28px;height:22px;border-radius:6px;display:grid;place-items:center;font-style:normal;
@@ -2411,7 +2139,7 @@
    плотной плитой */
 #btScene { --pop: #ffffff; }
 #btScene.night { --pop: #151d29; }
-#btScene .cf2, #btScene .cf3, #btScene .bts-menu, #btScene .bellpop, #btScene .pal, #btScene .rp-done, #btScene .rp-flash { background: var(--pop); }
+#btScene .bts-menu, #btScene .bellpop, #btScene .pal, #btScene .rp-done, #btScene .rp-flash { background: var(--pop); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    ЗАЯВКА ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
@@ -2451,6 +2179,7 @@
     margin-left: 9px; padding: 1px 6px; border-radius: 5px; font: 600 11px var(--font-num); vertical-align: 2px;
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent); opacity: .75;
 }
+#btScene.night .n-k { opacity: 1; }
 #btScene .tkt-sub-deal .tk-types { margin-bottom: 9px; }
 #btScene .tk-types b { font-size: 12.5px; font-weight: 600; padding: 6px 0; }
 
@@ -3102,6 +2831,8 @@
 #btScene .rp-info u.g { color: var(--gt); }
 #btScene .rp-info u.r { color: var(--rt); }
 #btScene .rp-axp, #btScene .rp-avgt, #btScene .rp-ftag, #btScene .ptag { font-size: 11.5px; }
+/* ночью акцент светлый, и белые буквы на нём не читались */
+#btScene.night .ptag, #btScene.night .ub.pri { color: #0d141b; }
 #btScene .rp-axp { color: var(--mut); }
 
 /* значки верхней строки */
