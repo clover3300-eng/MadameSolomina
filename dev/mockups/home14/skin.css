@@ -1,0 +1,11 @@
+/* Пробная тема сайта к раунду 14: с ней сняты экраны в img/. На сайт НЕ подключена.
+   'SS4 Head' это Source Serif 4 Head (файлы: istochnik-ci/report/fonts). */
+:root,body,body.dark-mode{--font-title:'SS4 Head',Georgia,serif!important;--fT:'SS4 Head',Georgia,serif!important}
+body.dark-mode #appShell,body.dark-mode #btScene.bts.night{background:linear-gradient(in oklab 180deg,#16243C,#111B2F 45%,#16243C)!important}
+.aurora-spot,.noise-overlay{display:none!important}
+body.dark-mode .c9-sh{background:rgba(34,50,79,.42)!important;box-shadow:inset 0 0 0 1px rgba(152,161,181,.2)!important}
+body.dark-mode .mh-card,body.dark-mode .bts-hero,body.dark-mode .tkt{background:rgba(34,50,79,.42)!important;border-color:rgba(152,161,181,.2)!important}
+.sb-logo-name span{font-family:'SS4 Head',serif!important;font-weight:400!important}
+#sbLogo .sb-logo-text{letter-spacing:0}
+body:not(.dark-mode) #appShell,#btScene.bts:not(.night){background:linear-gradient(in oklab 180deg,#E6E7F6,#EFF0F5 45%,#E6E7F6)!important}
+body:not(.dark-mode) #siteBgTiles{display:none!important}
