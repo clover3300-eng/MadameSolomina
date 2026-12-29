@@ -874,11 +874,12 @@
 /* интро плёнки: шаги «смотри → пауза+сделка → снова плей» списком слева */
 .bts .rp-hello { width: 490px; }
 .bts .rp-how { display: flex; flex-direction: column; gap: 9px; margin: 12px 0 6px; text-align: left; }
-.bts .rp-how span {
+/* текст шага — одним куском: голые строки и <b> внутри flex вставали колонками */
+.bts .rp-how div {
     display: flex; align-items: flex-start; gap: 10px;
     font: 400 12.5px var(--font-ui); color: var(--mut); line-height: 1.55;
 }
-.bts .rp-how span b { font-weight: 700; color: var(--ink); }
+.bts .rp-how b { font-weight: 700; color: var(--ink); white-space: nowrap; }
 .bts .rp-how i {
     flex: none; font-style: normal; width: 20px; height: 20px; margin-top: 1px;
     border-radius: 7px; display: grid; place-items: center;
@@ -2485,8 +2486,7 @@
 #btScene .ih { display:flex;align-items:flex-start;gap:14px }
 #btScene .ih h3 { font-family:var(--font-title);font-weight:400;font-size:21px;display:flex;align-items:center;gap:9px;margin:0 }
 #btScene .ih-fav { font-size:14px;color:var(--dim) }
-#btScene .ih em { display:block;font-style:normal;font-family:var(--font-num);font-size:10.5px;color:var(--mut);
-    margin-top:3px;letter-spacing:normal }
+
 #btScene .ih-r { margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end }
 #btScene .ih-per { display:flex;gap:2px;border:1px solid var(--gl-in-edge);border-radius:8px;padding:2px;background:none }
 #btScene .ih-per span { font-family:var(--font-num);font-size:10px;font-weight:600;color:var(--dim);padding:3px 8px;border-radius:6px }
@@ -2866,3 +2866,203 @@
     /* «Цена» и «Сумма» растут вместе с портфелем: лишнее делят трое */
     #btScene .n-form:not(.n-chk) .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ГРАФИК ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Свечи кончаются ПЕРЕД колонкой плашек. Плашки стоят одним столбцом справа и
+   раздвигаются, если цены рядом; их места считает scnKPlace, кадр в кадр со свечами.
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* Шапка в одну строку. Мера — ширина ГРАФИКА, а не окна: рейка и стакан забирают
+   место на любом экране. Тесно — слова уступают значкам, имя сокращается последним */
+#btScene .bts-hero { container-type: inline-size; }
+#btScene .ih { align-items: center; min-height: 30px; }
+#btScene .ih-nm { min-width: 0; }
+#btScene .ih h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .ih-fav { flex: none; display: grid; place-items: center; }
+#btScene .ih-fav.on svg { fill: currentColor; }
+#btScene .ih-r { flex: none; gap: 5px; flex-wrap: nowrap; }
+#btScene .ih-per span { font-size: 12px; padding: 3px 7px; }
+#btScene .ih-ind { font-size: 12px; padding: 5px 9px; white-space: nowrap; line-height: 18px; }
+#btScene .ih-ind i { font-size: 11px; line-height: 15px; }
+#btScene .ih-ind .ic { display: none; }
+#btScene .ih-ind .ic svg { display: block; }
+@container (max-width: 842px) { #btScene .ih-ind .lb { display: none; } }
+@container (max-width: 700px) {
+    #btScene .ih-ind .lbi { display: none; }
+    #btScene .ih-ind .ic { display: block; }
+    #btScene .ih-per span { padding: 3px 5px; }
+}
+@container (max-width: 560px) {
+    #btScene .ih { flex-wrap: wrap; }
+    #btScene .ih-r { margin-left: 0; }
+}
+/* цена и рядом с ней — легенда сравнения: на самом графике она закрывала свечи */
+#btScene .ih-px { display: flex; align-items: flex-end; gap: 16px; margin-top: 12px; }
+#btScene .ih-px .price-row { flex: none; margin-top: 0; }
+#btScene .day-chip svg { flex: none; align-self: center; }
+#btScene .day-chip em { font-size: 12px; }
+#btScene .day-chip:not(.dn) { color: var(--gt); }
+#btScene .day-chip.dn { color: var(--rt); }
+#btScene .bts-cmpleg {
+    position: static; flex: 1 1 0; min-width: 0; max-width: none; max-height: 54px; overflow: hidden auto;
+    justify-content: flex-end; gap: 5px; pointer-events: auto;
+}
+#btScene .cmp-chip { gap: 6px; font-size: 12px; padding: 3px 4px 3px 8px; }
+#btScene .cmp-chip.hero { padding-right: 8px; }
+#btScene .cmp-chip b, #btScene .cmp-chip em { font-size: 12px; }
+#btScene .cmp-chip u.g { color: var(--gt); }
+#btScene .cmp-chip u.r { color: var(--rt); }
+#btScene .cmp-chip button {
+    display: grid; place-items: center; width: 18px; height: 18px; border: 0; padding: 0; border-radius: 5px;
+    background: none; color: var(--dim); cursor: pointer;
+}
+#btScene .cmp-chip button:hover { color: var(--rt); background: color-mix(in srgb, var(--red) 10%, transparent); }
+
+/* меню шапки — непрозрачные: под ними свечи */
+#btScene .bts-indmenu, #btScene .n-ivm { background: var(--pop); }
+#btScene .bts-indmenu { width: 326px; }
+#btScene .bts-indmenu .im-cap { font-size: 11px; letter-spacing: 0.04em; }
+#btScene .bts-indmenu button { align-items: center; }
+#btScene .bts-indmenu button b { font-size: 12.5px; }
+#btScene .bts-indmenu button em { font-size: 11.5px; }
+#btScene .bts-indmenu button i { display: flex; }
+#btScene .bts-cmpmenu .cmp-find input { font: 500 12.5px var(--font-ui); }
+#btScene .bts-cmpmenu .cmp-off { font-size: 12px; color: var(--rt); }
+#btScene .bts-cmpmenu .bts-cnote { padding: 8px 0; }
+#btScene .n-ivw { position: relative; display: inline-flex; }
+#btScene .n-iv { color: var(--ink); }
+#btScene .n-ivm {
+    position: absolute; right: 0; top: 36px; z-index: 60; width: 136px; padding: 6px;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 54px -26px rgba(15, 23, 42, 0.5);
+}
+#btScene .n-ivm p { margin: 0; padding: 5px 10px 6px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .n-ivm button {
+    display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+    font: 600 12.5px var(--font-ui); color: var(--ink); text-align: left; cursor: pointer;
+}
+#btScene .n-ivm button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+#btScene .n-ivm button.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+/* загрузка: прежние свечи тускнеют на месте, слово — только если ждать дольше мига */
+#btScene .bts-khost { transition: opacity 0.2s; }
+#btScene .bts-khost.wait { opacity: 0.4; transition-delay: 0.4s; }
+#btScene .bts-ordt.wait { opacity: 0; }
+#btScene .bts-kmsg {
+    position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font: 500 13px var(--font-ui); color: var(--mut);
+}
+#btScene .bts-kmsg .w { animation: btLate 0.2s 0.4s both; }
+@keyframes btLate { from { opacity: 0; } }
+#btScene .bts-kmsg button {
+    pointer-events: auto; border: 1px solid var(--gl-in-edge); border-radius: 8px; padding: 6px 12px;
+    background: var(--gl-in); font: 600 12.5px var(--font-ui); color: var(--ink); cursor: pointer;
+}
+#btScene .bts-ohlc { top: 0; height: auto; padding: 5px 11px; border-radius: 8px; font: 500 12px var(--font-ui); background: var(--pop); }
+#btScene .bts-ohlc:empty { display: none; }
+#btScene .bts-ohlc b { font: 600 12px var(--font-num); }
+#btScene .bts-ohlc b.g { color: var(--gt); }
+#btScene .bts-ohlc b.r { color: var(--rt); }
+
+/* ПЛАШКИ УРОВНЕЙ. Залитая и сплошная — уже на бирже, пунктирная — ещё не заявка
+   (уедет со следующей или ждёт исполнения), бледная со стрелкой — за краем шкалы */
+#btScene .bts-ordt .ord-tag, #btScene .bts-ordt .prot-tag, #btScene .bts-ordt .ord-off, #btScene .bts-ordt .cmp-tag {
+    position: absolute; right: 0; transform: translateY(-50%); height: 23px; box-sizing: border-box;
+    display: inline-flex; align-items: center; gap: 0; padding: 0; border-radius: 7px;
+    font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap;
+    pointer-events: auto; cursor: default;
+}
+#btScene .bts-ordt .ord-tag { background: #eceefd; }
+#btScene.night .bts-ordt .ord-tag { background: #20283f; }
+#btScene .bts-ordt .ord-tag.n-sl {
+    color: var(--rt); border-color: color-mix(in srgb, var(--red) 35%, transparent);
+    background: color-mix(in srgb, var(--red) 8%, var(--pop));
+}
+#btScene .bts-ordt .prot-tag:not(.live) { border: 1px dashed currentColor; background: #eaf6f1; color: var(--gt); }
+#btScene .bts-ordt .prot-tag.sl:not(.live) { background: #fdeeeb; color: var(--rt); }
+#btScene.night .bts-ordt .prot-tag:not(.live) { background: #16302c; }
+#btScene.night .bts-ordt .prot-tag.sl:not(.live) { background: #35211f; }
+#btScene .bts-ordt .ord-off { border-radius: 6px; height: 20px; color: var(--mut); background: color-mix(in srgb, var(--ink) 7%, var(--pop)); }
+#btScene .bts-ordt .ord-off.n-off { color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, var(--pop)); }
+#btScene .bts-ordt .ord-off.tp { color: var(--gt); background: color-mix(in srgb, var(--grn) 13%, var(--pop)); }
+#btScene .bts-ordt .ord-off.sl { color: var(--rt); background: color-mix(in srgb, var(--red) 8%, var(--pop)); }
+#btScene .bts-ordt .ord-off.n-dr { border: 1px dashed currentColor; }
+#btScene .bts-ordt .cmp-tag { color: #fff; }
+/* слово и крестик — две кнопки: плашка ведёт туда, где уровень живёт, крестик снимает.
+   Цель крестика — во всю высоту плашки: снять стоп надо одним движением */
+#btScene .bts-ordt .t, #btScene .bts-ordt .x {
+    height: 100%; border: 0; margin: 0; background: none; color: inherit; font: inherit;
+    display: inline-flex; align-items: center; border-radius: 6px;
+}
+#btScene .bts-ordt .t { gap: 4px; padding: 0 8px; }
+#btScene .bts-ordt .x { justify-content: center; width: 24px; padding: 0; margin-left: -5px; opacity: 0.8; }
+#btScene .bts-ordt svg { flex: none; width: 11px; height: 11px; }
+#btScene .bts-ordt button { cursor: pointer; }
+#btScene .bts-ordt button.x:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+#btScene .bts-ordt button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+#btScene .bts-ordt div:hover, #btScene .bts-ordt div:focus-within { z-index: 12; }
+#btScene .px-tag { font-size: 12px; font-variant-numeric: tabular-nums; }
+#btScene div.px-tag { padding: 0; height: 23px; box-sizing: border-box; display: inline-flex; align-items: center; }
+#btScene div.px-tag .t { padding: 0 7px; }
+#btScene .px-tag.l.up { color: var(--gt); }
+#btScene .px-tag.l.dn { color: var(--rt); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   СТАКАН ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Высоты точные и ПОВТОРЕНЫ в scnDepthFree (DEP_*, TAPE_*): по ним считается, сколько
+   цен и строк ленты помещается целиком. Меняете здесь — меняйте там.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#btScene .tkt-depth { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#btScene .dep-hd { height: 30px; box-sizing: border-box; }
+#btScene .dep-r { height: 21px; padding: 0 6px; font-size: 12px; }
+#btScene .dep-mid { height: 40px; box-sizing: border-box; margin: 5px 0; padding: 0 6px; line-height: 38px; }
+#btScene .dep-mid b, #btScene .dep-mid span { line-height: inherit; }
+#btScene .dep-mid span { font-size: 12px; }
+#btScene .dep-r .d-my { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+#btScene .dep-r.d-hit { animation: btRowHit 0.9s ease-out; }
+/* своя заявка за краем видимых цен; без неё сверху — подписи колонок */
+#btScene .n-pinw { height: 29px; flex: none; }
+#btScene .n-pin {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box;
+    width: 100%; height: 23px; margin: 3px 0; padding: 0 6px; border: 0; border-radius: 6px;
+    font: 600 12px var(--font-ui); color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, transparent);
+    cursor: pointer; white-space: nowrap;
+}
+#btScene .n-pin:hover { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+#btScene .n-pin span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#btScene .n-pin em { font-style: normal; margin-left: 5px; opacity: 0.75; }
+#btScene .n-pin b { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--font-num); }
+#btScene .n-pin.cap { color: var(--mut); background: none; cursor: default; }
+/* лента: строки прижаты к низу, выбранный путь лежит поверх них */
+#btScene .dep-tape { position: relative; flex: none; padding-top: 9px; }
+#btScene .dep-tape .n-th {
+    display: flex; justify-content: space-between; height: 18px; margin: 0 0 6px;
+    font: 600 12px/18px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut);
+}
+#btScene .dep-tape .d-tape-b { margin: 0; grid-auto-rows: 18px; align-items: center; }
+#btScene .dep-t > span { font-size: 12px; line-height: 18px; padding: 0; }
+#btScene .dep-tape .d-tape-b .bts-cnote { grid-row: span 2; }
+#btScene .dep-tape .d-sweepw { position: absolute; left: 0; right: 0; top: 5px; z-index: 3; }
+#btScene .d-sweep {
+    align-items: flex-start; margin: 0; padding: 7px 4px 7px 9px; font-size: 12px; line-height: 17px;
+    background: color-mix(in srgb, var(--grn) 12%, var(--pop)); box-shadow: 0 10px 22px -14px rgba(15, 23, 42, 0.5);
+}
+#btScene .d-sweep.sell { background: color-mix(in srgb, var(--red) 10%, var(--pop)); }
+#btScene .d-sweep b { font-size: 12px; }
+#btScene .d-sweep button {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px;
+    background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .d-sweep button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .d-cumtip { right: 4px; padding: 3px 8px; font: 600 11.5px/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+
+/* ═══ РЕПЛЕЙ (владелец 2026-12-28) ═══
+   Планка плёнки стоит под графиком, как росток: раньше она висела поверх сцены и
+   закрывала подписи дат. Лишняя высота колонки заявки делится между «Ценой»,
+   «Суммой» и портфелем, иначе всё доставалось портфелю и строки разъезжались */
+#btScene .bts-main > .rp-bar { position: static; flex: none; }
+#btScene .bts-chart:has(> .ax-dates) { display: flex; flex-direction: column; }
+#btScene .bts-chart > .bts-canvas { flex: 1; min-height: 0; height: auto; }
+#btScene .bts-chart > .ax-dates { flex: none; height: auto; font-size: 11.5px; color: var(--mut); }
+#btScene:has(.rp-bar) .n-form .n-scr > .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
+#btScene:has(.rp-bar) .n-form .n-cell { flex: 1; justify-content: center; }
