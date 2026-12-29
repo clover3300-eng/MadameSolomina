@@ -61,8 +61,11 @@
         autolock: 'Автоблокировка токена',
         passkey_fail: 'Passkey: отмена или сбой',
         order_submit: 'Заявка выставлена',
+        order_fill: 'Заявка исполнена',
+        order_replace: 'Заявка перенесена',
         order_cancel: 'Заявка снята',
-        order_error: 'Заявка отклонена'
+        order_error: 'Заявка отклонена',
+        account_pick: 'Счёт терминала'
     };
 
     var STORE_LABELS = { session: 'до закрытия вкладки', local: 'на этом устройстве', pin: 'под PIN-кодом', passkey: 'под Touch ID / passkey' };

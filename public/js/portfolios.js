@@ -94,6 +94,7 @@
     // параллелизма (Apps Script медленный и на одном хосте с гугл-таблицами —
     // 12 параллельных запросов раньше «подвешивали» загрузку данных).
     var softTimer = null;    // дебаунс мягкого ре-рендера (котировки приходят пачкой)
+    var softPass = false;    // рендер фоновый: терминал «Торговли» его пропускает
     // Полный ре-рендер заново «рисует» все мини-графики с 1-секундной анимацией линии —
     // при переключении видимости/вида это выглядит как мерцание всей вкладки. Флаг
     // PF.noChartAnim на время такого ре-рендера рисует графики сразу в конечном состоянии.
@@ -193,7 +194,12 @@
             var wrapPanel = (PF.store.items.length && pfxWide())
                 ? pfxPanelWrap : function (x) { return x; };
             var body;
-            if (PF.pfxIsTradeTab(pfxEffTab())) {
+            // фоновое обновление: терминал уже на экране и живёт своими тактами —
+            // его разметку не трогаем (см. PF.pftSceneStays)
+            var stays = softPass && PF.pfxIsTradeTab(pfxEffTab()) && PF.pftSceneStays && PF.pftSceneStays();
+            if (stays) {
+                body = null;
+            } else if (PF.pfxIsTradeTab(pfxEffTab())) {
                 // «Торговля», раунд 2 «Эволюция»: сцена всегда полноэкранная и
                 // рисует свой хром (строку среды) — герой, ряд подвкладок и
                 // конструктор .pfd-grid здесь не используются вовсе. Нет
@@ -260,7 +266,7 @@
             PF.pfNoScrollKeep = false;
             var pinH = keepPage ? host.offsetHeight : 0;
             if (pinH) host.style.minHeight = pinH + 'px';
-            host.innerHTML = body;
+            if (body !== null) host.innerHTML = body;
             if (pinH) requestAnimationFrame(function () { host.style.minHeight = ''; });
             Array.prototype.forEach.call(host.querySelectorAll('[data-skey]'), function (el) {
                 var k = el.getAttribute('data-skey');
@@ -395,7 +401,8 @@
             // фоновое обновление (котировки/НКД/новости) — не «настоящее» изменение графика,
             // без PF.noChartAnim мини-графики каждый раз переигрывали 1-секундную анимацию
             // прорисовки → на глаз это читалось как мерцание карточек (см. renderNoAnim выше).
-            renderNoAnim();
+            softPass = true;
+            try { renderNoAnim(); } finally { softPass = false; }
         }, 150);
     }
 

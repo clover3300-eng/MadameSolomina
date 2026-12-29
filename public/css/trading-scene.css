@@ -77,7 +77,7 @@
 .bts.night .tkt, .bts.night .acct, .bts.night .dock {
     box-shadow: 0 20px 46px -24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
-.bts .bts-wl, .bts .pos-strip, .bts .bts-top {
+.bts .pos-strip, .bts .bts-top {
     background: var(--gl-thin); border-color: var(--gl-edge-thin);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
@@ -196,7 +196,7 @@
 .bts-top .pftb-find-row { color: var(--ink); }
 .bts-top .pftb-find-row span { color: var(--mut); }
 
-/* ---------- тело сцены: рейка | герой | колонка заявки (раскладка мокапа) ---------- */
+/* ---------- тело сцены: герой | колонка заявки (раскладка мокапа) ---------- */
 .bts .bts-body {
     flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 12px; padding: 12px;
 }
@@ -215,7 +215,7 @@
 .bts .ih { display: flex; align-items: center; gap: 14px; }
 .bts .ih-nm h3 { font: 400 26px/1.1 var(--font-title); margin: 0; }
 .bts .ih-nm em { font: 400 10.5px var(--font-num); font-style: normal; color: var(--dim); letter-spacing: 0.05em; }
-/* звезда «в Избранное» у имени бумаги: тот же стор, что рейка F и «Рынок» */
+/* звезда «в Избранное» у имени бумаги: то же избранное, что на клавише F и в «Рынке» */
 .bts .ih-fav {
     border: 0; background: none; padding: 0 2px; margin-left: 7px;
     font-size: 17px; line-height: 1; vertical-align: 3px;
@@ -262,11 +262,6 @@
 .bts-chart { position: relative; flex: 1; min-height: 0; margin-top: 20px; display: flex; flex-direction: column; }
 .bts-canvas { position: relative; flex: 1; min-height: 0; }
 .bts-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.bts-line { fill: none; stroke: var(--acc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: 0.9; vector-effect: non-scaling-stroke; }
-.bts-area { fill: var(--acc); opacity: 0.08; }
-.bts-close { stroke: var(--hair); stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
-.bts-cdot { fill: var(--acc); }
-.bts-cdot.halo { opacity: 0.18; }
 .bts-cnote { flex: 1; display: grid; place-items: center; font: 500 12px var(--font-ui); color: var(--dim); }
 .bts .ptag {
     position: absolute; right: 0;
@@ -277,52 +272,15 @@
     display: flex; justify-content: space-between;
     font: 400 9.5px var(--font-num); color: var(--dim); padding: 6px 2px 0;
 }
-/* маркер своей сделки на линии */
-.bts .trm {
-    position: absolute; width: 9px; height: 9px; border-radius: 50%;
-    background: var(--grn); z-index: 6; transform: translate(-50%, -50%);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--grn) 22%, transparent), 0 0 0 1.5px var(--card) inset;
-}
-.bts .trm.sell { background: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent), 0 0 0 1.5px var(--card) inset; }
-.bts .trm-tag {
-    position: absolute; display: inline-flex; align-items: center; gap: 6px;
-    font: 600 10px var(--font-num); color: var(--grn);
-    background: color-mix(in srgb, var(--grn) 8%, var(--card));
-    border: 1px solid color-mix(in srgb, var(--grn) 35%, transparent);
-    border-radius: 7px; padding: 3px 8px; z-index: 6; white-space: nowrap;
-}
-.bts .trm-tag.sell {
-    color: var(--red);
-    background: color-mix(in srgb, var(--red) 8%, var(--card));
-    border-color: color-mix(in srgb, var(--red) 35%, transparent);
-}
 
 /* ---------- тикет-колонка ---------- */
 .bts .tkt {
     border-radius: 16px;
     padding: 12px 14px; display: flex; flex-direction: column; gap: 12px;
     /* overflow видимый: тултипы («средняя», глоссарий лота) не режутся
-       (владелец 2026-07-24); поджатый тикет прячет лишнее сам (data-acct) */
+       (владелец 2026-07-24) */
     z-index: 10; overflow: visible;
 }
-/* открытый «Счёт» поджимает карточку сделки вверх (низ ведёт scnAcctFit).
-   Кнопка «Купить» обязана остаться видимой и рабочей: вторичные строки
-   («что нужно знать», разбивка, средняя, распорка) прячутся — деньги,
-   цена, защита и кнопка остаются (владелец 2026-07-24) */
-/* «Счёт» стоит В КОЛОНКЕ под тикетом — поток ужимает карточку заявки сам,
-   двигать её вручную больше не нужно. Прячем только вторичные строки, чтобы
-   кнопке сделки хватило места (закон «контент подстраивается под размер»). */
-.bts[data-acct="1"] .tkt { overflow: hidden; }
-/* распорка ОСТАЁТСЯ: кнопка прижата к низу карточки, не висит в середине
-   (владелец 2026-07-24); при нехватке высоты flex сожмёт её сам */
-/* при открытом «Счёте» прячем «средняя станет» + «останется» (обе .sum-sub) и
-   «что нужно знать» (.know/.know2) — чтобы кнопка «Купить» влезла; квитанция со
-   «Спишется» и защита остаются (владелец 2026-07-24) */
-/* «что нужно знать» удалён из карточки (2026-07-31) — прятать больше нечего */
-/* сплит + счёт: жмётся ТОЛЬКО карточка сделки — стакан держит полную
-   высоту, дыры под ним нет (владелец 2026-07-24, скрин). Высота сделки =
-   контейнер минус счёт с зазором (--bts-acct = высота счёта + 96 + 12) */
-.bts[data-acct="1"][data-tkt="split"] .tkt { overflow: visible; }
 .bts.night .tkt { box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.55); background: color-mix(in srgb, var(--card) 92%, transparent); }
 /* шапка карточки = .tkt-h мокапа: на волоске, отступы 12×14, свежесть моно 10px */
 .bts .tkt-h {
@@ -432,9 +390,6 @@
 /* ЛОВУШКА ИМЁН: обёртка квитанции звалась .sum — и ловила строку «Всего
    средств» счёта (.ac-r.sum), сажая её в колонку. Теперь .tk-sumw. */
 .bts .tk-sumw:empty { display: none; }
-.bts .sum-hint { font: 400 11.5px/1.5 var(--font-ui); color: var(--mut); padding: 5px 0; }
-.bts .sum-hint b { font: 700 11.5px var(--font-num); color: var(--ink); }
-.bts .sum-hint .mut { color: var(--dim); }
 .bts .sum-lead {
     display: flex; align-items: baseline; gap: 8px;
     font: 400 11.5px var(--font-ui); color: var(--mut); padding: 5px 0;
@@ -550,23 +505,10 @@
 /* плашка-пресет = .tk-pre b мокапа: КОМПАКТНАЯ, по содержимому, не растянутая
    на всю ширину; выбранная заливается нейтрально, а не акцентом */
 .bts .presets { display: flex; gap: 5px; flex-wrap: wrap; }
-.bts .pch {
-    font: 600 10.5px var(--font-num); color: var(--mut);
-    border: 1px solid rgba(15, 23, 42, 0.09); border-radius: 7px; padding: 3px 8px;
-    cursor: pointer; user-select: none; white-space: nowrap;
-}
-.bts.night .pch { border-color: rgba(255, 255, 255, 0.1); }
-.bts .pch:hover { color: var(--ink); }
-.bts .pch.on { color: var(--ink); background: rgba(15, 23, 42, 0.045); }
-.bts.night .pch.on { background: rgba(255, 255, 255, 0.06); }
-.bts .pch.off { opacity: 0.45; cursor: default; }
 .bts .apx { font: 400 12.5px/1.5 var(--font-ui); color: var(--mut); }
 .bts .apx b { font: 600 13px var(--font-num); color: var(--ink); }
 .bts .apx .mut { color: var(--dim); }
 .bts .apx:empty, .bts .presets:empty { display: none; }
-/* разбивка «≈ N акций … лоты»: итог слева, лотность тихим хвостом справа */
-.bts .apx-flex { display: flex; align-items: baseline; gap: 10px; width: 100%; }
-.bts .apx-r { margin-left: auto; font: 400 11px var(--font-ui); color: var(--dim); white-space: nowrap; }
 /* спред-гвард: предупреждение, не замок (мокап 08) */
 .bts .warn {
     display: flex; align-items: center; gap: 8px;
@@ -578,24 +520,6 @@
 .bts .warn b { font: 600 12px var(--font-num); }
 .bts .warn u { text-decoration: none; font-weight: 700; color: var(--acc); margin-left: auto; white-space: nowrap; cursor: pointer; }
 .bts .tkt-space { flex: 1; }
-/* глоссарий новичка: пунктир + тултип одной фразой */
-.bts .gl {
-    position: relative; text-decoration: underline dotted;
-    text-decoration-color: var(--dim); text-underline-offset: 3px; cursor: help;
-}
-.bts .gl .gl-tip {
-    display: none; position: absolute; bottom: calc(100% + 10px); right: -14px;
-    width: 238px; background: var(--card); border: 1px solid var(--line);
-    border-radius: 13px; padding: 12px 14px; z-index: 46;
-    box-shadow: 0 20px 44px -22px rgba(24, 38, 60, 0.45);
-    font: 400 11px/1.5 var(--font-ui); color: var(--mut); text-decoration: none;
-}
-.bts .gl:hover .gl-tip, .bts .gl:focus .gl-tip { display: block; }
-.bts .gl-tip em {
-    display: block; font-style: normal;
-    font: 700 9.5px var(--font-ui); letter-spacing: 0.09em; text-transform: uppercase;
-    color: var(--dim); margin-bottom: 4px;
-}
 /* «что нужно знать» развёрнуто — держит середину высокого тикета смыслом.
    Кегль 13 и маркеры-точки (владелец 2026-07-23: на десктопе было не видно) */
 .bts .knowx {
@@ -641,114 +565,6 @@
 .bts .cta.dis { background: var(--hair); color: var(--dim); box-shadow: none; cursor: default; }
 .bts .cta.dis::before { display: none; }
 .bts .fee { font: 400 10px var(--font-ui); color: var(--dim); text-align: center; }
-
-/* ---------- полоса избранного (раунд 3): рейка слева на клавише F ---------- */
-.bts .bts-wlb {
-    flex: none; width: 34px; height: 34px; display: grid; place-items: center;
-    font-size: 14px; color: var(--dim); border: 1px solid var(--line);
-    border-radius: 10px; background: var(--card); cursor: pointer;
-}
-.bts .bts-wlb:hover { color: var(--amb); }
-.bts .bts-wlb.on { color: var(--amb); border-color: color-mix(in srgb, var(--amb) 45%, transparent); }
-.bts-wl {
-    flex: none; width: 152px; border-radius: 14px;
-    padding: 8px; display: flex; flex-direction: column; gap: 3px;
-    overflow: hidden auto; scrollbar-width: thin;
-}
-.bts.night .bts-wl { box-shadow: 0 20px 44px -26px rgba(0, 0, 0, 0.55); }
-.bts-wl:empty { display: none; }
-/* герой, полоса позиций и росток-«карточка позиций» уступают рейке место —
-   .dock тоже сдвигается влево, иначе рейка на него наезжает (левый край 56) */
-/* рейка — флекс-колонка: соседи расступаются сами, сдвигать их нечем */
-.bts .wl-top { display: flex; align-items: center; gap: 8px; padding: 2px 6px 8px; flex: none; }
-.bts .wl-top b { font: 400 15px var(--font-title); }
-.bts .wl-top kbd {
-    font: 600 9.5px var(--font-num); color: var(--dim);
-    border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px;
-}
-.bts .wl-x {
-    margin-left: auto; border: 0; background: none; color: var(--dim);
-    font-size: 11px; cursor: pointer; padding: 2px 4px;
-}
-.bts .wl-x:hover { color: var(--ink); }
-.bts .wl-none { font: 400 11.5px var(--font-ui); color: var(--mut); line-height: 1.55; padding: 4px 6px; }
-/* СТРОКА РЕЙКИ = .wl-i мокапа: тикер и процент одной строкой. Прежняя несла
-   клавишу-цифру, спарклайн, имя компании и цену в два этажа — рейка выходила
-   вчетверо тяжелее и ни на что не была похожа. */
-.bts .wl-r {
-    display: flex; align-items: baseline; gap: 8px; border-radius: 9px;
-    padding: 7px 8px; cursor: pointer; flex: none;
-    font: 700 11.5px var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink);
-}
-.bts .wl-r:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.bts .wl-r.on { background: var(--gl-in); }
-.bts .wl-r em { margin-left: auto; font-style: normal; font: 700 10.5px var(--font-num); }
-.bts .wl-r em.pos { color: var(--grn); }
-.bts .wl-r em.neg { color: var(--red); }
-.bts .wl-ft {
-    margin-top: auto; font: 400 10.5px var(--font-ui); color: var(--dim); line-height: 1.45;
-    border-top: 1px solid var(--hair); padding: 9px 6px 0; flex: none;
-}
-/* тумблер «Избранное / Список» в шапке рейки + прокрутка длинного списка */
-.bts .wl-seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; }
-.bts .wl-seg-b {
-    border: 0; background: none; font: 600 12.5px var(--font-ui); color: var(--dim);
-    padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
-}
-.bts .wl-seg-b:hover { color: var(--ink); }
-.bts .wl-seg-b.on { background: color-mix(in srgb, var(--acc) 12%, transparent); color: var(--acc); }
-.bts .wl-scroll {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
-    gap: 3px; margin: 0 -4px; padding: 0 4px;
-}
-.bts .wl-scroll::-webkit-scrollbar { width: 6px; }
-.bts .wl-scroll::-webkit-scrollbar-track { background: transparent; }
-/* ползунок скрыт, проявляется только при наведении на рейку (чистый webkit —
-   стандартный scrollbar-color здесь НЕ ставим: с ним Chrome игнорирует
-   ::-webkit-scrollbar и hover-проявление перестаёт работать) */
-.bts .wl-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; }
-.bts .bts-wl:hover .wl-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 20%, transparent); }
-/* заголовок секции внутри «Списка» (Акции / Облигации) */
-.bts .wl-sec { display: flex; align-items: baseline; gap: 8px; padding: 8px 6px 4px; flex: none; }
-.bts .wl-sec.wl-sec-b { margin-top: 4px; border-top: 1px solid var(--hair); }
-.bts .wl-sec span { font: 400 14px var(--font-title); color: var(--ink); }
-.bts .wl-sec i { font: 400 9.5px var(--font-ui); font-style: normal; color: var(--dim); margin-left: auto; letter-spacing: 0.02em; }
-.bts .wl-none-s { padding: 2px 6px 6px; }
-/* строка «Списка»: имя тянется на всю ширину (значка эшелона в строке нет),
-   справа — метрика (потенциал / доходность) */
-.bts .wl-rl { cursor: pointer; }
-.bts .wl-rl .tk { flex: 1 1 auto; width: auto; min-width: 0; }
-/* заголовок группы-эшелона: римская цифра + имя эшелона, между группами —
-   тонкая линия-разделитель (первая группа отделена уже шапкой «Акции») */
-.bts .wl-eh {
-    display: flex; align-items: baseline; gap: 6px; flex: none;
-    padding: 9px 6px 4px; font: 700 10px var(--font-num);
-    letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink);
-}
-.bts .wl-eh:not(:first-of-type) { margin-top: 4px; border-top: 1px solid var(--hair); }
-.bts .wl-eh i {
-    font: 400 10.5px var(--font-ui); font-style: normal;
-    text-transform: none; letter-spacing: 0; color: var(--mut);
-}
-/* потенциал (акции) и доходность (облигации): зелёная цифра, а ОТТЕНОК зелёного
-   отражает величину внутри секции (ступени wlg0..wlg4: бледнее = меньше,
-   насыщеннее = больше) — цвет помогает сходу увидеть, где значение выше */
-.bts .wl-pot, .bts .wl-yield { align-self: center; }
-.bts .wl-r .wl-pot b { font: 800 15px/1 var(--font-num); }
-.bts .wl-r .wl-yield b { font: 800 14px/1 var(--font-num); }
-.bts .wl-pot i.mut, .bts .wl-yield i.mut { font-style: normal; color: var(--mut); font-weight: 600; font-size: 12px; }
-/* светлая тема — на белом «больше» = глубже и насыщеннее */
-.bts .wl-r .pd b.wlg0 { color: #96c3a9; }
-.bts .wl-r .pd b.wlg1 { color: #5fb082; }
-.bts .wl-r .pd b.wlg2 { color: #2ea15d; }
-.bts .wl-r .pd b.wlg3 { color: #138b43; }
-.bts .wl-r .pd b.wlg4 { color: #097331; }
-/* тёмная тема — на тёмном «больше» = ярче */
-.bts.night .wl-r .pd b.wlg0 { color: #5f8570; }
-.bts.night .wl-r .pd b.wlg1 { color: #46a56f; }
-.bts.night .wl-r .pd b.wlg2 { color: #31c47f; }
-.bts.night .wl-r .pd b.wlg3 { color: #29dd8b; }
-.bts.night .wl-r .pd b.wlg4 { color: #23f28f; }
 
 /* ---------- реплей (раунд 3): плёнка-бар, вуаль и итог недели ---------- */
 .bts .bts-sand.rp {
@@ -874,11 +690,12 @@
 /* интро плёнки: шаги «смотри → пауза+сделка → снова плей» списком слева */
 .bts .rp-hello { width: 490px; }
 .bts .rp-how { display: flex; flex-direction: column; gap: 9px; margin: 12px 0 6px; text-align: left; }
-.bts .rp-how span {
+/* текст шага — одним куском: голые строки и <b> внутри flex вставали колонками */
+.bts .rp-how div {
     display: flex; align-items: flex-start; gap: 10px;
     font: 400 12.5px var(--font-ui); color: var(--mut); line-height: 1.55;
 }
-.bts .rp-how span b { font-weight: 700; color: var(--ink); }
+.bts .rp-how b { font-weight: 700; color: var(--ink); white-space: nowrap; }
 .bts .rp-how i {
     flex: none; font-style: normal; width: 20px; height: 20px; margin-top: 1px;
     border-radius: 7px; display: grid; place-items: center;
@@ -926,12 +743,7 @@
     padding: 0 14px; border-top: 1px solid var(--hair); z-index: 25;
 }
 .bts .pos-strip:empty { display: none; }
-/* ручка «Счёта» — по центру карточки заявки (владелец 2026-07-24): обёртка
-   повторяет геометрию тикета (right 36 + ширина 400), кнопка центрируется.
-   В сплите правая карточка — та же «Заявка» 400px у правого края */
-.bts .ps-acctw { flex: none; margin-left: auto; display: flex; z-index: 25; }
-.bts .ps-acctw:empty { display: none; }
-.bts .ps-acctw .ps-acct { pointer-events: auto; }
+
 /* ярлыки полосы — ручки ростка: клик раскрывает панель вверх.
    Итог портфеля живёт в ярлыке «Мои позиции» (владелец 2026-07-23:
    одинокая сумма у правого нижнего угла была не к месту) */
@@ -966,34 +778,7 @@
 /* «счёт» один у правого края, под своей картой — ЧИПОМ в идиоме плиток
    позиций (владелец 2026-07-24: голый текст в углу не смотрелся):
    карточка-кнопка со свободными деньгами, открытый — акцентная рамка */
-.bts .ps-acct {
-    flex: none;
-    display: inline-flex; align-items: center; gap: 7px;
-    font: 800 11.5px var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--dim); border: 1px solid var(--line); background: var(--card);
-    border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(10px);
-    cursor: pointer; user-select: none; white-space: nowrap;
-}
-.bts .ps-acct:hover {
-    color: var(--ink);
-    border-color: color-mix(in srgb, var(--acc) 40%, transparent);
-    box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.35);
-}
-.bts .ps-acct.on {
-    color: var(--ink);
-    border-color: color-mix(in srgb, var(--acc) 50%, transparent);
-    background: color-mix(in srgb, var(--acc) 7%, var(--card));
-}
-.bts .ps-acct u {
-    text-decoration: none; font: 400 11px var(--font-ui);
-    letter-spacing: 0.02em; text-transform: none; color: var(--dim);
-}
-.bts .ps-acct b {
-    font: 600 12.5px var(--font-num); color: var(--mut); letter-spacing: 0;
-    background: none; border-radius: 0; padding: 0;
-}
-.bts .ps-acct.on b { color: var(--ink); }
-.bts .ps-acct i { font-style: normal; font-size: 10px; }
+
 .bts .ps-chip {
     display: inline-flex; align-items: center; gap: 8px;
     border: 1px solid var(--line); background: var(--card);
@@ -1002,10 +787,6 @@
 }
 .bts .ps-chip b { font: 700 13.5px var(--font-num); }
 .bts .ps-chip em { font: 600 12px var(--font-num); font-style: normal; }
-.bts .ps-chip .pup { color: var(--grn); }
-.bts .ps-chip .pdn { color: var(--red); }
-.bts .ps-chip .up::before { content: '▲ '; }
-.bts .ps-chip .dn::before { content: '▼ '; }
 /* ховер: два действия; клик всей плитки по-прежнему грузит бумагу */
 .bts .ps-acts { display: none; align-items: center; }
 .bts .ps-chip:hover, .bts .ps-chip:focus-within {
@@ -1151,7 +932,6 @@
 }
 .bts .cmp-chip s:hover { color: var(--red); }
 .bts-cmpleg > em { font: 400 10px var(--font-ui); font-style: normal; color: var(--dim); white-space: nowrap; }
-.bts .cmp-hint { font: 400 10px var(--font-ui); color: var(--dim); padding: 2px 10px 6px; }
 /* ярлыки заявок поверх холста: линия — оверлей движка, ярлык — DOM.
    Слой ярлыков ВЫШЕ слоя кроссхейра, а ховер по ярлыку гасит плашку цены
    кроссхейра (владелец 2026-07-23: она замирала ровно на «✕» стопа и не
@@ -1229,24 +1009,11 @@
    мягкий градиент ЗА числом лотов, крупная стена (d-big) гуще и жирнее,
    лучшие цены у спреда (d-best) — акцентом. Ширина по sqrt-шкале, тик
    патчит живые узлы — transition даёт стакану «дышать» */
-.bts .d-row {
-    position: relative; display: flex; align-items: center;
-    height: 24px; flex: none; padding: 0 8px; overflow: hidden;
-    font: 400 12px var(--font-num); cursor: pointer; border-radius: 6px;
-}
-.bts .d-row:hover { background: color-mix(in srgb, var(--acc) 8%, transparent); }
 .bts .d-fill {
     position: absolute; top: 3px; bottom: 3px; right: 0;
     border-radius: 4px 0 0 4px; pointer-events: none;
     transition: width 0.6s ease;
 }
-.bts .d-ask .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--red) 15%, transparent), transparent); }
-.bts .d-bid .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--grn) 15%, transparent), transparent); }
-.bts .d-ask.d-big .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--red) 30%, transparent), color-mix(in srgb, var(--red) 4%, transparent)); }
-.bts .d-bid.d-big .d-fill { background: linear-gradient(to left, color-mix(in srgb, var(--grn) 30%, transparent), color-mix(in srgb, var(--grn) 4%, transparent)); }
-.bts .d-row .pr { font-weight: 600; position: relative; }
-.bts .d-ask .pr { color: var(--red); }
-.bts .d-bid .pr { color: var(--grn); }
 /* уровень с ВАШЕЙ заявкой — плашка с остатком лотов СЛЕВА, у цены с
    воздухом (владелец 2026-07-23), со склонением; исполняется — число тает */
 .bts .d-my {
@@ -1257,9 +1024,7 @@
     border-radius: 6px; padding: 1px 6px;
 }
 .bts .d-my:empty { display: none; }
-.bts .d-best .pr { font-weight: 700; font-size: 12.5px; }
 .bts .d-vol { color: var(--dim); text-align: right; position: relative; font-variant-numeric: tabular-nums; margin-left: auto; }
-.bts .d-big .d-vol { color: var(--ink); font-weight: 600; }
 /* СЕРЕДИНА СТЫКА (владелец 2026-07-24): не только спред — сама цена сделки
    крупно со стрелкой направления, спред мелким подтекстом под ней */
 .bts .d-mid { display: flex; align-items: center; gap: 10px; margin: 7px 0; flex: none; }
@@ -1275,13 +1040,6 @@
 .bts .d-mid-px.up { color: var(--grn); }
 .bts .d-mid-px.down { color: var(--red); }
 .bts .d-mid-c em { font: 400 10px var(--font-ui); font-style: normal; color: var(--dim); white-space: nowrap; }
-/* закреплённый свип «до сюда»: путь от спреда до уровня подсвечен акцентом */
-.bts .d-row.d-sel { background: color-mix(in srgb, var(--acc) 13%, transparent); }
-.bts .d-row.d-sel .pr { font-weight: 700; }
-.bts .d-row.d-sel::after {
-    content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px;
-    border-radius: 0 3px 3px 0; background: var(--acc);
-}
 /* строка цены тикета: рынок ⇄ лимит — мини-сегмент в идиоме тикета
    (владелец 2026-07-23 поверх мокапа: текстовые ссылки читались плохо) */
 .bts .fld-price { display: flex; align-items: center; gap: 10px; }
@@ -1388,11 +1146,6 @@
 .bts .bp-cta { border: 0; border-radius: 11px; text-align: center; font: 700 12px var(--font-ui); color: var(--bg); background: var(--ink); padding: 9px 0; cursor: pointer; }
 .bts .bp-note { font: 400 10px/1.45 var(--font-ui); color: var(--dim); }
 
-.bts .d-row.d-t { display: grid; grid-template-columns: 62px 1fr 52px; gap: 8px; cursor: default; }
-.bts .d-row.d-t:hover { background: none; }
-.bts .d-t .tt { color: var(--dim); }
-.bts .d-t .pr.g { color: var(--grn); }
-.bts .d-t .pr.r { color: var(--red); }
 /* тейк/стоп вне видимого диапазона — метки у края со стрелкой */
 .bts .ord-off {
     position: absolute; right: 34px;
@@ -1444,126 +1197,9 @@
 .bts .prot-chip u { text-decoration: none; font: 600 12px var(--font-ui); opacity: 0.55; cursor: pointer; padding: 0 1px; }
 .bts .prot-chip u:hover { opacity: 1; }
 .bts .prot > u { text-decoration: none; margin-left: auto; color: var(--acc); font-weight: 600; cursor: pointer; }
-.bts .prot-e { gap: 12px; }
-.bts .prot-e label { display: inline-flex; align-items: baseline; gap: 6px; font: 600 12px var(--font-ui); color: var(--dim); }
 /* поля тейка/стопа крупнее (владелец 2026-07-23) */
-.bts .prot-e input {
-    width: 8ch; border: 0; border-bottom: 1px dashed var(--dim);
-    background: none; padding: 0; font: 600 16px var(--font-num); color: var(--ink);
-    font-variant-numeric: tabular-nums;
-}
-.bts .prot-e input:focus { outline: none; border-bottom-color: var(--acc); }
-/* док-«росток» (вариант А, владелец 2026-07-23): вырастает ВВЕРХ из полосы
-   позиций в колонке героя, герой поджимается по высоте (--bts-dock ставит
-   scnDockFit); пустой узел — свёрнутое состояние, полоса и есть его ярлык */
-.bts .dock {
-    flex: none; margin: 0; border-radius: 14px;
-    padding: 12px 14px; z-index: 25; overflow: hidden;
-    animation: btDeckUp 0.45s cubic-bezier(0.25, 0.9, 0.3, 1) backwards;
-}
-.bts.night .dock { box-shadow: 0 30px 64px -30px rgba(0, 0, 0, 0.65); }
-/* сплит раздвигает карточку тикета влево — росток поджимается вместе с героем,
-   а не ныряет под карточку стакана (владелец 2026-07-23) */
-.bts .dock:empty { display: none; animation: none; }
 @keyframes btDeckUp { from { opacity: 0; transform: translateY(14px); } }
-/* «Счёт» — выезжающий блок правого нижнего угла (владелец 2026-07-23):
-   низ карточки = низ ростка позиций (96), растёт вверх из-под тикета */
-.bts .acct {
-    flex: none; border-radius: 14px; padding: 12px 14px; z-index: 26;
-    animation: btDeckUp 0.45s cubic-bezier(0.25, 0.9, 0.3, 1) backwards;
-}
-.bts.night .acct { box-shadow: 0 30px 64px -30px rgba(0, 0, 0, 0.65); }
-.bts .acct:empty { display: none; animation: none; }
-.bts .ac-h {
-    display: flex; align-items: baseline; gap: 9px;
-    border-bottom: 1px solid var(--hair); padding-bottom: 10px;
-}
-.bts .ac-h b { font: 400 16px var(--font-title); }
-.bts .ac-h em {
-    font-style: normal; font: 700 9px var(--font-ui);
-    letter-spacing: 0.09em; text-transform: uppercase; color: var(--amb);
-}
-.bts .ac-h .shev { margin-left: auto; border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 12px; padding: 0; text-align: start; }
-.bts .ac-r {
-    display: flex; justify-content: space-between; align-items: baseline;
-    font: 400 12.5px var(--font-ui); color: var(--mut);
-    padding: 9px 0; border-top: 1px solid var(--hair);
-}
-.bts .ac-r:nth-child(2) { border-top: 0; }
-.bts .ac-r b { font: 600 13.5px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
-/* итог дня — чипом в цвет смысла, как дневной чип у цены */
-.bts .ac-r.g b {
-    color: var(--grn); background: color-mix(in srgb, var(--grn) 11%, transparent);
-    border-radius: 7px; padding: 2px 8px;
-}
-.bts .ac-r.r b {
-    color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent);
-    border-radius: 7px; padding: 2px 8px;
-}
-.bts .ac-r.sum { border-top: 1px dashed var(--line); }
-.bts .ac-r.sum b { font: 700 15px var(--font-num); }
 .bts-hero { transition: right 0.45s cubic-bezier(0.25, 0.9, 0.3, 1), bottom 0.45s cubic-bezier(0.25, 0.9, 0.3, 1); }
-/* росток — этаж ПОД телом сцены: тело ужимается потоком, а не отступом */
-/* вкладки панелей — тем же языком, что вкладки карточки тикета (засечки,
-   неактивные полутоном): панели перестают выглядеть чужими (владелец 2026-07-24) */
-.bts .dock-tabs { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--hair); padding-bottom: 10px; }
-.bts .dock-tabs span[role="tab"] {
-    font: 400 15px var(--font-title); color: var(--ink); opacity: 0.38;
-    display: inline-flex; gap: 7px; align-items: baseline; cursor: pointer; user-select: none;
-    white-space: nowrap;
-}
-.bts .dock-tabs span[role="tab"]:hover { opacity: 0.72; }
-.bts .dock-tabs span[role="tab"].on { opacity: 1; }
-.bts .dock-tabs span[role="tab"] em {
-    font-style: normal; font: 700 10px var(--font-num); color: var(--acc);
-    background: color-mix(in srgb, var(--acc) 14%, transparent);
-    border-radius: 6px; padding: 1px 6px;
-}
-.bts .dock-tabs .keys {
-    margin-left: auto; border: 1px solid var(--line); border-radius: 7px;
-    background: none; padding: 3px 8px; cursor: pointer;
-    font: 400 10.5px var(--font-num); color: var(--dim);
-}
-.bts .dock-tabs .shev { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 12px; padding: 0; text-align: start; margin-left: auto; }
-/* колонки уже, панель выше (владелец 2026-07-23 «больше и уже»):
-   в сплите росток делит ширину с двумя карточками — таблице хватает 90-х */
-/* СЕТКА МОКАПА (.dk-hd/.dk-r): 120 90 150 90 110 1fr 90. Прежние колонки были
-   уже, и «−1 526 440,00 ₽» в «Прибыли» ломалось на вторую строку.
-   ГЛАВНОЕ: .dk-hd — прямой ребёнок .dock, а .dk-r лежит внутри .dk-body —
-   это ДВА РАЗНЫХ грида, колонки шапки и строк физически не могли совпасть.
-   Лечится display:contents у обёртки-прокрутки. */
-.bts .dk-hd, .bts .dk-r {
-    display: grid; grid-template-columns: 120px 90px 150px 90px 110px 1fr 90px;
-    gap: 12px; align-items: center; padding: 7px 14px;
-    font: 400 11.5px var(--font-num); font-variant-numeric: tabular-nums;
-}
-.bts .dk-hd {
-    font: 700 9px var(--font-num); letter-spacing: 0.11em; text-transform: uppercase;
-    color: var(--dim); border-bottom: 1px solid var(--hair); padding: 7px 14px;
-}
-.bts .dk-body { display: contents; }
-.bts .dk-r { border-bottom: 1px solid var(--hair); color: var(--mut); border-radius: 0; height: auto; }
-.bts .dk-r:last-child { border-bottom: 0; }
-.bts .dk-r:hover { background: color-mix(in srgb, var(--acc) 4%, transparent); }
-.bts .dk-r b { font: 600 12px var(--font-num); color: var(--ink); }
-.bts .dk-r .g { color: var(--grn); }
-.bts .dk-r .r { color: var(--red); }
-/* статус — пилюлей, как чипы защиты: язык один на всю сцену */
-.bts .dk-st { font: 700 10.5px var(--font-ui); }
-.bts .dk-st.act {
-    color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, transparent);
-    border-radius: 999px; padding: 2px 9px; width: max-content;
-}
-.bts .dk-st.done {
-    color: var(--grn); background: color-mix(in srgb, var(--grn) 10%, transparent);
-    border-radius: 999px; padding: 2px 9px; width: max-content;
-}
-.bts .dk-x { font: 600 11px var(--font-ui); color: var(--red); text-align: right; cursor: pointer; opacity: 0.7; }
-.bts .dk-x:hover { opacity: 1; }
-.bts .dk-pos { cursor: pointer; }
-.bts .dk-go { font: 600 11px var(--font-ui); color: var(--acc); text-align: right; opacity: 0; transition: opacity 0.15s; }
-.bts .dk-pos:hover .dk-go { opacity: 1; }
-.bts .dk-empty { padding: 14px 0 8px; font: 400 12.5px var(--font-ui); color: var(--dim); }
 /* экраны trading:N — вкладки в строке среды */
 .bts .sc-tabs { display: flex; align-items: center; gap: 6px; margin-right: auto; }
 .bts .sct {
@@ -1669,15 +1305,6 @@
     border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
     border-radius: 6px; padding: 2px 6px; margin-left: 4px;
 }
-/* отказ брокера словами */
-.bts-fail-ic, .btr-cf .bts-fail-ic {
-    width: 44px; height: 44px; border-radius: 50%; margin: 4px auto 10px;
-    background: color-mix(in srgb, #dc2626 12%, transparent); color: #dc2626;
-    display: grid; place-items: center; font-size: 19px;
-}
-.bts-fail-raw { margin-top: 10px; font: 400 11px var(--font-ui); color: var(--dim, #94a3b8); }
-.bts-fail-raw summary { cursor: pointer; }
-.bts-fail-raw code { display: block; margin-top: 6px; font: 400 10.5px var(--font-num); word-break: break-all; opacity: 0.8; }
 
 /* ---------- узкие десктопы ----------
    Зазор тикет↔сцена держим ЯВНО: right героя = right тикета + ширина + гэп */
@@ -1705,7 +1332,6 @@
 
 /* кумулятивная глубина по ховеру: диапазон до спреда + чип ёмкости */
 .bts .tkt-depth { position: relative; }
-.bts .d-row.d-cum { background: color-mix(in srgb, var(--acc) 7%, transparent); }
 .bts .d-cumtip {
     position: absolute; right: 10px; z-index: 6; pointer-events: none;
     background: var(--ink); color: var(--bg); border-radius: 8px;
@@ -1718,19 +1344,6 @@
     0% { background: color-mix(in srgb, #16a34a 22%, transparent); }
     100% { background: transparent; }
 }
-.bts .d-row.d-hit { animation: btRowHit 0.9s ease-out; }
-@keyframes btMyBump {
-    0% { transform: scale(1.35); }
-    100% { transform: scale(1); }
-}
-.bts .d-my.d-bump { animation: btMyBump 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
-
-/* пустые состояния дока — приглашение с действием */
-.bts .dk-empty u {
-    display: inline-block; text-decoration: none; cursor: pointer;
-    font: 600 12px var(--font-ui); color: var(--acc); margin-left: 12px;
-}
-.bts .dk-empty u:hover { text-decoration: underline; }
 
 /* вкладки экранов: ✕ на ховере (двухшаговое удаление) */
 .bts .sct { display: inline-flex; align-items: center; gap: 6px; }
@@ -1744,72 +1357,9 @@
 .bts .sct .sct-x:hover { color: #b3452e; background: color-mix(in srgb, #b3452e 10%, transparent); }
 .bts .sct .sct-x.arm { opacity: 1; color: #fff; background: #b3452e; }
 
-/* ═══════ ДИАЛОГИ ДЕНЕГ: ОДИН скелет .cf (мокап overview3, экраны 23–24) ═══════
-   Вопрос перед деньгами (.cf2) и итог сделки (.cf3) — один и тот же прямоугольник:
-   человек видит ту же карточку до и после. Три зоны на волосках, как в мокапе:
-   шапка со значком состояния · тело · подвал с кнопками у правого края.
-   Порт мокапного .cf/.cf-h/.cf-b/.cf-f — величины взяты один в один. */
-.bts .cf2, .bts .cf3 {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    z-index: 60; width: 430px; max-width: calc(100% - 48px);
-    max-height: calc(100% - 64px); overflow: hidden auto; scrollbar-width: thin;
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: 0 26px 60px -28px rgba(24, 38, 60, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-.bts.night .cf2, .bts.night .cf3 {
-    box-shadow: 0 26px 60px -28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-/* шапка: значок состояния · заголовок с подписью · закрыть */
-.bts .cf2-h, .bts .cf3-h {
-    display: flex; align-items: center; gap: 12px;
-    padding: 16px 18px; border-bottom: 1px solid var(--hair);
-}
-.bts .cf2-ic, .bts .cf3-ic {
-    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-    font: 700 15px var(--font-ui); color: var(--mut);
-    background: rgba(15, 23, 42, 0.06);
-}
-.bts.night .cf2-ic, .bts.night .cf3-ic { background: rgba(255, 255, 255, 0.07); }
 /* мокапный --blu: синий «ждём» отличается от акцента ссылок/кнопок */
 .bts { --blu: #4a6fa5; }
 .bts.night { --blu: #7ea1cc; }
-.bts .cf3-ic.wait, .bts .cf3-ic.queue { background: color-mix(in srgb, var(--blu) 16%, transparent); color: var(--blu); }
-.bts .cf3-ic.ok { background: color-mix(in srgb, var(--grn) 16%, transparent); color: var(--grn); }
-.bts .cf3-ic.warn { background: color-mix(in srgb, var(--amb) 18%, transparent); color: var(--amb); }
-.bts .cf3-ic.bad { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
-.bts .cf2-t, .bts .cf3-t { min-width: 0; }
-.bts .cf2-t b, .bts .cf3-t b { display: block; font: 400 17px/1.2 var(--font-title); color: var(--ink); }
-.bts .cf2-t > span, .bts .cf3-t > span { font: 400 11.5px var(--font-ui); color: var(--mut); }
-/* песочница — единственная плашка диалога: она про режим, а не про данные */
-.bts .cf2-t i {
-    font-style: normal; font: 700 9px var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--amb); background: color-mix(in srgb, var(--amb) 14%, transparent);
-    border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 1px;
-}
-.bts .cf2-x, .bts .cf3-x {
-    margin-left: auto; flex: none; width: 24px; height: 24px; border: 0; background: none; cursor: pointer;
-    border-radius: 7px; color: var(--dim); font: 400 13px var(--font-ui);
-}
-.bts .cf2-x:hover, .bts .cf3-x:hover { color: var(--ink); background: rgba(15, 23, 42, 0.05); }
-.bts.night .cf2-x:hover, .bts.night .cf3-x:hover { background: rgba(255, 255, 255, 0.07); }
-/* тело */
-.bts .cf2-b, .bts .cf3-b { padding: 14px 18px; }
-.bts .cf2-r, .bts .cf3-r {
-    display: flex; justify-content: space-between; gap: 10px;
-    padding: 7px 0; font: 400 12px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-r b, .bts .cf3-r b {
-    font: 700 12px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right;
-}
-.bts .cf2-tot, .bts .cf3-tot {
-    display: flex; justify-content: space-between; gap: 10px;
-    padding-top: 11px; margin-top: 5px; border-top: 1px solid var(--hair);
-    font: 400 12.5px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-tot b, .bts .cf3-tot b {
-    font: 700 14px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums;
-}
-.bts .cf2-rest { font: 400 11.5px var(--font-ui); color: var(--dim); text-align: right; margin-top: 4px; }
 /* «что произойдёт» / «что нужно знать» — тот же блок .wn, что у предупреждений */
 .bts .wn {
     display: flex; align-items: flex-start; gap: 11px; border-radius: 12px; padding: 12px 14px;
@@ -1833,66 +1383,6 @@
 .bts .wn.bad { background: color-mix(in srgb, var(--red) 10%, transparent); }
 .bts .wn.bad .ic { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
 .bts .wn.bad b { color: var(--red); }
-/* шаги отправки: видно, где именно заявка, а не «крутится спиннер» */
-.bts .cf3-steps { display: flex; flex-direction: column; gap: 9px; }
-.bts .cf3-s { display: flex; align-items: center; gap: 10px; font: 400 12px var(--font-ui); color: var(--dim); }
-.bts .cf3-s i {
-    flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-    font-style: normal; font-size: 10px; border: 1px solid var(--line);
-}
-.bts .cf3-s.done { color: var(--mut); }
-.bts .cf3-s.done i { background: color-mix(in srgb, var(--grn) 16%, transparent); color: var(--grn); border-color: transparent; }
-.bts .cf3-s.now { color: var(--ink); font-weight: 700; }
-.bts .cf3-s.now i { background: color-mix(in srgb, var(--blu) 16%, transparent); color: var(--blu); border-color: transparent; }
-/* «было → стало»: волосок, а не подложка — это продолжение тех же строк */
-.bts .cf3-after {
-    display: flex; flex-direction: column; gap: 8px;
-    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair);
-}
-.bts .cf3-a { display: flex; align-items: baseline; gap: 10px; font: 400 12px var(--font-ui); color: var(--mut); }
-.bts .cf3-a b {
-    margin-left: auto; font: 700 12px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums;
-}
-.bts .cf3-a em {
-    flex: none; width: 110px; text-align: right; font-style: normal;
-    font: 400 10.5px var(--font-num); color: var(--dim);
-}
-.bts .cf3-raw { margin: 12px 0 0; font: 400 11px var(--font-ui); color: var(--dim); }
-.bts .cf3-raw summary { cursor: pointer; }
-.bts .cf3-raw code { display: block; margin-top: 6px; font: 400 10.5px var(--font-num); word-break: break-all; }
-/* подвал: кнопки у ПРАВОГО края, растянутых нет */
-.bts .cf2-f, .bts .cf3-f {
-    display: flex; align-items: center; gap: 10px;
-    padding: 13px 18px; border-top: 1px solid var(--hair);
-}
-.bts .cf2-f .sp, .bts .cf3-f .sp { flex: 1; }
-.bts .cf2-gh, .bts .cf3-gh {
-    border: 0; background: none; cursor: pointer;
-    font: 700 12px var(--font-ui); color: var(--mut); padding: 8px 12px; border-radius: 9px;
-}
-.bts .cf2-gh:hover, .bts .cf3-gh:hover { color: var(--ink); background: rgba(15, 23, 42, 0.05); }
-.bts.night .cf2-gh:hover, .bts.night .cf3-gh:hover { background: rgba(255, 255, 255, 0.07); }
-.bts .cf2-go, .bts .cf3-go {
-    border: 0; cursor: pointer; white-space: nowrap;
-    font: 700 12.5px var(--font-ui); color: var(--bg); background: var(--ink);
-    border-radius: 10px; padding: 9px 18px;
-}
-.bts .cf2-go.sell { background: var(--red); color: #fff; }
-/* «больше не спрашивать» — только у рыночной заявки; квадратик рисует ::before */
-.bts .cf2-chk {
-    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-    font: 400 11px var(--font-ui); color: var(--mut);
-}
-.bts .cf2-chk::before {
-    content: ''; flex: none; width: 13px; height: 13px; border-radius: 4px;
-    border: 1.5px solid var(--dim); background: none;
-}
-.bts .cf2-chk:has(input:checked)::before {
-    border-color: var(--acc); background: var(--acc);
-    box-shadow: inset 0 0 0 2px var(--card);
-}
-.bts .cf2-chk input { position: absolute; opacity: 0; width: 0; height: 0; }
-.bts .cf2-chk:hover { color: var(--ink); }
 
 /* ═══════ ТИП ЗАЯВКИ ОТДЕЛЬНЫМ РЯДОМ (мокап overview3, экран 23) ═══════
    Порт .tk-types/.tk-pre/.tk-lab span — величины один в один. Стеклянные
@@ -1940,11 +1430,7 @@
     border: 0; background: none; text-align: start;
 }
 .bts .bts-back svg { width: 14px; height: 14px; }
-.bts .bts-wlb {
-    width: 32px; height: 32px; padding: 0; border-radius: 9px; border: 0; background: none;
-    display: grid; place-items: center; font-size: 14px; color: var(--dim); text-align: start;
-}
-.bts .bts-wlb.on { color: var(--amb); background: var(--gl-in); border: 0; }
+
 .bts .sc-tabs { gap: 3px; margin-left: 6px; }
 .bts .sct {
     display: block; font: 600 12px var(--font-ui); color: var(--mut);
@@ -1973,25 +1459,6 @@
     width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--gl-in);
     display: grid; place-items: center; font: 400 13px var(--font-title); color: var(--mut); text-align: start;
 }
-
-/* ── рейка избранного ── */
-.bts .wl-seg { gap: 3px; margin-bottom: 6px; border: 0; padding: 0; border-radius: 0; background: none; }
-.bts .wl-seg-b {
-    flex: 1; text-align: center; font: 700 10.5px var(--font-ui); color: var(--mut);
-    padding: 6px 0; border-radius: 8px; border: 0; background: none;
-}
-.bts .wl-seg-b.on { color: var(--ink); background: var(--gl-in); }
-/* .wl-h — ПОДПИСЬ РАЗДЕЛА рейки (мокап: «ОТМЕЧЕНО ЗВЕЗДОЙ»), а не шапка */
-.bts .wl-h {
-    display: block; font: 700 8px var(--font-num); letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--dim); padding: 8px 6px 5px; gap: normal;
-}
-.bts .wl-r {
-    display: flex; align-items: baseline; gap: 8px; border-radius: 9px; padding: 7px 8px;
-    font: 700 11.5px var(--font-num); font-variant-numeric: tabular-nums;
-}
-.bts .wl-r.on { background: var(--gl-in); }
-.bts .wl-r .pd { margin-left: auto; font: 700 10.5px var(--font-num); text-align: start; }
 
 /* ── герой бумаги ── */
 .bts .ih { align-items: flex-start; gap: 14px; }
@@ -2024,35 +1491,6 @@
 .bts .tkt-h .tkt-title { letter-spacing: normal; }
 .bts .tkt-sub, .bts .tkt-sub-depth { padding: 12px; }
 
-/* ── «Счёт» ── */
-.bts .ac-h { padding: 0 0 9px; gap: 9px; }
-.bts .ac-h b { font: 400 15px var(--font-title); }
-.bts .ac-r { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font: 400 11.5px var(--font-ui); color: var(--mut); }
-.bts .ac-r b { font: 700 11.5px var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; }
-
-/* ── росток (панели) ── */
-.bts .dock { padding: 0; display: flex; flex-direction: column; }
-.bts .dock-tabs {
-    display: flex; align-items: center; gap: 3px; padding: 9px 12px;
-    border-bottom: 1px solid var(--hair);
-}
-.bts .dock-tabs span[role="tab"] {
-    display: block; font: 600 12px var(--font-ui); color: var(--mut);
-    padding: 5px 11px; border-radius: 9px; opacity: 1; gap: normal;
-}
-.bts .dock-tabs span[role="tab"].on { color: var(--ink); background: var(--gl-in); }
-.bts .dock-tabs span[role="tab"] em { font: 700 10px var(--font-num); font-style: normal; margin-left: 5px; }
-.bts .dk-hd, .bts .dk-r { gap: 12px; align-items: center; padding: 7px 14px; }
-.bts .dk-hd {
-    font: 700 9px var(--font-num); letter-spacing: 0.11em; text-transform: uppercase;
-    color: var(--dim); border-bottom: 1px solid var(--hair);
-}
-.bts .dk-r {
-    font: 400 11.5px var(--font-num); border-radius: 0; border-bottom: 1px solid var(--hair);
-    font-variant-numeric: tabular-nums;
-}
-.bts .dk-r:last-child { border-bottom: 0; }
-
 /* ── полоса позиций ── */
 .bts .pos-strip { height: 56px; gap: 14px; padding: 0 14px; }
 .bts .ps-pills { gap: 4px; }
@@ -2068,19 +1506,8 @@
     border-radius: 9px; padding: 6px 11px; background: var(--gl-in); border: 0;
 }
 .bts .ps-chip em { font: 700 10.5px var(--font-num); font-style: normal; }
-.bts .ps-acctw {
-    display: inline-flex; align-items: center; gap: 7px; font: 700 12px var(--font-ui); color: var(--ink);
-    border-radius: 99px; padding: 0;
-}
-.bts .ps-acctw .ps-acct {
-    display: inline-flex; align-items: center; gap: 7px; font: 700 12px var(--font-ui); color: var(--ink);
-    border: 1px solid var(--gl-in-edge); background: var(--gl-in); border-radius: 99px; padding: 6px 14px;
-    box-shadow: none;
-}
 
 /* ── стакан ── */
-.bts .d-row { font-size: 11px; padding: 3px 6px; gap: 8px; }
-.bts .d-row.d-t { display: flex; font-size: 10.5px; border-radius: 0; padding: 2px 0; }
 .bts .d-bal { gap: 2px; }
 .bts .d-mid { padding: 9px 6px; }
 /* хвост поэлементной сверки: величины мокапа, найденные вторым проходом */
@@ -2096,8 +1523,7 @@
    полосы, ростка и тикета были выше задуманных на несколько пикселей каждый. */
 .bts, .bts * { line-height: normal; }
 /* обратно — там, где перенос строки реально нужен */
-.bts .know2 .k2t, .bts .wn, .bts .cf2-b, .bts .cf3-b, .bts .sum-hint,
-.bts .wl-ft, .bts .wl-none, .bts .eg-bannerw { line-height: 1.5; }
+.bts .know2 .k2t, .bts .wn, .bts .eg-bannerw { line-height: 1.5; }
 .bts .price-big { line-height: 1; }
 .bts .ih-nm h3 { line-height: 1.1; }
 
@@ -2117,18 +1543,14 @@
 }
 .bts .bts-ohlc b { font-weight: 700; }
 /* профиль объёма прижат к краям по высоте */
-.bts .bts-prof { padding: 4px 0; justify-content: space-between; }
 
 /* ── квитанция и стакан ── */
 .bts .sum-line { align-items: normal; justify-content: space-between; }
 .bts .d-mid { align-items: baseline; }
-.bts .d-row.d-t { align-items: normal; }
 /* обёртка плиток позиций (мокап .ps-chips): свой зазор и отступ от пилюль */
 .bts .ps-chips { display: flex; gap: 8px; margin-left: 6px; align-items: center; }
 /* хвост второго прохода */
-.bts .ac-r { align-items: normal; }
 .bts .ps-chips { align-items: normal; }
-.bts .shev { font-size: 12px; padding: 0; text-align: start; line-height: normal; }
 .bts .iseg { border-radius: 8px; padding: 2px; gap: 2px; }
 .bts .pair { display: flex; flex-direction: column; }
 /* мокапный .bts-chart — block c position:relative; монтаж движка внутри обязан
@@ -2151,15 +1573,7 @@
    имён токенов (--fN→--font-num, --up/--dn→--grn/--red). Скоуп #btScene, чтобы
    они гарантированно перекрывали прежние .bts-правила.
    ═══════════════════════════════════════════════════════════════════════════ */
-#btScene .bts-wl { flex:none;width:152px;border-radius:14px;background:var(--gl-thin);border:1px solid var(--gl-edge-thin); padding:8px;display:flex;flex-direction:column;gap:3px }
-#btScene .wl-tabs { display:flex;gap:3px;margin-bottom:6px }
-#btScene .wl-tabs b { flex:1;text-align:center;font-size:10.5px;font-weight:700;color:var(--mut);padding:6px 0;border-radius:8px }
-#btScene .wl-tabs b.on { color:var(--ink);background:var(--gl-in) }
-#btScene .wl-h { display:block;font-family:var(--font-num);font-size:8px;font-weight:700;letter-spacing:.1em; text-transform:uppercase;color:var(--dim);padding:8px 6px 5px }
-#btScene .wl-i { display:flex;align-items:baseline;gap:8px;border-radius:9px;padding:7px 8px; font-family:var(--font-num);font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums }
-#btScene .wl-i.on { background:var(--gl-in) }
-#btScene .wl-i em { margin-left:auto;font-style:normal;font-size:10.5px;font-weight:700 }
-#btScene .wl-i i { font-style:normal;font-family:var(--font-ui);font-size:8.5px;font-weight:700;letter-spacing:.05em; color:var(--dim);background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:5px;padding:1px 5px }
+
 #btScene .dep-bal i { display:block;height:100%;border-radius:99px }
 #btScene .dep-r { display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;position:relative; font-family:var(--font-num);font-size:11px;font-variant-numeric:tabular-nums }
 #btScene .dep-r i { position:absolute;top:0;bottom:0;right:0;border-radius:6px }
@@ -2191,7 +1605,6 @@
 #btScene .dep-r:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 #btScene .dep-r.d-sel { background: color-mix(in srgb, var(--acc) 10%, transparent); }
 #btScene .dep-r.d-cum { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-#btScene .dep-r.d-best b { font-weight: 700; }
 #btScene .dep-r .d-fill { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 6px; }
 #btScene .dep-r.a .d-fill { background: color-mix(in srgb, var(--red) 14%, transparent); }
 #btScene .dep-r.b .d-fill { background: color-mix(in srgb, var(--grn) 14%, transparent); }
@@ -2239,32 +1652,15 @@
 #btScene .tk-go.sell::before { background:var(--red) }
 #btScene .tk-go.dis { background:var(--gl-in);color:var(--dim);box-shadow:none }
 #btScene .tk-go.dis::before { display:none }
-#btScene .tk-cap { font-size:10px;color:var(--dim);text-align:center }
 #btScene .tk-zone { border:1px solid var(--gl-in-edge);border-radius:12px;overflow:hidden;margin-bottom:11px }
-#btScene .tk-zt { display:flex;align-items:baseline;gap:8px;padding:8px 11px;border-bottom:1px solid var(--hair);
-    font-size:11.5px;font-weight:700 }
-#btScene .tk-zt em { font-style:normal;font-family:var(--font-num);font-size:10px;font-weight:600;color:var(--dim);margin-left:auto }
-#btScene .tk-pair { display:flex }
-#btScene .tk-cell { flex:1;min-width:0;padding:9px 11px }
-#btScene .tk-cell + .tk-cell { border-left:1px solid var(--hair) }
-#btScene .tk-lab { display:flex;align-items:baseline;gap:8px;font-family:var(--font-num);font-size:9px;font-weight:700;
-    letter-spacing:.12em;text-transform:uppercase;color:var(--dim) }
-#btScene .tk-lab span { margin-left:auto;letter-spacing:0;text-transform:none;font-size:10px;font-weight:600 }
-#btScene .tk-big { display:flex;align-items:baseline;gap:6px;margin-top:5px;font-family:var(--font-num);font-size:19px;
-    font-weight:700;font-variant-numeric:tabular-nums }
-#btScene .tk-big small { font-size:56%;font-weight:600;color:var(--mut) }
-#btScene .tk-big u { margin-left:auto;text-decoration:none;font-family:var(--font-ui);font-size:10px;font-weight:600;color:var(--dim) }
 #btScene .tk-sl { height:4px;border-radius:99px;background:var(--gl-in);margin-top:9px;position:relative }
 #btScene .tk-sl i { display:block;height:100%;border-radius:99px;background:color-mix(in srgb,var(--ink) 45%,transparent) }
 #btScene .tk-sl u { position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:var(--ink);
     border:2px solid var(--gl-hero) }
-/* в узкой колонке сплита цена и сумма встают друг под друга, а не рядом */
-#btScene .tkt-sub-deal .tk-pair { flex-direction:column }
-#btScene .tkt-sub-deal .tk-cell + .tk-cell { border-left:0;border-top:1px solid var(--hair) }
 /* предупреждения — тот же .wn, что у мастера и подтверждений */
 #btScene .wn { display:flex;align-items:flex-start;gap:11px;border-radius:12px;padding:12px 14px;font-size:12px;
     line-height:1.5;margin-top:12px }
-#btScene .wn .ic { flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px }
+#btScene .wn .ic { flex:none;width:22px;height:22px;margin:-2px 0;border-radius:50%;display:grid;place-items:center;font-size:12px }
 #btScene .wn .ic svg { width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round }
 #btScene .wn b { font-weight:700 }
 #btScene .wn.warn { background:color-mix(in srgb,var(--amb) 11%,transparent);color:var(--mut) }
@@ -2284,29 +1680,18 @@
 #btScene.night .tk-side b.on.sell { color: #ff8a8a; }
 #btScene .tk-pre b.off { opacity: .45; cursor: default; }
 #btScene .tk-pre:empty, #btScene .tk-sl:empty, #btScene .tk-warnw:empty { display: none; }
-/* редактируемые поля цены и суммы — числом мокапа: инпут неотличим от текста */
-#btScene .tk-big .tk-in {
-    min-width: 0; border: 0; padding: 0; margin: 0; background: none; color: inherit;
-    font: inherit; font-variant-numeric: inherit; text-align: left;
-}
-#btScene .tk-big #btSxSum { flex: 1; }
-#btScene .tk-big #btScnLimIn { width: 5.5em; }
-#btScene .tk-big .tk-in:focus { outline: none; }
-#btScene .tk-big .tk-in::placeholder { color: var(--dim); }
-#btScene .tk-cell.err .tk-lab { color: var(--red); }
-#btScene .tk-cell.err .tk-big .tk-in { color: var(--red); }
 /* «по рынку» и «по лимиту» — слово вместо числа: заголовочная антиква, как в мокапе */
-#btScene .tk-big .tk-w { font: 400 19px var(--font-title); letter-spacing: -0.01em; color: var(--ink); }
-#btScene .tk-big .tk-w.sm { font-size: 15px; }
-#btScene .tk-big u[role="button"] { cursor: pointer; }
-#btScene .tk-big u[role="button"]:hover { color: var(--ink); }
 #btScene .tk-sl { cursor: pointer; }
 #btScene .tk-go:not(.dis) { cursor: pointer; border: 0; width: 100%; font-family: var(--font-ui); }
 #btScene .tk-go.dis { border: 0; width: 100%; font-family: var(--font-ui); cursor: default; }
 #btScene .wn u { margin-left: auto; text-decoration: none; font-weight: 700; color: var(--acc); white-space: nowrap; cursor: pointer; }
-#btScene .tk-cap b { font-family: var(--font-num); font-weight: 700; color: var(--mut); }
-/* подпись под ячейкой стопа: в мокапе инлайном text-align:left;margin-top:6px */
-#btScene .tk-cap-l { text-align: left; margin-top: 6px; }
+#btScene .wn .wn-x {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -2px -6px -2px -4px; padding: 0;
+    border: 0; border-radius: 6px; background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .wn .wn-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .tkt-sub-deal .wn { padding: 9px 13px; }
+#btScene .wn.warn b, #btScene .wn.warn .ic { color: var(--at); }
 /* переключатель вида карточки = .tkt-tabs мокапа */
 #btScene .tkt-tabs { display:flex;gap:2px;border:1px solid var(--gl-in-edge);border-radius:8px;padding:2px;margin-left:auto }
 #btScene .tkt-tabs i { width:28px;height:22px;border-radius:6px;display:grid;place-items:center;font-style:normal;
@@ -2363,8 +1748,7 @@
 #btScene .bts-b { display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;
     font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap }
 #btScene .bts-b svg { width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round }
-#btScene .bts-star { width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:14px;color:var(--dim) }
-#btScene .bts-star.on { color:var(--amb);background:var(--gl-in) }
+
 #btScene .sc-tabs { display:flex;gap:3px;margin-left:6px }
 #btScene .sc-tabs b { font-size:12px;font-weight:600;color:var(--mut);padding:6px 12px;border-radius:9px }
 #btScene .sc-tabs b.on { color:var(--ink);background:var(--gl-in) }
@@ -2401,40 +1785,21 @@
 #btScene .ps-chip { display:inline-flex;align-items:baseline;gap:7px;font-family:var(--font-num);font-size:11.5px;
     font-weight:700;border-radius:9px;padding:6px 11px;background:var(--gl-in);font-variant-numeric:tabular-nums }
 #btScene .ps-chip em { font-style:normal;font-size:10.5px;font-weight:700 }
-#btScene .ps-chip em.dn { color:var(--red) }
-#btScene .ps-chip em.up { color:var(--grn) }
-#btScene .ps-acctw { margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;
-    color:var(--ink);border:1px solid var(--gl-in-edge);background:var(--gl-in);border-radius:99px;padding:6px 14px }
-#btScene .acct { flex:none;border-radius:14px;padding:12px 14px;
-    background:var(--gl-work);border:1px solid var(--gl-edge);
-    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px) }
-#btScene.night .acct { box-shadow:0 22px 50px -24px rgba(0,0,0,.6) }
-#btScene .ac-h { display:flex;align-items:baseline;gap:9px;padding-bottom:9px;border-bottom:1px solid var(--hair) }
-#btScene .ac-h b { font-family:var(--font-title);font-weight:400;font-size:15px }
-#btScene .ac-h em { font-style:normal;font-size:10.5px;color:var(--dim);
-    font-weight:400;letter-spacing:normal;text-transform:none }
-#btScene .ac-h .shev { margin-left:auto;color:var(--dim);font-size:12px }
-#btScene .ac-r { display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:11.5px;color:var(--mut) }
-#btScene .ac-r b { font-family:var(--font-num);font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums }
-#btScene .ac-r.g b { color:var(--grn) }
-#btScene .ac-r.r b { color:var(--red) }
-#btScene .ac-r.sum { border-top:1px solid var(--hair);margin-top:4px;padding-top:9px }
-#btScene .ac-r.sum b { font-size:13px }
 
 /* добавки поверх мокапа — то, чего в статичном мокапе нет, но есть в бою */
 /* наши узлы — <button>: снимаем UA-обвязку, чтобы остались мокапные правила */
-#btScene .bts-b, #btScene .bts-star, #btScene .bts-omni, #btScene .bts-av,
-#btScene .ps-pill, #btScene .ps-acct {
+#btScene .bts-b, #btScene .bts-omni, #btScene .bts-av,
+#btScene .ps-pill {
     border-width: 1px; border-style: solid; border-color: transparent;
     font-family: var(--font-ui); cursor: pointer; text-align: start;
 }
-#btScene .bts-star { padding: 0; }
-#btScene .bts-b, #btScene .bts-star, #btScene .bts-av { background: none; }
+
+#btScene .bts-b, #btScene .bts-av { background: none; }
 #btScene .bts-av { font-family: var(--font-title); }
 #btScene .ps-chip { cursor: pointer; }
-#btScene .bts-b:hover, #btScene .bts-star:hover, #btScene .bts-av:hover,
-#btScene .ps-pill:hover, #btScene .ps-chip:hover, #btScene .ps-acctw:hover { color: var(--ink); }
-#btScene .bts-b:hover, #btScene .bts-star:hover { background: var(--gl-in); }
+#btScene .bts-b:hover, #btScene .bts-av:hover,
+#btScene .ps-pill:hover, #btScene .ps-chip:hover { color: var(--ink); }
+#btScene .bts-b:hover { background: var(--gl-in); }
 #btScene .bts-omni { border-color: var(--gl-in-edge); text-align: start; }
 #btScene .bts-av { border-color: transparent; background: var(--gl-in); }
 #btScene .bts-th { background: none; }
@@ -2446,29 +1811,12 @@
 #btScene .ps-none { font: 400 12px var(--font-ui); font-style: normal; color: var(--dim); }
 #btScene .ps-more { border: 0; background: none; font: 600 12px var(--font-ui); color: var(--acc);
     cursor: pointer; white-space: nowrap; }
-/* ручка «Счёта»: сама кнопка внутри .ps-acctw — без своей рамки, обвязка на обёртке */
-#btScene .ps-acctw .ps-acct {
-    border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 7px; box-shadow: none;
-    text-transform: none; letter-spacing: normal;
-}
-#btScene .ps-acctw .ps-acct i { font-style: normal; font-size: 11px; color: var(--dim); }
-/* стрелок ▲▼ у дельты в мокапе нет — знак несёт цвет */
-#btScene .ps-chip em::before { content: none; }
-/* «Итог дня» — цветом, не чипом: чип был нашей добавкой раунда «Эволюции» */
-#btScene .ac-r.g b, #btScene .ac-r.r b { background: none; border-radius: 0; padding: 0; }
-#btScene .ps-acctw:has(.ps-acct.on) { border-color: color-mix(in srgb, var(--ink) 26%, transparent); }
+
 /* действия по ховеру плитки позиции (в мокапе их нет) */
 #btScene .ps-chip .ps-acts { display: none; align-items: center; gap: 8px; }
 #btScene .ps-chip:hover .ps-acts, #btScene .ps-chip:focus-within .ps-acts { display: inline-flex; }
 #btScene .ps-chip .act { font: 600 10.5px var(--font-ui); color: var(--acc); cursor: pointer; text-decoration: none; }
 #btScene .ps-chip .act.sell { color: var(--red); }
-#btScene .acct:empty { display: none; }
-#btScene .ac-h .shev { border: 0; background: none; cursor: pointer; padding: 0; font-family: var(--font-ui); }
-/* рейка закрывается ЦЕЛИКОМ: дословный перенос `#btScene .bts-wl{display:flex}`
-   перебил прежнее `.bts-wl:empty{display:none}` (id против класса), и выключенное
-   «Избранное» оставалось пустой стеклянной колонкой в 152px */
-#btScene .bts-wl:empty { display: none; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    БЛОК 1В1: ГЕРОЙ БУМАГИ — ПРАВИЛА ИЗ МОКАПА ДОСЛОВНО
@@ -2485,8 +1833,7 @@
 #btScene .ih { display:flex;align-items:flex-start;gap:14px }
 #btScene .ih h3 { font-family:var(--font-title);font-weight:400;font-size:21px;display:flex;align-items:center;gap:9px;margin:0 }
 #btScene .ih-fav { font-size:14px;color:var(--dim) }
-#btScene .ih em { display:block;font-style:normal;font-family:var(--font-num);font-size:10.5px;color:var(--mut);
-    margin-top:3px;letter-spacing:normal }
+
 #btScene .ih-r { margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end }
 #btScene .ih-per { display:flex;gap:2px;border:1px solid var(--gl-in-edge);border-radius:8px;padding:2px;background:none }
 #btScene .ih-per span { font-family:var(--font-num);font-size:10px;font-weight:600;color:var(--dim);padding:3px 8px;border-radius:6px }
@@ -2569,25 +1916,14 @@
    2026-07-31: «иконки убегают с правого угла»). Стакан во всю карточку без
    обёртки — ему паддинг карточки остаётся. */
 #btScene .tkt:has(> .tkt-sub) { padding: 0; }
-/* сумма на ручке счёта (владелец 2026-07-31 поверх мокапного «Счёт ⌃») */
-#btScene .ps-acctw .ps-acct b { font: 700 12px var(--font-num); font-variant-numeric: tabular-nums; }
+
 /* омнибокс — правее (владелец 2026-07-31): мокапный centered margin:0 auto
    держал его над графиком; теперь он прижат к правому кластеру с воздухом 14px.
    auto у кластера снят — иначе два auto делили свободное место пополам и
    омнибокс вставал лишь на полпути */
 #btScene .bts-omni { margin: 0 14px 0 auto; }
 #btScene .bts-right { margin-left: 0; }
-/* РЕЙКА (владелец 2026-07-31): обе вкладки — мокапная одноэтажная строка;
-   спарклайны и двухэтажные карточки жили один раунд и удалены, активная
-   строка — только стекло, без канта */
-#btScene .wl-i em.pos { color: var(--grn); }
-#btScene .wl-i em.neg { color: var(--red); }
-#btScene .wl-i { cursor: pointer; }
-#btScene .wl-i:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-#btScene .wl-i.on { background: var(--gl-in); }
-/* подписи разделов — всегда одной строкой (узкая рейка переносила
-   «Облигации · доходность» на два этажа) */
-#btScene .wl-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* обводка фокуса — только с клавиатуры: мышиный клик по вкладкам Мои/Расчёт
    и строкам рисовал «кант» браузерного focus ring */
 #btScene [tabindex]:focus:not(:focus-visible) { outline: none; }
@@ -2598,4 +1934,1038 @@
    плотной плитой */
 #btScene { --pop: #ffffff; }
 #btScene.night { --pop: #151d29; }
-#btScene .cf2, #btScene .cf3, #btScene .bts-menu, #btScene .bellpop { background: var(--pop); }
+#btScene .bts-menu, #btScene .bellpop, #btScene .pal, #btScene .rp-done, #btScene .rp-flash { background: var(--pop); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ЗАЯВКА ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Сверху вниз: сторона · тип · «Цена» · «Сумма» · расчёт · «Стоп и тейк» ·
+   «У вас в портфеле» · кнопка. Подписи карточек слева, их числа по центру,
+   деньги строк — в одной колонке по знаку ₽. Проверка и результат живут здесь
+   же, окон поверх экрана у заявки больше нет.
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* мелкий текст сцены темнее: прежние серые не дотягивали до контраста 4,5 */
+#btScene { --mut: #465369; --dim: #64718a; --gt: #0b7d50; --rt: #bf3a22; }
+#btScene.night { --mut: #b3bfd0; --dim: #8f9db3; --gt: #5fcc9d; --rt: #ff9a83; }
+
+/* КНОПКА ВСЕГДА У НИЖНЕГО КРАЯ: колонка не прокручивается, прокручивается список
+   карточек внутри неё — и только если экран низкий. Свободное место забирает
+   последняя карточка, поэтому пустоты над кнопкой не бывает. */
+#btScene .tkt:has(> .tkt-sub-deal) { overflow: hidden; }
+#btScene .tkt-sub-deal { overflow: hidden; min-height: 0; padding-bottom: 12px; }
+#btScene .n-form { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; }
+/* полоса прокрутки стоит в поле карточки: появилась — ширина списка та же */
+#btScene .n-scr {
+    flex: 1 1 auto; min-height: 0; margin: 0 -6px; padding-left: 6px; overflow: hidden auto;
+    scrollbar-gutter: stable; display: flex; flex-direction: column;
+}
+#btScene .n-scr::-webkit-scrollbar { width: 6px; }
+#btScene .n-scr::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 99px; }
+#btScene .n-scr::-webkit-scrollbar-track { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { #btScene .n-scr { scrollbar-width: thin; } }
+#btScene .n-scr > *, #btScene .n-scr .tk-zone { flex: none; }
+#btScene .tkt-sub-deal .ctaw { position: static; flex: none; margin: 0; padding: 0; background: none; }
+#btScene .tkt-sub-deal .tk-zone { margin-bottom: 9px; }
+#btScene .tkt-sub-deal .wn { margin: 0 0 9px; }
+
+/* сторона и тип */
+#btScene .tkt-sub-deal .tk-side { gap: 8px; margin: 10px 0 9px; }
+#btScene .tk-side b { padding: 13px 0; font-size: 17px; border-radius: 13px; }
+#btScene .n-k {
+    margin-left: 9px; padding: 1px 6px; border-radius: 5px; font: 600 11px var(--font-num); vertical-align: 2px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent); opacity: .75;
+}
+#btScene.night .n-k { opacity: 1; }
+#btScene .tkt-sub-deal .tk-types { margin-bottom: 9px; }
+#btScene .tk-types b { font-size: 12.5px; font-weight: 600; padding: 6px 0; }
+
+/* шапка карточки: название слева, справка справа */
+#btScene .n-hd {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 8px 14px; border-bottom: 1px solid var(--hair); text-align: left;
+}
+#btScene .n-hd b { font: 700 13px var(--font-ui); color: var(--ink); }
+#btScene .n-hd em { font: 600 12.5px var(--font-num); font-style: normal; color: var(--mut); font-variant-numeric: tabular-nums; }
+
+/* карточки «Цена» и «Сумма»: число по центру, ₽ сразу за ним */
+#btScene .n-cell { display: flex; flex-direction: column; align-items: center; padding: 9px 14px 11px; }
+#btScene .n-big { width: 100%; max-width: 300px; display: flex; align-items: center; justify-content: space-between; }
+#btScene .n-big.n-mid { justify-content: center; }
+#btScene .n-val {
+    position: relative; display: inline-flex; align-items: baseline; color: var(--ink);
+    font: 700 38px/1.15 var(--font-num); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+#btScene label.n-val { cursor: text; }
+#btScene .n-val.lng { font-size: 30px; }
+#btScene .n-val input {
+    border: 0; padding: 0; margin: 0; background: none; text-align: center; font: inherit;
+    letter-spacing: inherit; font-variant-numeric: inherit; color: inherit; outline: none;
+}
+#btScene .n-val input[readonly] { cursor: default; }
+#btScene .n-val input::placeholder { color: var(--dim); opacity: .7; }
+#btScene .n-val small {
+    position: absolute; left: 100%; bottom: 6px; margin-left: 7px;
+    font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--mut);
+}
+/* какое поле сейчас слушает клавиатуру — видно по рамке его карточки */
+#btScene .tk-zone:has(.n-val input:focus:not([readonly])) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+#btScene #btScnFld.err .n-val, #btScene #btScnFld.err .n-sub { color: var(--rt); }
+#btScene .n-st {
+    width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--dim);
+    display: grid; place-items: center; cursor: pointer;
+}
+#btScene .n-st:hover { color: var(--ink); background: var(--gl-in); }
+#btScene .n-sub { margin-top: 3px; border: 0; background: none; padding: 0; font: 500 12.5px var(--font-ui); color: var(--mut); }
+#btScene .n-sub.r { color: var(--rt); }
+#btScene button.n-sub { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+#btScene button.n-sub:hover { color: var(--ink); }
+#btScene .n-cell .tk-pre { justify-content: center; gap: 6px; margin-top: 9px; }
+#btScene .n-cell .tk-pre b { font-size: 12px; padding: 4px 10px; }
+#btScene .n-cell .tk-sl { align-self: stretch; margin-top: 13px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+#btScene .n-cell .tk-sl u { pointer-events: none; }
+#btScene .n-cell .tk-sl input { position: absolute; left: 0; top: -10px; width: 100%; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
+#btScene .n-cell .tk-sl:has(input:focus-visible) u { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 30%, transparent); }
+
+/* расчёт */
+#btScene .n-sum { padding: 6px 14px; }
+#btScene .tkt-sub-deal .tk-row { font-size: 13px; padding: 4px 0; }
+#btScene .n-how {
+    display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; cursor: pointer;
+    font: 700 13px var(--font-ui); color: var(--ink);
+}
+#btScene .n-how svg { color: var(--dim); }
+#btScene .n-how:hover svg { color: var(--ink); }
+
+/* «У вас в портфеле»: одни и те же три колонки у шапки и у строк */
+#btScene .n-pos { display: flex; flex-direction: column; }
+#btScene .n-scr .n-pos:not(.shut) { flex: 1 0 auto; }
+#btScene .n-r3 { display: grid; grid-template-columns: 1fr 112px 104px; gap: 0; align-items: baseline; }
+#btScene .n-r3 em, #btScene .n-r3 > b + b, #btScene .n-rs b { text-align: right; }
+#btScene .n-rs { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 5px 14px; }
+#btScene .n-rs .n-r3 { padding: 3px 0; white-space: nowrap; }
+#btScene .n-rs span { font: 500 13px var(--font-ui); color: var(--mut); }
+#btScene .n-rs b { font: 600 13px var(--font-num); font-variant-numeric: tabular-nums; color: var(--mut); }
+#btScene .n-rs b.n-to { font-weight: 700; color: var(--ink); }
+#btScene .n-rs b.g { color: var(--gt); }
+#btScene .n-rs b.r { color: var(--rt); }
+
+/* «Стоп и тейк»: строка-заголовок и две равные колонки под ней */
+#btScene .n-fold { width: 100%; align-items: center; border: 0; border-bottom: 1px solid transparent; background: none; cursor: pointer; color: var(--mut); }
+#btScene .n-fold:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+#btScene .n-fr, #btScene #btScnPrCap { display: flex; align-items: center; gap: 12px; }
+#btScene .n-fr svg { margin-left: -3px; }
+#btScene .n-fr em.g { color: var(--gt); }
+#btScene .n-fr em.r { color: var(--rt); }
+#btScene .n-prz.on { display: flex; flex-direction: column; flex: 1 0 auto; }
+#btScene .n-prz.on .n-fold { border-bottom-color: var(--hair); }
+#btScene .n-prz.on .n-fold svg { transform: rotate(180deg); }
+#btScene .n-prz.on .n-fr em { display: none; }
+#btScene .n-prw { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+#btScene .n-prc { min-width: 0; padding: 5px 14px 8px; display: flex; flex-direction: column; justify-content: space-evenly; }
+#btScene .n-prc + .n-prc { border-left: 1px solid var(--hair); }
+#btScene .n-prh { height: 17px; overflow: hidden; display: flex; justify-content: space-between; font: 500 13px/16px var(--font-ui); color: var(--mut); }
+#btScene .n-prh em { font: 600 12.5px/16px var(--font-num); font-style: normal; }
+#btScene .n-prv {
+    display: flex; align-items: center; gap: 6px; height: 30px; margin: 4px 0 5px; padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 9px; cursor: text;
+}
+#btScene .n-prv:focus-within { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+#btScene .n-prv input {
+    flex: 1; min-width: 0; width: 0; border: 0; padding: 0; background: none; outline: none;
+    font: 700 17px var(--font-num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+#btScene .n-prv input::placeholder { font: 500 13px var(--font-ui); letter-spacing: 0; color: var(--dim); opacity: 1; }
+#btScene .n-prv small { font: 600 13px var(--font-num); color: var(--mut); }
+#btScene .n-prv button { display: flex; padding: 4px; border: 0; background: none; color: var(--dim); cursor: pointer; }
+#btScene .n-prv button:hover { color: var(--ink); }
+#btScene .n-prv button[hidden] { display: none; }
+#btScene .n-prk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#btScene .n-prk b {
+    padding: 3px 0; border: 1px solid var(--line); border-radius: 7px; text-align: center; white-space: nowrap;
+    font: 600 12px var(--font-num); color: var(--mut); cursor: pointer; user-select: none;
+}
+#btScene .n-prk b:hover { color: var(--ink); }
+#btScene .n-prk b.on {
+    color: var(--ink); border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+#btScene .n-prm {
+    display: flex; align-items: center; justify-content: space-between; height: 25px; margin-top: 5px; padding: 0 11px;
+    border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--mut); white-space: nowrap;
+}
+#btScene .n-prm span { font: 500 12.5px var(--font-ui); }
+#btScene .n-prm b { font: 700 13px var(--font-num); font-variant-numeric: tabular-nums; }
+#btScene .n-prm.g { background: color-mix(in srgb, var(--grn) 12%, transparent); color: var(--gt); }
+#btScene .n-prm.r { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--rt); }
+
+/* что стало с заявкой: та же высота, что у расчёта, на месте которого стоит */
+#btScene .n-sent {
+    min-height: calc(14px + var(--k, 3) * 27px); display: flex; flex-direction: column; justify-content: center;
+    border-color: color-mix(in srgb, var(--grn) 40%, transparent); background: color-mix(in srgb, var(--grn) 8%, transparent);
+}
+#btScene .n-sent .n-hd { border-bottom: 0; padding-bottom: 0; align-items: center; }
+#btScene .n-sent .n-hd b { display: flex; align-items: center; gap: 7px; }
+#btScene .n-sent .n-hd svg { flex: none; color: var(--grn); }
+#btScene .n-sent .n-hd button {
+    border: 0; background: none; padding: 0; white-space: nowrap; cursor: pointer;
+    font: 700 12.5px var(--font-ui); color: var(--rt);
+}
+#btScene .n-sent .n-hd button:hover { text-decoration: underline; }
+#btScene .n-sent .n-hd button.n-lk { color: var(--ink); }
+#btScene .n-pt { padding: 5px 14px 14px; font: 500 13px/1.4 var(--font-ui); color: var(--ink); }
+#btScene .n-pt:not(:last-child) { padding-bottom: 4px; }
+#btScene .n-pt.n-t2 { padding-top: 0; padding-bottom: 10px; font-size: 12.5px; color: var(--mut); }
+#btScene .n-pt.n-t2.r { color: var(--rt); }
+#btScene .n-sent.wait, #btScene .n-sent.off { border-color: var(--gl-in-edge); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+#btScene .n-sent.wait .n-hd svg, #btScene .n-sent.off .n-hd svg { color: var(--mut); }
+#btScene .n-sent.wait .n-hd svg { animation: nSpin 1s linear infinite; }
+@keyframes nSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #btScene .n-sent.wait .n-hd svg { animation: none; } }
+#btScene .n-sent.n-bad { border-color: color-mix(in srgb, var(--red) 40%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+#btScene .n-sent.n-bad .n-hd svg { color: var(--red); }
+#btScene .n-raw { margin: -4px 14px 10px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .n-raw summary { cursor: pointer; }
+#btScene .n-raw code { display: block; margin-top: 4px; font: 500 11.5px var(--font-num); word-break: break-word; }
+
+/* проверка перед отправкой: те же карточки, вопрос — крупно посередине */
+#btScene .n-cf { margin-top: 14px; display: flex; flex-direction: column; }
+#btScene .n-scr .n-cf { flex: 1 0 auto; }
+#btScene .n-cf .n-cell { flex: 1; justify-content: center; padding: 26px 14px 28px; }
+#btScene .n-cfs { font: 700 16px var(--font-ui); }
+#btScene .n-cfs.g { color: var(--gt); }
+#btScene .n-cfs.r { color: var(--rt); }
+#btScene .n-cf .n-val { margin: 6px 0 9px; font-size: 46px; }
+#btScene .n-cf .n-sub { margin: 0; font-size: 14px; line-height: 1.45; text-align: center; }
+#btScene .n-chk .n-sum { padding: 10px 14px; }
+#btScene .tkt-sub-deal .n-chk .tk-row { padding: 6px 0; }
+#btScene .n-chk .n-scr .n-pos { flex: none; }
+#btScene .n-chk .n-rs .n-r3 { padding: 6px 0; }
+#btScene .n-note { margin: 0; padding: 6px 4px 0; text-align: center; font: 500 13px/1.5 var(--font-ui); color: var(--mut); }
+#btScene .n-ask { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 10px; font: 500 12.5px var(--font-ui); color: var(--mut); cursor: pointer; }
+#btScene .n-ask input { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#btScene .n-ask:hover { color: var(--ink); }
+#btScene .tkt-sub-deal .n-two { margin-top: 12px; flex-direction: row; gap: 8px; }
+#btScene .n-two .tk-go { flex: 1; width: auto; }
+#btScene .n-back {
+    display: flex; align-items: center; padding: 0 16px; border-radius: 13px; border: 1px solid var(--line);
+    background: none; color: var(--ink); font: 700 13.5px var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+#btScene .n-back:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* ВЫСОТА ЭКРАНА. Карточки рассчитаны на окно 900 px. На низком (1366×768,
+   1280×720) ужимаем воздух, а не буквы: «У вас в портфеле» остаётся видно без
+   прокрутки. На высоком (1080 и больше) воздух, наоборот, раздаём всем карточкам,
+   иначе вся лишняя высота доставалась бы последней */
+@media (max-height: 830px) {
+    #btScene .tkt-h:not(.dep-hd) { padding-bottom: 7px; }
+    #btScene .tkt-sub-deal .tk-side { margin: 7px 0 6px; }
+    #btScene .tkt-sub-deal .tk-side b { padding: 8px 0; font-size: 16px; }
+    #btScene .tkt-sub-deal .tk-types { margin-bottom: 6px; }
+    #btScene .tkt-sub-deal .tk-types b { padding: 4px 0; }
+    #btScene .tkt-sub-deal .tk-zone, #btScene .tkt-sub-deal .wn { margin-bottom: 6px; }
+    #btScene .n-hd { padding: 4px 14px; }
+    #btScene .n-form:not(.n-chk) .n-cell { padding: 4px 14px 7px; }
+    #btScene .n-form:not(.n-chk) .n-val { font-size: 32px; }
+    #btScene .n-form:not(.n-chk) .n-val.lng { font-size: 26px; }
+    #btScene .n-form:not(.n-chk) .n-val small { bottom: 4px; }
+    #btScene .n-sub { margin-top: 1px; }
+    #btScene .n-cell .tk-pre { margin-top: 6px; }
+    #btScene .n-cell .tk-pre b { padding: 3px 10px; }
+    #btScene .n-cell .tk-sl { margin-top: 10px; }
+    #btScene .n-sum { padding: 4px 14px; }
+    #btScene .tkt-sub-deal .n-form:not(.n-chk) .tk-row { padding: 2px 0; }
+    #btScene .n-form:not(.n-chk) .n-rs { padding: 3px 14px; }
+    #btScene .n-form:not(.n-chk) .n-rs .n-r3 { padding: 1px 0; }
+    #btScene .n-prc { padding: 3px 14px 6px; }
+    #btScene .n-sent { min-height: calc(10px + var(--k, 3) * 23px); }
+    #btScene .n-pt { padding-bottom: 9px; }
+    #btScene .n-cf .n-cell { padding: 14px 14px 16px; }
+    #btScene .tkt-sub-deal .tk-go { padding: 11px 0; }
+}
+/* 1280×720 и 1536×730: ещё немного, иначе последняя строка портфеля прячется под кнопкой */
+@media (max-height: 735px) {
+    #btScene .tkt-sub-deal .tk-side { margin: 5px 0; }
+    #btScene .tkt-sub-deal .tk-side b { padding: 6px 0; }
+    #btScene .n-hd { padding: 3px 14px; }
+    #btScene .n-form:not(.n-chk) .n-cell { padding: 2px 14px 5px; }
+}
+@media (min-height: 980px) {
+    #btScene .tkt-sub-deal .tk-side { margin: 14px 0 12px; }
+    #btScene .tkt-sub-deal .tk-side b { padding: 16px 0; }
+    #btScene .tkt-sub-deal .tk-types { margin-bottom: 12px; }
+    #btScene .tkt-sub-deal .tk-types b { padding: 8px 0; }
+    #btScene .tkt-sub-deal .tk-zone, #btScene .tkt-sub-deal .wn { margin-bottom: 12px; }
+    #btScene .n-hd { padding: 10px 14px; }
+    #btScene .n-form:not(.n-chk) .n-cell { flex: 1; justify-content: center; padding: 14px 14px 16px; }
+    #btScene .n-form:not(.n-chk) .n-val { font-size: 42px; }
+    #btScene .n-form:not(.n-chk) .n-val.lng { font-size: 32px; }
+    #btScene .n-cell .tk-pre { margin-top: 13px; }
+    #btScene .n-cell .tk-sl { margin-top: 18px; }
+    #btScene .n-sum { padding: 8px 14px; }
+    #btScene .tkt-sub-deal .n-form:not(.n-chk) .tk-row { padding: 6px 0; }
+    #btScene .n-rs .n-r3 { padding: 5px 0; }
+    #btScene .n-prc { padding: 10px 14px 13px; }
+    #btScene .n-prv { height: 34px; }
+    #btScene .n-prk b { padding: 5px 0; }
+    #btScene .n-sent { min-height: calc(18px + var(--k, 3) * 31px); }
+    /* «Цена» и «Сумма» растут вместе с портфелем: лишнее делят трое */
+    #btScene .n-form:not(.n-chk) .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ГРАФИК ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Свечи кончаются ПЕРЕД колонкой плашек. Плашки стоят одним столбцом справа и
+   раздвигаются, если цены рядом; их места считает scnKPlace, кадр в кадр со свечами.
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* Шапка в одну строку. Мера — ширина ГРАФИКА, а не окна: стакан и заявка забирают
+   место на любом экране. Тесно — слова уступают значкам, имя сокращается последним */
+#btScene .bts-hero { container-type: inline-size; }
+#btScene .ih { align-items: center; min-height: 30px; }
+/* имени — хотя бы 130px: не хватает их рядом с кнопками — кнопки уходят на свою строку */
+#btScene .ih { flex-wrap: wrap; row-gap: 8px; }
+#btScene .ih-nm { flex: 1 1 130px; min-width: 0; }
+#btScene .ih h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .ih-fav { flex: none; display: grid; place-items: center; }
+#btScene .ih-fav.on svg { fill: currentColor; }
+#btScene .ih-r { flex: none; margin-left: 0; gap: 5px; flex-wrap: nowrap; }
+#btScene .ih-per span { font-size: 12px; padding: 3px 7px; }
+#btScene .ih-ind { font-size: 12px; padding: 5px 9px; white-space: nowrap; line-height: 18px; }
+#btScene .ih-ind i { font-size: 11px; line-height: 15px; }
+#btScene .ih-ind .ic { display: none; }
+#btScene .ih-ind .ic svg { display: block; }
+@container (max-width: 842px) { #btScene .ih-ind .lb { display: none; } }
+@container (max-width: 700px) {
+    #btScene .ih-ind .lbi { display: none; }
+    #btScene .ih-ind .ic { display: block; }
+    #btScene .ih-per span { padding: 3px 5px; }
+}
+@container (max-width: 470px) {
+    #btScene .ih-r { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+}
+/* цена и рядом с ней — легенда сравнения: на самом графике она закрывала свечи */
+#btScene .ih-px { display: flex; align-items: flex-end; gap: 16px; margin-top: 12px; }
+#btScene .ih-px .price-row { flex: none; margin-top: 0; }
+@container (max-width: 560px) {
+    #btScene .price-big { font-size: 40px; }
+    #btScene .ih-px, #btScene .ih-px .price-row { flex-wrap: wrap; row-gap: 6px; }
+    #btScene .ih-px .price-row { flex: 0 1 auto; }
+}
+/* легенде нужно место хотя бы под одну плашку: нет его — уходит на свою строку,
+   а не ложится на «сегодня» */
+#btScene .ih-px { flex-wrap: wrap; row-gap: 6px; }
+#btScene .day-chip svg { flex: none; align-self: center; }
+#btScene .day-chip em { font-size: 12px; }
+#btScene .day-chip:not(.dn) { color: var(--gt); }
+#btScene .day-chip.dn { color: var(--rt); }
+#btScene .bts-cmpleg {
+    position: static; flex: 1 1 0; min-width: 150px; max-width: none; max-height: 54px; overflow: hidden auto;
+    justify-content: flex-end; gap: 5px; pointer-events: auto;
+}
+@container (max-width: 640px) { #btScene .bts-cmpleg { flex-basis: 100%; justify-content: flex-start; } }
+#btScene .cmp-chip { gap: 6px; font-size: 12px; padding: 3px 4px 3px 8px; }
+#btScene .cmp-chip.hero { padding-right: 8px; }
+#btScene .cmp-chip b, #btScene .cmp-chip em { font-size: 12px; }
+#btScene .cmp-chip u.g { color: var(--gt); }
+#btScene .cmp-chip u.r { color: var(--rt); }
+#btScene .cmp-chip button {
+    display: grid; place-items: center; width: 18px; height: 18px; border: 0; padding: 0; border-radius: 5px;
+    background: none; color: var(--dim); cursor: pointer;
+}
+#btScene .cmp-chip button:hover { color: var(--rt); background: color-mix(in srgb, var(--red) 10%, transparent); }
+
+/* меню шапки — непрозрачные: под ними свечи */
+#btScene .bts-indmenu, #btScene .n-ivm { background: var(--pop); }
+#btScene .bts-indmenu { width: 326px; }
+#btScene .bts-indmenu .im-cap { font-size: 11px; letter-spacing: 0.04em; }
+#btScene .bts-indmenu button { align-items: center; }
+#btScene .bts-indmenu button b { font-size: 12.5px; }
+#btScene .bts-indmenu button em { font-size: 11.5px; }
+#btScene .bts-indmenu button i { display: flex; }
+#btScene .bts-cmpmenu .cmp-find input { font: 500 12.5px var(--font-ui); }
+#btScene .bts-cmpmenu .cmp-off { font-size: 12px; color: var(--rt); }
+#btScene .bts-cmpmenu .bts-cnote { padding: 8px 0; }
+#btScene .n-ivw { position: relative; display: inline-flex; }
+#btScene .n-iv { color: var(--ink); }
+#btScene .n-ivm {
+    position: absolute; right: 0; top: 36px; z-index: 60; width: 136px; padding: 6px;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 54px -26px rgba(15, 23, 42, 0.5);
+}
+#btScene .n-ivm p { margin: 0; padding: 5px 10px 6px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .n-ivm button {
+    display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+    font: 600 12.5px var(--font-ui); color: var(--ink); text-align: left; cursor: pointer;
+}
+#btScene .n-ivm button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+#btScene .n-ivm button.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+/* загрузка: прежние свечи тускнеют на месте, слово — только если ждать дольше мига */
+#btScene .bts-khost { transition: opacity 0.2s; }
+#btScene .bts-khost.wait { opacity: 0.4; transition-delay: 0.4s; }
+#btScene .bts-ordt.wait { opacity: 0; }
+#btScene .bts-kmsg {
+    position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font: 500 13px var(--font-ui); color: var(--mut);
+}
+#btScene .bts-kmsg .w { animation: btLate 0.2s 0.4s both; }
+@keyframes btLate { from { opacity: 0; } }
+#btScene .bts-kmsg button {
+    pointer-events: auto; border: 1px solid var(--gl-in-edge); border-radius: 8px; padding: 6px 12px;
+    background: var(--gl-in); font: 600 12.5px var(--font-ui); color: var(--ink); cursor: pointer;
+}
+#btScene .bts-ohlc { top: 0; height: auto; padding: 5px 11px; border-radius: 8px; font: 500 12px var(--font-ui); background: var(--pop); }
+#btScene .bts-ohlc:empty { display: none; }
+#btScene .bts-ohlc b { font: 600 12px var(--font-num); }
+#btScene .bts-ohlc b.g { color: var(--gt); }
+#btScene .bts-ohlc b.r { color: var(--rt); }
+
+/* ПЛАШКИ УРОВНЕЙ. Залитая и сплошная — уже на бирже, пунктирная — ещё не заявка
+   (уедет со следующей или ждёт исполнения), бледная со стрелкой — за краем шкалы */
+#btScene .bts-ordt .ord-tag, #btScene .bts-ordt .prot-tag, #btScene .bts-ordt .ord-off, #btScene .bts-ordt .cmp-tag {
+    position: absolute; right: 0; transform: translateY(-50%); height: 23px; box-sizing: border-box;
+    display: inline-flex; align-items: center; gap: 0; padding: 0; border-radius: 7px;
+    font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap;
+    pointer-events: auto; cursor: default;
+}
+#btScene .bts-ordt .ord-tag { background: #eceefd; }
+#btScene.night .bts-ordt .ord-tag { background: #20283f; }
+#btScene .bts-ordt .ord-tag.n-sl {
+    color: var(--rt); border-color: color-mix(in srgb, var(--red) 35%, transparent);
+    background: color-mix(in srgb, var(--red) 8%, var(--pop));
+}
+#btScene .bts-ordt .prot-tag:not(.live) { border: 1px dashed currentColor; background: #eaf6f1; color: var(--gt); }
+#btScene .bts-ordt .prot-tag.sl:not(.live) { background: #fdeeeb; color: var(--rt); }
+#btScene.night .bts-ordt .prot-tag:not(.live) { background: #16302c; }
+#btScene.night .bts-ordt .prot-tag.sl:not(.live) { background: #35211f; }
+#btScene .bts-ordt .ord-off { border-radius: 6px; height: 20px; color: var(--mut); background: color-mix(in srgb, var(--ink) 7%, var(--pop)); }
+#btScene .bts-ordt .ord-off.n-off { color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, var(--pop)); }
+#btScene .bts-ordt .ord-off.tp { color: var(--gt); background: color-mix(in srgb, var(--grn) 13%, var(--pop)); }
+#btScene .bts-ordt .ord-off.sl { color: var(--rt); background: color-mix(in srgb, var(--red) 8%, var(--pop)); }
+#btScene .bts-ordt .ord-off.n-dr { border: 1px dashed currentColor; }
+#btScene .bts-ordt .cmp-tag { color: #fff; }
+/* слово и крестик — две кнопки: плашка ведёт туда, где уровень живёт, крестик снимает.
+   Цель крестика — во всю высоту плашки: снять стоп надо одним движением */
+#btScene .bts-ordt .t, #btScene .bts-ordt .x {
+    height: 100%; border: 0; margin: 0; background: none; color: inherit; font: inherit;
+    display: inline-flex; align-items: center; border-radius: 6px;
+}
+#btScene .bts-ordt .t { gap: 4px; padding: 0 8px; }
+#btScene .bts-ordt .x { justify-content: center; width: 24px; padding: 0; margin-left: -5px; opacity: 0.8; }
+#btScene .bts-ordt svg { flex: none; width: 11px; height: 11px; }
+#btScene .bts-ordt button { cursor: pointer; }
+#btScene .bts-ordt button.x:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+#btScene .bts-ordt button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+#btScene .bts-ordt div:hover, #btScene .bts-ordt div:focus-within { z-index: 12; }
+#btScene .px-tag { font-size: 12px; font-variant-numeric: tabular-nums; }
+#btScene div.px-tag { padding: 0; height: 23px; box-sizing: border-box; display: inline-flex; align-items: center; }
+#btScene div.px-tag .t { padding: 0 7px; }
+#btScene .px-tag.l.up { color: var(--gt); }
+#btScene .px-tag.l.dn { color: var(--rt); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   СТАКАН ПО МАКЕТУ «БЫЛО И СТАЛО» (владелец 2026-12-28)
+   Высоты точные и ПОВТОРЕНЫ в scnDepthFree (DEP_*, TAPE_*): по ним считается, сколько
+   цен и строк ленты помещается целиком. Меняете здесь — меняйте там.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#btScene .tkt-depth { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* «Стакан» и «Заявка» — на одной строке */
+#btScene .dep-hd { height: 30px; box-sizing: border-box; padding: 6px 0 5px; }
+#btScene .dep-r { height: 21px; padding: 0 6px; font-size: 12px; }
+/* цена от тысячи рублей длиннее — спред сам встаёт под ней, а не ложится на заявки */
+#btScene .dep-mid {
+    height: 40px; box-sizing: border-box; margin: 5px 0; padding: 0 6px 2px; line-height: 1;
+    flex-wrap: wrap; align-content: center; gap: 0 8px; white-space: nowrap; overflow: hidden;
+}
+#btScene .dep-mid span { font-size: 12px; }
+#btScene .dep-r .d-my { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+#btScene .dep-r.d-hit { animation: btRowHit 0.9s ease-out; }
+/* своя заявка за краем видимых цен; без неё сверху — подписи колонок */
+#btScene .n-pinw { height: 29px; flex: none; }
+#btScene .n-pin {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box;
+    width: 100%; height: 23px; margin: 3px 0; padding: 0 6px; border: 0; border-radius: 6px;
+    font: 600 12px var(--font-ui); color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, transparent);
+    cursor: pointer; white-space: nowrap;
+}
+#btScene .n-pin:hover { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+#btScene .n-pin span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#btScene .n-pin em { font-style: normal; margin-left: 5px; opacity: 0.75; }
+#btScene .n-pin b { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--font-num); }
+#btScene .n-pin.cap { color: var(--mut); background: none; cursor: default; }
+/* лента: строки прижаты к низу, выбранный путь лежит поверх них */
+#btScene .dep-tape { position: relative; flex: none; padding-top: 9px; }
+#btScene .dep-tape .n-th {
+    display: flex; justify-content: space-between; height: 18px; margin: 0 0 6px;
+    font: 600 12px/18px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut);
+}
+/* место под шесть строк держим и пустым — иначе заголовок прыгает, когда приходят сделки */
+#btScene .dep-tape .d-tape-b { margin: 0; min-height: 108px; grid-auto-rows: 18px; align-items: center; align-content: start; }
+#btScene .dep-t > span { font-size: 12px; line-height: 18px; padding: 0; }
+#btScene .dep-tape .d-tape-b .bts-cnote { grid-row: span 2; }
+#btScene .dep-tape .d-sweepw { position: absolute; left: 0; right: 0; top: 5px; z-index: 3; }
+#btScene .d-sweep {
+    align-items: flex-start; margin: 0; padding: 7px 4px 7px 9px; font-size: 12px; line-height: 17px;
+    background: color-mix(in srgb, var(--grn) 12%, var(--pop)); box-shadow: 0 10px 22px -14px rgba(15, 23, 42, 0.5);
+}
+#btScene .d-sweep.sell { background: color-mix(in srgb, var(--red) 10%, var(--pop)); }
+#btScene .d-sweep b { font-size: 12px; }
+#btScene .d-sweep button {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px;
+    background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .d-sweep button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .d-cumtip { right: 4px; padding: 3px 8px; font: 600 11.5px/16px var(--font-ui); font-variant-numeric: tabular-nums; }
+
+/* ═══ РЕПЛЕЙ (владелец 2026-12-28) ═══
+   Планка плёнки стоит под графиком, как росток: раньше она висела поверх сцены и
+   закрывала подписи дат. Лишняя высота колонки заявки делится между «Ценой»,
+   «Суммой» и портфелем, иначе всё доставалось портфелю и строки разъезжались */
+#btScene .bts-main > .rp-bar { position: static; flex: none; }
+#btScene .bts-chart:has(> .ax-dates) { display: flex; flex-direction: column; }
+#btScene .bts-chart > .bts-canvas { flex: 1; min-height: 0; height: auto; }
+#btScene .bts-chart > .ax-dates { flex: none; height: auto; font-size: 11.5px; color: var(--mut); }
+#btScene:has(.rp-bar) .n-form .n-scr > .tk-zone:has(> .n-cell),
+#btScene .n-form:has(.n-pos.shut) .n-scr > .tk-zone:has(> .n-cell) { flex: 1 0 auto; display: flex; flex-direction: column; }
+#btScene:has(.rp-bar) .n-form .n-cell, #btScene .n-form:has(.n-pos.shut) .n-cell { flex: 1; justify-content: center; }
+
+/* ═══ СЧЁТ В ВЕРХНЕЙ СТРОКЕ (владелец 2026-12-28) ═══
+   С какого счёта уйдёт заявка, видно всегда. Меню непрозрачное: под ним график */
+#btScene .n-pfw { position: relative; display: inline-flex; flex: none; }
+#btScene .n-pf {
+    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px; border: 0; border-radius: 9px;
+    background: var(--gl-in); color: var(--ink); font: 600 12px var(--font-ui); white-space: nowrap; cursor: pointer;
+}
+#btScene .n-pf:hover, #btScene .n-pf[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .n-pf svg { flex: none; color: var(--mut); }
+#btScene .n-pf em { font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; color: var(--mut); }
+#btScene .n-menu {
+    position: absolute; left: 0; top: 42px; z-index: 90; width: 340px; max-height: 70vh; overflow-y: auto; padding: 6px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--pop);
+    box-shadow: 0 24px 54px -26px rgba(15, 23, 42, 0.5);
+}
+#btScene .n-menu button {
+    display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px; border: 0; border-radius: 10px;
+    background: none; font: 600 12.5px var(--font-ui); color: var(--ink); text-align: left; cursor: pointer;
+}
+#btScene .n-menu button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+#btScene .n-menu button.on { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+#btScene .n-menu button:disabled { background: none; color: var(--mut); cursor: default; }
+#btScene .n-menu small { display: block; margin-top: 2px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .n-menu .ck { flex: none; width: 15px; color: var(--grn); }
+#btScene .n-menu .m { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+#btScene .n-menu .m b { font: 600 12.5px var(--font-num); }
+#btScene .n-menu p {
+    margin: 4px 0 0; padding: 9px 10px 6px; border-top: 1px solid var(--hair);
+    font: 500 12px/1.45 var(--font-ui); color: var(--mut);
+}
+#btScene .n-menu p u { color: var(--acc); font-weight: 600; text-decoration: none; cursor: pointer; }
+
+/* ═══ НИЖНИЙ ЭТАЖ: СПИСКИ И «СЧЁТ» (владелец 2026-12-28) ═══
+   Рядом, одной высоты, под графиком. Подложка плотная: под ней нечего размывать, а
+   липкой шапке таблицы нужен свой цвет */
+#btScene { --low: #f4f6f9; }
+#btScene.night { --low: #171f2b; }
+#btScene .n-low { flex: none; display: flex; gap: 12px; height: 214px; container: low / inline-size; animation: btDeckUp 0.25s cubic-bezier(0.25, 0.9, 0.3, 1) backwards; }
+#btScene[data-deck="0"] .n-low { display: none; }
+#btScene .dock, #btScene .acct {
+    border: 1px solid var(--gl-edge); border-radius: 14px; background: var(--low); overflow: hidden;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#btScene .dock:empty, #btScene .acct:empty { display: none; }
+#btScene .dock { flex: 1; min-width: 0; display: flex; flex-direction: column; container: dock / inline-size; }
+#btScene .dock-tabs {
+    flex: none; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--hair);
+}
+#btScene .dock-tabs > span { display: flex; gap: 3px; margin-right: auto; }
+#btScene .dock-tabs button {
+    border: 0; border-radius: 9px; padding: 5px 11px; background: none;
+    font: 600 12px var(--font-ui); color: var(--mut); white-space: nowrap; cursor: pointer;
+}
+#btScene .dock-tabs button:hover { color: var(--ink); }
+#btScene .dock-tabs button.on { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#btScene .dock-tabs em {
+    margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 700 11.5px var(--font-num);
+    color: color-mix(in srgb, var(--acc) 80%, var(--ink)); background: color-mix(in srgb, var(--acc) 12%, transparent);
+}
+#btScene .dock-tabs em:empty { display: none; }
+#btScene .dock-tabs .keys { padding: 3px 8px; border: 1px solid var(--line); border-radius: 7px; font: 500 12px var(--font-ui); }
+#btScene .dock .shev, #btScene .acct .shev {
+    display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin: -2px 0; padding: 0;
+    border: 0; border-radius: 7px; background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .dock .shev:hover, #btScene .acct .shev:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#btScene .dk-body { flex: 1; min-height: 0; overflow: auto; outline-offset: -2px; }
+#btScene .dk-body::-webkit-scrollbar { width: 6px; height: 6px; }
+#btScene .dk-body::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 99px; }
+#btScene .dk-body::-webkit-scrollbar-track { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { #btScene .dk-body { scrollbar-width: thin; } }
+
+/* таблицы: числа по правому краю, знак ₽ под знаком ₽ */
+#btScene .dk-t { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 12.5px var(--font-num); font-variant-numeric: tabular-nums; color: var(--mut); }
+#btScene .dk-t th, #btScene .dk-t td { height: 27px; padding: 0 7px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hair); }
+#btScene .dk-t th { position: sticky; top: 0; z-index: 1; background: var(--low); font: 600 11.5px var(--font-ui); color: var(--mut); }
+#btScene .dk-t th:first-child, #btScene .dk-t td:first-child { padding-left: 14px; }
+#btScene .dk-t th:last-child, #btScene .dk-t td:last-child { padding-right: 14px; }
+#btScene .dk-t .n { text-align: right; }
+#btScene .dk-t .o { padding-left: 22px; }
+#btScene .dk-t tbody tr:last-child td { border-bottom: 0; }
+#btScene .dk-t tbody tr:hover td { background: color-mix(in srgb, var(--acc) 5%, transparent); }
+#btScene .dk-t tbody tr.fl td { animation: btRowFl 1.6s ease-out var(--ago, 0s); }
+@keyframes btRowFl { from { background: color-mix(in srgb, var(--acc) 26%, transparent); } }
+#btScene .dk-t b { font: 600 12.5px var(--font-num); color: var(--ink); }
+#btScene .dk-t .g { color: var(--gt); }
+#btScene .dk-t .r { color: var(--rt); }
+#btScene .dk-t .n.g, #btScene .dk-t .n.r { font-weight: 600; }
+#btScene .dk-st {
+    display: inline-block; padding: 2px 9px; border-radius: 99px; font: 600 12px var(--font-ui);
+    color: var(--acc); background: color-mix(in srgb, var(--acc) 11%, transparent);
+}
+#btScene .dk-x { padding: 3px 0; border: 0; background: none; font: 600 12.5px var(--font-ui); color: var(--rt); cursor: pointer; }
+#btScene .dk-x:hover { text-decoration: underline; text-underline-offset: 3px; }
+#btScene .dk-tk { padding: 3px 0; border: 0; background: none; cursor: pointer; }
+#btScene .dk-hit { cursor: pointer; }
+#btScene .dk-go { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-ui); color: var(--acc); opacity: 0; transition: opacity 0.15s; }
+#btScene .dk-hit:hover .dk-go, #btScene .dk-hit:focus-within .dk-go { opacity: 1; }
+#btScene .n-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* доли столбцов: лишняя ширина делится поровну, а не достаётся одному */
+#btScene .dk-pos th:nth-child(1) { width: 10%; }
+#btScene .dk-pos th:nth-child(2) { width: 9%; }
+#btScene .dk-pos th:nth-child(3), #btScene .dk-pos th:nth-child(4) { width: 18%; }
+#btScene .dk-pos th:nth-child(5) { width: 20%; }
+#btScene .dk-pos th:nth-child(6) { width: 14%; }
+#btScene .dk-ord th:nth-child(1), #btScene .dk-ord th:nth-child(5) { width: 10%; }
+#btScene .dk-ord th:nth-child(2) { width: 11%; }
+#btScene .dk-ord th:nth-child(3) { width: 9%; }
+#btScene .dk-ord th:nth-child(4) { width: 13%; }
+#btScene .dk-ord th:nth-child(6) { width: 17%; }
+#btScene .dk-hist th:nth-child(1), #btScene .dk-hist th:nth-child(5) { width: 19%; }
+#btScene .dk-hist th:nth-child(2), #btScene .dk-hist th:nth-child(4) { width: 12%; }
+#btScene .dk-hist th:nth-child(3) { width: 17%; }
+#btScene .dk-al th:nth-child(-n+3) { width: 17%; }
+#btScene .dk-al td:nth-child(4), #btScene .dk-al th:nth-child(4) { padding-left: 28px; }
+#btScene .dk-empty {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    padding: 0 20px; font: 500 12.5px var(--font-ui); color: var(--mut); text-align: center;
+}
+#btScene .dk-empty p { margin: 0; }
+#btScene .dk-empty button {
+    padding: 7px 14px; border: 0; border-radius: 9px; cursor: pointer;
+    font: 600 12.5px var(--font-ui); color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+#btScene .dk-empty button:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+/* Узко: уходит то, что повторяет соседний столбец, а кнопка «Отменить» остаётся всегда */
+@container dock (max-width: 640px) {
+    #btScene .dk-t th, #btScene .dk-t td { padding-left: 5px; padding-right: 5px; }
+    #btScene .dk-t .go { display: none; }
+    #btScene .dk-pos th:nth-child(6), #btScene .dk-pos td:nth-child(6) { padding-right: 14px; }
+    #btScene .dk-t .o { padding-left: 14px; }
+}
+@container dock (max-width: 560px) { #btScene .dk-ord th:nth-child(7), #btScene .dk-ord td:nth-child(7) { display: none; } }
+@container dock (max-width: 500px) {
+    #btScene .dk-pos th:nth-child(3), #btScene .dk-pos td:nth-child(3), #btScene .dk-hist th:nth-child(6), #btScene .dk-hist td:nth-child(6),
+    #btScene .dk-ord th:nth-child(6), #btScene .dk-ord td:nth-child(6), #btScene .dock-tabs .keys { display: none; }
+}
+
+/* «Счёт»: пять строк всегда, поэтому карточка не прыгает */
+#btScene .acct { flex: none; width: 300px; padding: 9px 14px; }
+#btScene .ac-h { display: flex; align-items: center; gap: 9px; padding-bottom: 9px; border-bottom: 1px solid var(--hair); }
+#btScene .ac-h b { font: 400 15px var(--font-title); }
+#btScene .ac-h em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 12px var(--font-ui); color: var(--mut); white-space: nowrap; }
+#btScene .ac-h .shev { margin-left: auto; }
+#btScene .ac-r {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; height: 30px; box-sizing: border-box;
+    font: 400 13px var(--font-ui); color: var(--mut); white-space: nowrap;
+}
+#btScene .ac-r + .ac-r { border-top: 1px solid var(--hair); }
+#btScene .ac-r b { font: 700 13px var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
+#btScene .ac-r.g b { color: var(--gt); }
+#btScene .ac-r.r b { color: var(--rt); }
+#btScene .ac-r.sum { color: var(--ink); }
+/* рядом со счётом список не помещается — счёт занимает этаж один */
+@container low (max-width: 700px) {
+    #btScene[data-acct="1"] .n-low .dock { display: none; }
+    #btScene[data-acct="1"] .n-low .acct { flex: 1; width: auto; }
+}
+
+/* нижняя полоса: знак у процентов обязателен, цвет только помогает */
+#btScene .ps-chip, #btScene .ps-chip em { font-size: 12px; }
+#btScene .ps-chip em.up { color: var(--gt); }
+#btScene .ps-chip em.dn { color: var(--rt); }
+#btScene .ps-pill { align-items: center; height: 30px; padding-top: 0; padding-bottom: 0; }
+#btScene .ps-pill em { font-size: 11.5px; }
+#btScene .ps-more { display: inline-flex; align-items: center; gap: 4px; }
+
+/* поиск, колокольчик, меню: буквы не мельче остального терминала */
+
+#btScene .bts-mi i, #btScene .pal-in kbd, #btScene .pal-foot, #btScene .pal-foot kbd { font-size: 11.5px; color: var(--mut); }
+#btScene .pal-sec { font: 600 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+#btScene .pal-row em { font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .bellpop em { font: 600 12px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--mut); }
+#btScene .bp-pre, #btScene .bp-row, #btScene .bp-row b { font-size: 12px; }
+#btScene .bp-note { font-size: 12px; color: var(--mut); }
+
+/* реплей — те же мерки, янтарь темнее: по бледной подложке он не читался */
+#btScene { --at: color-mix(in srgb, var(--amb) 66%, var(--ink)); }
+#btScene .bts-sand { font: 600 11.5px var(--font-ui); letter-spacing: 0; text-transform: none; }
+#btScene .rp-sp span { font-size: 12px; color: var(--mut); }
+#btScene .rp-sp span.on, #btScene .rp-tot, #btScene .rp-how i { color: var(--at); }
+#btScene .rp-info, #btScene .rp-info u, #btScene .rp-dt, #btScene .rp-exit, #btScene .rp-tot, #btScene .rp-how i { font-size: 12px; }
+#btScene .rp-void, #btScene .rp-done p em, #btScene .rp-flash em { font-size: 12px; color: var(--mut); }
+#btScene .rp-dt, #btScene .rp-info u { color: var(--mut); }
+#btScene .rp-info u.g { color: var(--gt); }
+#btScene .rp-info u.r { color: var(--rt); }
+#btScene .rp-axp, #btScene .rp-avgt, #btScene .rp-ftag, #btScene .ptag { font-size: 11.5px; }
+/* ночью акцент светлый, и белые буквы на нём не читались */
+#btScene.night .ptag, #btScene.night .ub.pri { color: #0d141b; }
+#btScene .rp-axp { color: var(--mut); }
+
+#btScene .bts-link { font-size: 12px; }
+#btScene .bts-omni kbd { font-size: 11px; }
+#btScene .sc-tabs b.add { display: grid; place-items: center; padding: 6px 9px; }
+#btScene .pal-in svg { flex: none; }
+
+/* ---------- гэпы на графике (владелец 2026-12-29) ---------- */
+#btScene .n-gapb { position: absolute; z-index: 9; height: auto; }
+#btScene .n-gapb button {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, #c88512 34%, var(--line)); border-radius: 8px; background: var(--pop);
+    font: 600 12px var(--font-ui); color: var(--ink); white-space: nowrap;
+}
+#btScene .n-gapb button:hover, #btScene .n-gapb button[aria-expanded="true"] { border-color: #c88512; }
+#btScene .n-gapb b { font: 700 12px var(--font-num); color: #8a5600; }
+#btScene.night .n-gapb b { color: #f3d38f; }
+#btScene .n-gapb span { display: inline-flex; align-items: center; gap: 3px; font: 600 12px var(--font-num); color: var(--mut); }
+#btScene .n-gapb i {
+    width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-top-color: var(--ink); animation: btGapSpin 0.8s linear infinite;
+}
+@keyframes btGapSpin { to { transform: rotate(1turn); } }
+#btScene .n-gapm {
+    position: absolute; z-index: 40; width: 380px; max-width: calc(100% - 90px); display: flex; flex-direction: column;
+    padding: 10px 8px 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--pop); height: auto;
+    box-shadow: 0 24px 54px -24px rgba(24, 38, 60, 0.5);
+}
+#btScene.night .n-gapm { box-shadow: 0 24px 54px -24px rgba(0, 0, 0, 0.6); }
+#btScene .n-gapm .gh { padding: 0 8px 6px; font: 600 13px var(--font-ui); color: var(--ink); }
+#btScene #btScnGapL { min-height: 0; display: flex; flex-direction: column; }
+#btScene .n-gapm .gl { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#btScene .n-gapm .gr {
+    display: grid; grid-template-columns: 13px 1fr 58px; column-gap: 9px; row-gap: 1px; align-items: center; width: 100%;
+    padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--ink);
+}
+#btScene .n-gapm .gr:hover, #btScene .n-gapm .gr:focus-visible { background: color-mix(in srgb, #c88512 13%, transparent); }
+#btScene .n-gapm .gr svg { grid-row: 1 / 3; color: #b06f00; }
+#btScene.night .n-gapm .gr svg { color: #e2b04a; }
+#btScene .n-gapm .gr b { font: 600 13px var(--font-num); }
+#btScene .n-gapm .gr em { font: 600 12.5px var(--font-num); font-style: normal; text-align: right; }
+#btScene .n-gapm .gr small, #btScene .n-gapm .gr u { font: 500 12px var(--font-ui); color: var(--mut); text-decoration: none; }
+#btScene .n-gapm .gr small { grid-column: 2; }
+#btScene .n-gapm .gr u { grid-column: 3; justify-self: end; white-space: nowrap; }
+#btScene .n-gapm p { margin: 4px 8px 10px; font: 500 13px var(--font-ui); color: var(--mut); }
+#btScene .n-gapm .gf {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
+    margin-top: 6px; padding: 7px 8px 0; border-top: 1px solid var(--hair); font: 500 12px var(--font-ui); color: var(--mut);
+}
+#btScene .n-gapm .gf button {
+    height: 26px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: none;
+    font: 600 12px var(--font-ui); color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+#btScene .n-gapm .gf button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+@media (prefers-reduced-motion: reduce) { #btScene .n-gapb i { animation: none; } }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ПРАВКИ ПО МАКЕТУ (владелец 2026-12-29)
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* имя бумаги в заголовке заявки */
+#btScene .tkt-h .tkt-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .tkt-title em { margin-left: 8px; padding-left: 9px; border-left: 1px solid var(--line); font: 600 14px var(--font-ui); color: var(--mut); }
+#btScene .tkt-tabs { flex: none; }
+/* тип заявки — строка с чертой: своя рамка у каждого спорила со стороной сделки */
+#btScene .tkt-sub-deal .tk-types { position: relative; gap: 0; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+#btScene .tkt-sub-deal .tk-types b { border: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 500; padding: 8px 0 11px; color: var(--mut); }
+#btScene .tkt-sub-deal .tk-types b:hover { color: var(--ink); }
+#btScene .tkt-sub-deal .tk-types b.on { color: var(--ink); font-weight: 700; background: none; }
+#btScene .tk-types::after {
+    content: ''; position: absolute; left: 14px; bottom: -1px; width: calc(33.3333% - 28px); height: 2.5px;
+    border-radius: 2px 2px 0 0; background: var(--ink); transition: left 0.18s ease;
+}
+#btScene .tk-types:has(b:nth-child(2).on)::after { left: calc(33.3333% + 14px); }
+#btScene .tk-types:has(b:nth-child(3).on)::after { left: calc(66.6666% + 14px); }
+/* «Стереть» — за знаком ₽ */
+#btScene .n-big { max-width: 330px; }
+#btScene .n-val small { white-space: nowrap; }
+#btScene .n-clr {
+    position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 9px; width: 22px; height: 22px;
+    display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--mut);
+}
+#btScene .n-clr::after { content: ''; position: absolute; inset: -7px -6px; }
+#btScene .n-clr:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); }
+#btScene .n-val:has(input:placeholder-shown) .n-clr { display: none; }
+/* «Частично» — янтарём: заявка уже работает, но не вся */
+#btScene .dk-st.part { color: #945400; background: color-mix(in srgb, #e8a020 20%, transparent); }
+#btScene.night .dk-st.part { color: #f3bd5b; }
+/* низ справа: «Счёт» и тема */
+#btScene .ps-end { margin-left: auto; flex: none; align-items: center; gap: 8px; }
+#btScene .ps-end > span { display: inline-flex; }
+#btScene .ps-end .bts-th { padding: 2px; border-radius: 99px; background: var(--gl-in); cursor: pointer; }
+#btScene .ps-end .bts-th i { width: 28px; height: 24px; border-radius: 99px; color: var(--mut); }
+#btScene .ps-end .bts-th i.on { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
+/* плашки заявок — левее шкалы (--sc ставит scnKPlace), последняя цена — на ней */
+#btScene #btScnOrdT > div:not(.px-tag) { right: var(--sc, 0px); }
+@media (prefers-reduced-motion: reduce) { #btScene .tk-types::after { transition: none; } }
+@media (max-height: 830px) {
+    #btScene .tkt-sub-deal .tk-types { margin-bottom: 8px; }
+    #btScene .tkt-sub-deal .tk-types b { padding: 4px 0 7px; }
+}
+@media (max-height: 735px) { #btScene .tkt-sub-deal .tk-types b { padding: 2px 0 5px; } }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ИЗБРАННОЕ В ПОЛЕ ЗАЯВКИ (владелец 2026-12-29)
+   Вкладки списков · поиск · шапка столбцов · строки · «Вернуть» · карточка бумаги.
+   Метка — след маркера на самом тикере, подпись под ним только о цене.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#btScene { --f1: #3a48dc; }
+#btScene .n-fav {
+    flex: none; width: 32px; height: 28px; display: grid; place-items: center; margin-left: 4px; padding: 0;
+    border: 1px solid var(--gl-in-edge); border-radius: 8px; background: none; color: var(--mut); cursor: pointer;
+}
+#btScene .n-fav:hover { color: var(--ink); }
+#btScene .n-fav.on { color: #a86400; background: color-mix(in srgb, #e8a020 16%, transparent); border-color: color-mix(in srgb, #e8a020 45%, transparent); }
+#btScene.night .n-fav.on { color: #f3bd5b; }
+#btScene .n-fav.on svg, #btScene .fv-st.on svg { fill: currentColor; }
+#btScene .tkt-h > .tkt-title + .n-fav { margin-left: auto; }
+
+#btScene .fv { flex: 1; min-height: 0; display: flex; flex-direction: column; font-family: var(--font-ui); color: var(--ink); }
+#btScene .fv button, #btScene .fv-m button, #btScene .fv-ad button { cursor: pointer; }
+#btScene .fv button:focus-visible, #btScene .fv-m button:focus-visible, #btScene .fv-ad button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+/* цвета меток: фон и чернила тикера */
+#btScene .f-b { --tk: #dfe7fb; --ti: #23459c; }
+#btScene .f-a { --tk: #f8e9c6; --ti: #6f4800; }
+#btScene .f-r { --tk: #fbe0d9; --ti: #97301b; }
+#btScene .f-v { --tk: #eae1f8; --ti: #57369a; }
+#btScene.night .f-b { --tk: #25396b; --ti: #c0d2ff; }
+#btScene.night .f-a { --tk: #4b3a17; --ti: #f6d48c; }
+#btScene.night .f-r { --tk: #56291f; --ti: #ffbfb0; }
+#btScene.night .f-v { --tk: #3d2f63; --ti: #d9c8ff; }
+
+/* списки */
+#btScene .fv-tabs { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+#btScene .fv-tl { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#btScene .fv-tl::-webkit-scrollbar { display: none; }
+#btScene .fv-tab {
+    flex: none; height: 32px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; background: none;
+    font: 600 13px var(--font-ui); color: var(--mut); white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+}
+#btScene .fv-tab em { font: 600 11.5px var(--font-num); margin-left: 6px; opacity: .85; }
+#btScene .fv-tab:hover { color: var(--ink); }
+#btScene .fv-tab.on { color: var(--ink); background: var(--gl-in); border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+#btScene .fv-tab.over { color: var(--acc); border: 1px dashed var(--acc); background: color-mix(in srgb, var(--acc) 9%, transparent); }
+#btScene .fv-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--mut); }
+#btScene .fv-ic svg { width: 17px; height: 17px; }
+#btScene .fv-ic:hover { background: var(--gl-in); color: var(--ink); }
+#btScene .fv-ic.end { margin-left: auto; }
+#btScene .fv-new { flex: 1; display: flex; align-items: center; gap: 4px; }
+#btScene .fv-new input {
+    flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
+    border-radius: 9px; outline: 0; background: none; font: 500 13.5px var(--font-ui); color: var(--ink);
+}
+#btScene .fv input::placeholder { color: var(--mut); }
+#btScene .fv-new .ok { height: 32px; padding: 0 13px; border: 0; border-radius: 9px; background: var(--ink); color: #fff; font: 700 12.5px var(--font-ui); }
+#btScene.night .fv-new .ok { background: #e9eef7; color: #0d141b; }
+#btScene .fv-new .ok.dis { opacity: .45; cursor: default; }
+
+/* поиск */
+#btScene .fv-q {
+    flex: none; display: flex; align-items: center; gap: 9px; height: 36px; margin: 8px 0 4px; padding: 0 12px;
+    border: 1px solid var(--gl-in-edge); border-radius: 11px; color: var(--mut); cursor: text;
+}
+#btScene .fv-q:focus-within { border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
+#btScene .fv-q > svg { flex: none; }
+/* общий стиль сайта ставит всем полям моноширинный шрифт с !important: слова им не пишем */
+#btScene .fv-q input, #btScene .fv-new input, #btScene .sg input { font-family: var(--font-ui) !important; }
+#btScene .fv-q input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; font: 500 13.5px var(--font-ui); color: var(--ink); }
+#btScene .fv-to {
+    display: inline-flex; align-items: center; gap: 5px; height: 28px; max-width: 190px; margin-right: -7px; padding: 0 9px; border: 0; border-radius: 7px;
+    background: color-mix(in srgb, var(--acc) 13%, transparent); font: 600 12.5px var(--font-ui); color: var(--ink);
+}
+#btScene .fv-to span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .fv-to svg { flex: none; }
+#btScene .fv-to:hover, #btScene .fv-to[aria-expanded="true"] { background: color-mix(in srgb, var(--acc) 22%, transparent); }
+
+/* шапка столбцов */
+#btScene .fv-hw { flex: none; }
+#btScene .fv-hd {
+    display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 88px; gap: 8px; align-items: center; height: 28px; padding: 0 8px;
+    font: 500 12px var(--font-ui); color: var(--mut);
+}
+#btScene .fv-hd > :nth-child(n+3) { text-align: right; }
+#btScene .fv-hd.c { grid-template-columns: 0 minmax(0, 1fr) auto; }
+#btScene .fv-hd .nm { display: flex; align-items: center; gap: 5px; }
+#btScene .fv-hd button { padding: 0; border: 0; background: none; font: inherit; color: inherit; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; height: 24px; }
+#btScene .fv-hd button:hover, #btScene .fv-hd button.on { color: var(--ink); }
+#btScene .fv-hd .fv-ff { width: 24px; justify-content: center; border-radius: 6px; }
+#btScene .fv-hd .fv-ff.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+#btScene .fv-ff.on svg { fill: currentColor; }
+#btScene .fv-hd .ar { width: 0; height: 0; margin-right: 2px; border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
+#btScene .fv-hd .ar.u { border-top: 0; border-bottom: 5px solid currentColor; }
+#btScene .fv-sg { padding: 7px 0 3px; }
+
+/* строки */
+#btScene .fv-ls {
+    flex: 1; min-height: 88px; overflow-y: auto; padding-bottom: 10px; margin-bottom: 4px; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+}
+#btScene .fv-ls::-webkit-scrollbar { display: none; }
+#btScene .fv-r {
+    position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; height: 44px; padding: 0 8px;
+    box-sizing: border-box; border-bottom: 1px solid var(--hair); border-radius: 8px;
+}
+#btScene .fv-r:last-child { border-bottom-color: transparent; }
+#btScene .fv-r:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+#btScene .fv-r.op { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+#btScene .fv-r.on { background: color-mix(in srgb, var(--acc) 10%, transparent); }
+#btScene .fv-r:has(.fv-sr) { background: none; }
+#btScene .fv-g { position: relative; width: 18px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--mut); touch-action: none; }
+#btScene .fv .fv-g { cursor: grab; }
+#btScene .fv-g kbd { font: 600 11px var(--font-num); opacity: .85; border: 0; padding: 0; background: none; }
+#btScene .fv-g svg { position: absolute; opacity: 0; }
+#btScene .fv-r:not(.lock):hover .fv-g svg, #btScene .fv-r:not(.lock) .fv-g:focus-visible svg, #btScene .fv-r.drag .fv-g svg { opacity: 1; }
+#btScene .fv-r:not(.lock):hover .fv-g kbd, #btScene .fv-r:not(.lock) .fv-g:focus-visible kbd, #btScene .fv-r.drag .fv-g kbd { opacity: 0; }
+#btScene .fv .fv-r.lock .fv-g { cursor: default; }
+#btScene .fv-b {
+    min-width: 0; height: 42px; display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; gap: 8px; align-items: center;
+    padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left;
+}
+#btScene .fv-n { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+#btScene .fv-n b, #btScene .fv-tk, #btScene .fv-dh > b {
+    max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 700 14.5px/20px var(--font-ui); letter-spacing: .015em; color: var(--ink);
+}
+#btScene .fv-r.m .fv-n b, #btScene .fv-r.m .fv-tk, #btScene .fv-dh.m > b {
+    margin-left: -7px; padding: 0 7px; border-radius: 6px; background: var(--tk); color: var(--ti);
+}
+#btScene .fv-n small { max-width: 100%; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px/14px var(--font-ui); color: var(--mut); }
+#btScene .fv-n small u { text-decoration: none; }
+#btScene .fv-n small.nr { font-weight: 700; color: var(--ink); }
+#btScene .fv-p, #btScene .fv-d { font: 600 13.5px var(--font-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#btScene .fv-d { font-weight: 700; color: var(--mut); }
+#btScene .fv-r.up .fv-d, #btScene .fv-det .g { color: var(--gt); }
+#btScene .fv-r.dn .fv-d, #btScene .fv-det .r { color: var(--rt); }
+/* действия строки: видны под курсором и с клавиатуры, тикер им уступает место */
+#btScene .fv-act { position: absolute; right: 184px; top: 7px; display: flex; gap: 1px; opacity: 0; pointer-events: none; }
+#btScene .fv-ls:not(.mv) .fv-r:hover .fv-act, #btScene .fv-act:focus-within, #btScene .fv-r.op .fv-act { opacity: 1; pointer-events: auto; }
+#btScene .fv-ls:not(.mv) .fv-r:not(.sq):not(.c):hover .fv-n, #btScene .fv-r.op:not(.sq) .fv-n { padding-right: 90px; }
+#btScene .fv-act button { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--mut); }
+#btScene .fv-act button:hover, #btScene .fv-act button[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+#btScene .fv-act button.set svg { fill: var(--ti); color: var(--ti); }
+/* строку несут */
+#btScene .fv-r.drag { z-index: 3; background: var(--pop); box-shadow: 0 12px 26px -12px rgba(15, 23, 42, .45), inset 0 0 0 1.5px var(--acc); }
+#btScene .fv-ls.mv, #btScene .fv-ls.mv * { cursor: grabbing; user-select: none; }
+/* «плюс» и выбор списка */
+#btScene .fv-ad { flex: none; display: flex; height: 30px; box-sizing: border-box; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); }
+#btScene .fv-r .fv-ad { position: absolute; right: 184px; top: 7px; background: var(--card); }
+#btScene .fv-ad button { width: 30px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; }
+#btScene .fv-ad button + button { width: 23px; border-left: 1px solid var(--line); color: var(--mut); }
+#btScene .fv-ad button:hover, #btScene .fv-ad button[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+#btScene .fv-ad button.y, #btScene .fv-ad button.y:hover { background: var(--f1); color: #fff; }
+#btScene .fv-r.sq .fv-n { padding-right: 66px; }
+#btScene .pal-row .pr { white-space: nowrap; }
+#btScene .pal-row:has(.fv-ad) { padding-top: 6px; padding-bottom: 6px; }
+/* «Расчёт» */
+#btScene .fv-r.c { grid-template-columns: 0 minmax(0, 1fr); height: 40px; }
+#btScene .fv-r.c .fv-b { grid-template-columns: minmax(0, 1fr) auto; height: 38px; padding-right: 66px; }
+#btScene .fv-r.c .fv-d { color: var(--gt); }
+#btScene .fv-r.c .fv-ad { right: 8px; top: 4px; }
+#btScene .fv-hd.c > :last-child { padding-right: 66px; }
+#btScene .fv-r.m.c .fv-n b { margin-left: 0; }
+#btScene .fv-cap { margin: 0; padding: 14px 8px 5px; font: 600 12px var(--font-ui); color: var(--mut); }
+#btScene .fv-no { margin: 26px 20px; text-align: center; font: 500 13px/1.5 var(--font-ui); color: var(--mut); }
+#btScene .fv-no.s { margin: 12px; }
+
+/* выбор метки: на месте чисел строки или в шапке карточки */
+#btScene .fv-sr { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; animation: btFvIn .14s ease-out; }
+@keyframes btFvIn { from { opacity: 0; } to { opacity: 1; } }
+#btScene .fv-tk { justify-self: start; padding: 0; border: 0; background: none; }
+#btScene .sg { flex: 1; display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#btScene .sg button, #btScene .sg input {
+    flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px; border: 0; border-radius: 7px; background: none; font: 600 12px var(--font-ui); color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; transition: background .12s;
+}
+#btScene .sg button[class*="f-"] { color: var(--ti); }
+#btScene .sg button[class*="f-"]:hover, #btScene .sg button[class*="f-"].on { background: var(--tk); }
+#btScene .sg button.on { box-shadow: 0 1px 2px rgba(15, 23, 42, .16); }
+#btScene .sg button.al { flex: 0 0 42px; }
+#btScene .sg button.al.on { background: var(--card); color: var(--ink); }
+#btScene.night .sg button.al.on { background: #e9eef7; color: #0d141b; }
+#btScene .sg button.x { flex: 0 0 24px; padding: 0; display: grid; place-items: center; color: var(--mut); }
+#btScene .sg button.x:hover { color: var(--ink); }
+#btScene .sg input { width: 0; background: var(--tk); color: var(--ti); text-align: center; outline: 0; }
+#btScene .sg input:focus { box-shadow: inset 0 0 0 1.5px var(--ti); }
+
+/* «Вернуть» */
+#btScene .fv-un {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; margin: 0 0 10px; padding: 0 5px 0 13px; border-radius: 10px;
+    background: color-mix(in srgb, var(--ink) 7%, transparent); font: 500 12.5px var(--font-ui);
+}
+#btScene .fv-un span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .fv-un button { flex: none; height: 30px; padding: 0 9px; border: 0; border-radius: 7px; background: none; font: 700 12.5px var(--font-ui); color: var(--acc); }
+
+/* карточка бумаги */
+#btScene .tkt-sub-deal .fv-det { flex: none; display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 11px 14px 14px; }
+#btScene .fv-dh { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; }
+#btScene .fv-dh > b { font-size: 15.5px; flex: none; }
+#btScene .fv-dh.m > b { margin-left: 0; }
+#btScene .fv-dh > div:not(.sg) { display: flex; align-items: center; gap: 4px; }
+#btScene .fv-mb { height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: none; font: 600 12.5px var(--font-ui); color: var(--mut); }
+#btScene .fv-mb:hover { color: var(--ink); }
+#btScene .fv-mb[class*="f-"] { background: var(--tk); border-color: transparent; color: var(--ti); }
+#btScene .fv-st { width: 32px; height: 30px; display: grid; place-items: center; margin-right: -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--mut); }
+#btScene .fv-st:hover, #btScene .fv-st.on { color: var(--amb); }
+#btScene .fv-pr { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: -4px; }
+#btScene .fv-pr b { font: 700 25px var(--font-num); letter-spacing: -.02em; }
+#btScene .fv-pr span { font: 600 13px var(--font-num); }
+#btScene .fv-rg { display: grid; grid-template-columns: 34px minmax(62px, auto) 1fr minmax(62px, auto); gap: 9px; align-items: center; font: 500 12px var(--font-num); color: var(--mut); }
+#btScene .fv-rg em { font: 500 12.5px var(--font-ui); }
+#btScene .fv-rg span:last-child { text-align: right; }
+#btScene .fv-rg i { position: relative; height: 4px; margin: 0 5px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+#btScene .fv-rg u { position: absolute; top: -3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); }
+#btScene .fv-ow { display: flex; justify-content: space-between; gap: 10px; padding-top: 9px; border-top: 1px solid var(--hair); font: 500 12.5px var(--font-ui); color: var(--mut); }
+#btScene .fv-ow b { font: 700 13px var(--font-num); white-space: nowrap; }
+#btScene .fv-go { display: flex; gap: 8px; margin-top: 3px; }
+#btScene .fv-go button { flex: 1; height: 42px; border: 0; border-radius: 12px; font: 700 14.5px var(--font-ui); background: color-mix(in srgb, var(--grn) 15%, transparent); }
+#btScene .fv-go button.r { background: color-mix(in srgb, var(--red) 12%, transparent); }
+#btScene .fv-go button:hover { filter: saturate(1.3) brightness(.97); }
+
+/* меню */
+#btScene .fv-m {
+    position: absolute; z-index: 60; width: 232px; max-height: 380px; overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; padding: 6px;
+    border: 1px solid var(--line); border-radius: 13px; background: var(--pop); color: var(--ink);
+    box-shadow: 0 20px 44px -14px rgba(15, 23, 42, .36), 0 2px 6px rgba(15, 23, 42, .07); animation: btFvIn .12s ease-out;
+}
+#btScene .fv-m p { margin: 0; padding: 6px 10px 5px; font: 500 12px var(--font-ui); color: var(--mut); }
+#btScene .fv-m p.ln, #btScene .fv-m .nw { margin-top: 11px; position: relative; }
+#btScene .fv-m p.ln::before, #btScene .fv-m .nw::before { content: ''; position: absolute; left: 10px; right: 10px; top: -6px; height: 1px; background: var(--hair); }
+#btScene .fv-m button {
+    width: 100%; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
+    font: 600 13px var(--font-ui); color: var(--ink); text-align: left;
+}
+#btScene .fv-m button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#btScene .fv-m button.r { color: var(--rt); }
+#btScene .fv-m button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btScene .fv-m small { font: 500 12px var(--font-num); color: var(--mut); }
+#btScene .fv-m .bx { flex: none; width: 18px; height: 18px; display: grid; place-items: center; box-sizing: border-box; border: 1.5px solid var(--mut); border-radius: 5px; color: #fff; }
+#btScene .fv-m .on .bx { background: var(--f1); border-color: var(--f1); }
+#btScene .fv-m.rd .bx { border-radius: 50%; }
+#btScene .fv-m .nw .bx { border: 0; color: var(--mut); }
+#btScene .dk-t .nr { color: #945400; font-weight: 600; }
+#btScene.night .dk-t .nr { color: #f3bd5b; }
+@media (prefers-reduced-motion: reduce) { #btScene .fv-sr, #btScene .fv-m { animation: none; } }
+/* низкий экран: строк видно больше, карточка плотнее */
+@media (max-height: 800px) {
+    #btScene .fv-r { height: 40px; }
+    #btScene .fv-b { height: 38px; }
+    #btScene .fv-act, #btScene .fv-r .fv-ad { top: 5px; }
+    #btScene .tkt-sub-deal .fv-det { gap: 6px; padding: 6px 12px 11px; }
+    #btScene .fv-pr b { font-size: 21px; }
+    #btScene .fv-go button { height: 38px; }
+}

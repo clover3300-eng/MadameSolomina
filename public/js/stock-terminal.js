@@ -1566,6 +1566,13 @@
     // Дашборд читает избранное и данные компаний отсюда, чтобы был
     // единый источник правды (без рассинхрона с localStorage).
     window.stkGetFavorites = function () { return state.favorites.slice(); };
+    // новый порядок или состав целиком: его задаёт избранное торгового терминала
+    window.stkSetFavorites = function (arr) {
+        state.favorites = (Array.isArray(arr) ? arr : []).filter(function (t, i, a) { return typeof t === 'string' && t && a.indexOf(t) === i; });
+        saveFavs();
+        updateFavBtn();
+        if (state.status === 'ready' && root()) render();
+    };
     window.stkFindCompany = function (ticker) {
         if (!ticker || !state.companies) return null;
         for (var i = 0; i < state.companies.length; i++) {

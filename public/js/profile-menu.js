@@ -884,7 +884,7 @@
     // из cloud-sync (единый источник правды), плюс локальные вне WATCH.
     function appDataKeys() {
         var base = (window.supaSync && window.supaSync.WATCH) ? window.supaSync.WATCH.slice() : [
-            'portfolios_v1', 'profile_settings_v1', 'stk_fav_v1', 'bnd_fav_v1',
+            'portfolios_v1', 'profile_settings_v1', 'stk_fav_v1', 'stk_lists_v1', 'bnd_fav_v1',
             'dash_portfolio_v1', 'pf_cardview_v1', 'pf_trades_hidden_v1', 'pf_rebal_params',
             'sl_checked_v1', 'invest_settings', 'portfolio_snapshot', 'msolominа_state'
         ];

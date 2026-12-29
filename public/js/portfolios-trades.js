@@ -64,7 +64,9 @@
         var plan = [];
         if (sellT && sellQty > 0) plan.push({ ticker: String(sellT), side: 'sell', qty: +sellQty });
         if (buyT && buyQty > 0) plan.push({ ticker: String(buyT), side: 'buy', qty: +buyQty });
-        if (plan.length) PF.pftLoadPlan(plan);
+        // у терминала может быть выбран другой счёт: план зеркала исполняют на счёте зеркала
+        var ov = dq('pfOverlay'), p = ov && findPf(ov.dataset.pid);
+        if (plan.length) PF.pftLoadPlan(plan, p && p.broker && p.broker.acc);
     };
 
     // ====================================================================

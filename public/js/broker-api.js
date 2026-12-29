@@ -39,6 +39,7 @@
     var pinFails = 0, pinLockUntil = 0;   // кулдаун подбора PIN (5 промахов → 60с паузы)
     var cooldownUntil = 0;      // 429 от брокера: до этого времени call() отвечает отказом сам
     var tokenFlight = null;     // single-flight PIN/биометрии: пуллеры не плодят модалки наперегонки
+    var accMem = null;          // {key, ts, list}: счета этого токена, на время вкладки
 
     // Режимы взаимодействия — модель на вырост: у Т-Инвестиций переводов
     // в API нет (пополнение/вывод невозможны технически), пункт остаётся
@@ -500,24 +501,55 @@
         });
     }
 
+    // ---------- счета токена и счёт терминала (владелец 2026-12-28) ----------
+    // Подключение помнит ОСНОВНОЙ счёт: по нему живут карточка в «Портфелях», виджеты,
+    // разбор истории и мастер ребаланса. Терминал может торговать с другого счёта того же
+    // токена, и его выбор лежит отдельно, полем trade: сменить счёт ради одной сделки —
+    // не повод переливать карточку портфеля на чужие бумаги.
+    // Ключ подключения: тот же токен и тот же контур (боевой или песочница)
+    function connKey(c) { return c ? [c.connectedAt || '', c.tokenTail || '', c.sandbox ? 1 : 0].join('|') : ''; }
+    function mapAccounts(data) {
+        return ((data && data.accounts) || []).filter(function (a) {
+            return a.status !== 'ACCOUNT_STATUS_CLOSED';
+        }).map(function (a) {
+            return {
+                id: a.id,
+                name: a.name || ACC_TYPES[a.type] || 'Счёт',
+                type: a.type || '',
+                status: a.status || '',
+                accessLevel: a.accessLevel || '',
+                level: levelOf(a.accessLevel)
+            };
+        });
+    }
+    // список, который уже пришёл в этой вкладке (null — ещё не спрашивали)
+    function accountsKnown() { return accMem && accMem.key === connKey(getConn()) ? accMem.list : null; }
+    function accounts(force) {
+        var c = getConn(), key = connKey(c);
+        if (!c) return Promise.reject(new Error('Брокер не подключён'));
+        if (!force && accountsKnown() && Date.now() - accMem.ts < 600000) return Promise.resolve(accMem.list);
+        return call('GetAccounts', {}, { interactive: false }).then(function (data) {
+            var list = mapAccounts(data);
+            accMem = { key: key, ts: Date.now(), list: list };
+            return list;
+        });
+    }
+    // Без события broker-conn-change: подключение прежнее, перерисовывать сайт незачем
+    function setTradeAccount(a) {
+        var c = getConn();
+        if (!c) return;
+        if (!a || a.id === c.accountId) delete c.trade;
+        else c.trade = { id: String(a.id), name: String(a.name || '').slice(0, 80), type: a.type || '' };
+        writeJSON(localStorage, CONN_KEY, c);
+    }
+
     // Проверка токена ДО сохранения (шаг визарда): счета + уровни доступа
     function verifyToken(token, sandbox) {
         if (!tokenOk(token)) {
             return Promise.reject(new Error('Это не похоже на токен Т-Инвестиций — он начинается с «t.»'));
         }
         return rawCall('GetAccounts', {}, token, 'read', sandbox).then(function (data) {
-            var accounts = (data.accounts || []).filter(function (a) {
-                return a.status !== 'ACCOUNT_STATUS_CLOSED';
-            }).map(function (a) {
-                return {
-                    id: a.id,
-                    name: a.name || ACC_TYPES[a.type] || 'Счёт',
-                    type: a.type || '',
-                    accessLevel: a.accessLevel || '',
-                    level: levelOf(a.accessLevel)
-                };
-            });
-            return { accounts: accounts };
+            return { accounts: mapAccounts(data) };
         });
     }
 
@@ -550,8 +582,14 @@
             if (!token) return 'locked';
             return rawCall('GetAccounts', {}, token, c.scope, c.sandbox).then(function (data) {
                 verifiedThisSession = true;
-                // пока ответ летел, подключение могли стереть — не воскрешаем
-                if (!getConn()) return 'none';
+                // Пока ответ летел, подключение могли стереть (не воскрешаем), сменить или
+                // выбрать в терминале другой счёт — пишем в СВЕЖИЙ объект, не в прочитанный
+                // до запроса
+                var cur = getConn();
+                if (!cur) return 'none';
+                if (connKey(cur) !== connKey(c)) return cur.state === 'revoked' ? 'revoked' : 'ok';
+                c = cur;
+                accMem = { key: connKey(c), ts: Date.now(), list: mapAccounts(data) };
                 var acc = (data.accounts || []).filter(function (a) { return a.id === c.accountId; })[0];
                 c.lastVerifiedAt = new Date().toISOString();
                 if (!acc) {
@@ -695,6 +733,10 @@
         disconnect: disconnect,
         levelOf: levelOf,
         checkScope: checkScope,
+        connKey: connKey,
+        accounts: accounts,
+        accountsKnown: accountsKnown,
+        setTradeAccount: setTradeAccount,
         verifyToken: verifyToken,
         sandboxSetup: sandboxSetup,
         ensureVerified: ensureVerified,

@@ -204,7 +204,7 @@
         if (engineP) return engineP;
         engineP = new Promise(function (res) {
             var s = document.createElement('script');
-            s.src = 'js/vendor/klinecharts.min.js?v=1';
+            s.src = 'js/vendor/klinecharts.min.js?v=2';
             s.async = true;
             s.onload = function () { res(!!kc()); };
             // сеть моргнула — сбрасываем обещание, следующий рендер попробует снова
