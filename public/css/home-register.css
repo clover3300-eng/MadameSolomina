@@ -1,649 +1,209 @@
 /* =========================================================
-   HOME — «ОБСЕРВАТОРИЯ»: рынок как планетная система
+   ГЛАВНАЯ — один экран: вход прямо на стартовой странице
    =========================================================
-   Мокап dev/mockups/home10-mockups.html, вариант А (раунд 10),
-   шапка и блок входа — из раундов 8–9 (home8/home9).
+   Слои снизу вверх: .hl-map (готовый кадр рельефа) или .hl-gl (живой
+   рельеф, js/home-scene.js) → .hl-veil (затемнение под текстом и кнопками)
+   → шапка, середина, подвал. Прокрутки нет: на низком экране середина
+   ужимается, и только если места не хватает совсем, страница листается.
 
-   Экран: полоса-шапка .hg-head (марка · разделы · вход) → сцена
-   .hg-obs (центр = живой индекс #hgCoreVal, вокруг по трём
-   эллиптическим орбитам плывут 12 бумаг топ-весов, рисует
-   js/home-register.js) → док входа .hg-dock снизу → строка-подвал
-   .hg-btm. Форма регистрации/входа не модалка: по классу .hg-formopen
-   на .hg-cover сцена сжимается и уезжает влево, а справа между шапкой
-   и подвалом пристыковывается СТВОРКА .hg-authcard — непрозрачная,
-   с вуалью по правой половине сцены (раунд 12, dev/mockups/home12).
+   ВСЕГДА ТЁМНАЯ. Светлой версии нет: рельеф из чёрного металла на белом не
+   живёт. Поэтому цвета заданы прямо, без пары под body.dark-mode, а тему
+   вкладки держит _themeWantDark() в js/core.js.
 
-   Закон цвета тот же, что у монохромной карты раунда 6: РОСТ —
-   индиговая заливка по силе движения, ПАДЕНИЕ — контур без заливки.
+   МАСШТАБ. На десктопе body живёт под zoom: 0.9 (desktop-zoom.css), а экран
+   рассчитан на настоящие пиксели: 3D-холст размером с окно, подписи бумаг
+   сверяются с координатами текста. .hl возвращает единицу обратным zoom.
 
-   Движение: только transform и offset-distance (GPU). Всё внутри
-   @media (prefers-reduced-motion: no-preference); без него и без
-   поддержки offset-path js расставляет узлы статически (см.
-   hgOrbitsDraw) — композиция сохраняется, движения нет.
+   ШРИФТ Onest — только здесь, у остальных разделов он прежний. Лежит у нас
+   (public/fonts, лицензия рядом), потому что им же пишет подписи 3D-сцена.
 
-   Главная ВСЕГДА открывается тёмной (theme_home, см. core.js), но
-   светлый набор ниже живой: пользователь может выбрать светлую
-   тему для Главной в попапе выбора охвата.
-   Загружается ПОСЛЕ site-layout.css и ПЕРЕД desktop-zoom.css. */
+   Внизу файла — набор .hr-*: на самой Главной его больше нет, но им
+   собраны заглушки закрытых вкладок (js/tab-gates.js).
+   Мобильные правила — в css/mobile.css. Подключается ПОСЛЕ site-layout.css
+   и ПЕРЕД desktop-zoom.css. */
 
-/* ---- Один экран: панель заполняет контент-область без скролла ---- */
+@font-face { font-family: Onest; font-weight: 100 900; font-display: swap; src: url('../fonts/onest-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; font-weight: 100 900; font-display: swap; src: url('../fonts/onest-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+20A0-20C0; }
+@font-face { font-family: Onest; font-weight: 100 900; font-display: swap; src: url('../fonts/onest-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+
+/* ---- Оболочка: на Главной своя шапка, общая и сайдбар спрятаны ---- */
+body.tab-home #headerWrapper { display: none !important; }
+body.tab-home #contentArea { padding: 0 !important; z-index: 2; }
+body.tab-home #panel-home.active {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    box-sizing: border-box;
+    padding: 0 !important;
+}
 @media (min-width: 1024px) {
-    body.tab-home #panel-home { height: 100%; }
-    body.tab-home #panel-home.active {
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box;
-    }
-
-    /* Полноэкранная сцена: у Главной СВОЯ шапка (.hg-head) с маркой,
-       разделами и входом, поэтому общая шапка сайта и рейка сайдбара
-       на ней прячутся — тот же гейт, что у «Торговли» (body:has(#pftBar))
-       и мастера ребаланса. Марка перестаёт дублироваться, сцена получает
-       всю ширину окна. Переключатель темы и профиль живут в .hg-head. */
-    body.tab-home #headerWrapper,
     body.tab-home #sideBar { display: none !important; }
     body.tab-home #appShell { grid-template-columns: 0 1fr !important; }
-    body.tab-home #contentArea { padding: 0 !important; }
+    .hl { zoom: 1.1111; }
+    /* кабинет открывается под аватаром этой шапки, а не общей */
+    body.tab-home #profileHub { top: 90px; right: calc(clamp(20px, 3.4vw, 64px) / 0.9); }
 }
-body.dark-mode.tab-home #contentArea { z-index: 2; }
 
 /* =========================================================
-   ПОЛОТНО ЭКРАНА
+   ПОЛОТНО
    ========================================================= */
-.hg-cover {
+.hl {
+    --hl-bg: #07080A;
+    --hl-ink: #111416;
+    --hl-mut: #A4ACB1;
+    --hl-bad: #FF9C86;
+    --hl-ok: #93CDB3;
+    --hl-pad: clamp(20px, 3.4vw, 64px);
+    --hl-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
     position: relative;
-    flex: 1;
-    min-height: 0;
-    width: 100%;
+    isolation: isolate;
+    flex: 1 0 auto;
     box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-
-    --hs-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
-
-    /* ---- тёмный набор (основной) ---- */
-    --hg-ink: #E9EDF6;
-    --hg-mut: #9AA2B5;
-    --hg-dim: #6F7891;
-    --hg-hair: rgba(233, 237, 246, 0.09);
-    --hg-glass: rgba(255, 255, 255, 0.06);
-    --hg-glass-edge: rgba(233, 237, 246, 0.14);
-    --hg-glass-strong: rgba(18, 23, 34, 0.86);
-    /* створка формы непрозрачна намеренно: сквозь стекло просвечивали
-       шапка и летящие узлы — форму невозможно было читать */
-    --hg-sash: linear-gradient(180deg, rgba(19, 25, 37, 0.97) 0%, rgba(12, 17, 26, 0.99) 100%);
-    --hg-veil: linear-gradient(90deg,
-        rgba(9, 13, 20, 0) 0%, rgba(9, 13, 20, 0.72) 46%, rgba(9, 13, 20, 0.92) 100%);
-    --hg-ring: rgba(142, 155, 255, 0.11);
-    --hg-accent: #8E9BFF;
-    --hg-mark-bg: #ffffff;
-    --hg-mark-ink: #161B27;
-    --hg-glow: rgba(120, 134, 255, 0.34);
-    --hg-scene:
-        radial-gradient(900px 620px at 50% 46%, rgba(68, 83, 239, 0.14) 0%, rgba(68, 83, 239, 0) 62%),
-        radial-gradient(760px 520px at 6% 8%, rgba(31, 58, 68, 0.70) 0%, rgba(31, 58, 68, 0) 60%),
-        radial-gradient(820px 560px at 94% 6%, rgba(43, 44, 80, 0.70) 0%, rgba(43, 44, 80, 0) 62%),
-        linear-gradient(160deg, #0A0F16 0%, #0D1119 50%, #090E15 100%);
-
-    color: var(--hg-ink);
-    background: var(--hg-scene);
-}
-/* ---- светлый набор (если выбрана светлая тема Главной) ---- */
-body:not(.dark-mode) .hg-cover {
-    --hg-ink: #101828;
-    --hg-mut: #5C6A7D;
-    --hg-dim: #8D9AAD;
-    --hg-hair: rgba(16, 24, 40, 0.09);
-    --hg-glass: rgba(255, 255, 255, 0.72);
-    --hg-glass-edge: rgba(16, 24, 40, 0.12);
-    --hg-glass-strong: rgba(255, 255, 255, 0.96);
-    --hg-sash: linear-gradient(180deg, #ffffff 0%, #FBFCFE 100%);
-    --hg-veil: linear-gradient(90deg,
-        rgba(244, 247, 250, 0) 0%, rgba(244, 247, 250, 0.74) 46%, rgba(244, 247, 250, 0.94) 100%);
-    --hg-ring: rgba(68, 83, 239, 0.14);
-    --hg-accent: #4453EF;
-    --hg-mark-bg: #161B27;
-    --hg-mark-ink: #ffffff;
-    --hg-glow: rgba(68, 83, 239, 0.16);
-    --hg-scene:
-        radial-gradient(900px 620px at 50% 46%, rgba(68, 83, 239, 0.08) 0%, rgba(68, 83, 239, 0) 62%),
-        radial-gradient(760px 520px at -6% 4%, rgba(196, 226, 224, 0.42) 0%, rgba(196, 226, 224, 0) 60%),
-        radial-gradient(880px 620px at 96% 88%, rgba(214, 214, 240, 0.50) 0%, rgba(214, 214, 240, 0) 64%),
-        linear-gradient(168deg, #F7F9FA 0%, #F1F4F8 45%, #F5F7F9 100%);
-}
-
-/* =========================================================
-   ШАПКА (одна полоса, одна базовая линия)
-   ========================================================= */
-.hg-head {
-    position: relative;
-    z-index: 6;
-    flex: 0 0 auto;
-    height: 84px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 0 64px;
-}
-.hg-head::after {
-    content: "";
-    position: absolute;
-    left: 64px; right: 64px; bottom: 0;
-    height: 1px;
-    background: var(--hg-hair);
-}
-.hg-mark {
-    flex: 0 0 auto;
-    width: 38px; height: 38px;
+    width: 100%;
     display: grid;
-    place-items: center;
-    border-radius: 11px;
-    background: var(--hg-mark-bg);
-    color: var(--hg-mark-ink);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 20px;
-    font-weight: 700;
-}
-.hg-brandname {
-    margin-right: auto;
-    font-family: 'Inter', sans-serif;
-    font-size: 16.5px;
-    color: var(--hg-ink);
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-}
-.hg-nav {
-    display: flex;
-    align-items: center;
-    gap: 30px;
-    margin-right: 30px;
-}
-.hg-nav button {
-    padding: 10px 2px;
-    font-family: 'Inter', sans-serif;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--hg-mut);
-    background: none;
-    border: none;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-.hg-nav button:hover { color: var(--hg-ink); }
-.hg-headbtn {
-    display: inline-flex;
-    align-items: center;
-    height: 38px;
-    padding: 0 20px;
-    font-family: 'Inter', sans-serif;
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--hg-ink);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-glass-edge);
-    border-radius: 999px;
-    cursor: pointer;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.hg-headbtn:hover { border-color: var(--hg-accent); }
-/* кружок темы: тот же рост, что «Войти» */
-.hg-iconbtn {
-    flex: 0 0 auto;
-    width: 38px; height: 38px;
-    display: grid;
-    place-items: center;
-    margin-right: 8px;
-    border-radius: 50%;
-    color: var(--hg-mut);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-glass-edge);
-    cursor: pointer;
-    transition: color 0.2s ease, border-color 0.2s ease;
-}
-.hg-iconbtn:hover { color: var(--hg-ink); border-color: var(--hg-accent); }
-.hg-iconbtn svg {
-    width: 16px; height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-/* активное состояние, пока открыта форма входа */
-.hg-headbtn.is-on {
-    border-color: var(--hg-accent);
-    box-shadow: 0 0 0 3px rgba(68, 83, 239, 0.16);
-}
-/* аватар вошедшего вместо «Войти» */
-.hg-headava {
-    width: 38px; height: 38px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: linear-gradient(180deg, #5B67F2, #4453EF);
+    grid-template: 96px minmax(min-content, 1fr) 60px / minmax(0, 1fr);
+    padding: 0 var(--hl-pad);
     color: #fff;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 17px;
-    border: none;
-    cursor: pointer;
-}
-.hg-headava[hidden], .hg-headbtn[hidden] { display: none; }
-
-/* =========================================================
-   СЦЕНА: центр + орбиты
-   ========================================================= */
-.hg-stage {
-    position: relative;
-    z-index: 2;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    transition: opacity 0.28s ease, transform 0.28s ease;
-}
-/* Форма открыта — «стыковка»: система не гаснет, а сжимается и уезжает
-   влево, освобождая место створке справа (см. .hg-authwrap). Манифест и
-   док уходят: их работа кончилась, человек уже решился. */
-.hg-cover.hg-formopen .hg-stage { pointer-events: none; }
-.hg-cover.hg-formopen .hg-manifest,
-.hg-cover.hg-formopen .hg-dock {
-    opacity: 0;
+    color-scheme: dark;
+    background: var(--hl-bg);
+    font: 400 17px/1.45 Onest, Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    /* клики мимо кнопок достаются рельефу под ними */
     pointer-events: none;
 }
-.hg-cover.hg-formopen .hg-obs { transform: translateX(-15%) scale(0.72); }
+.hl *, .hl *::before { box-sizing: border-box; min-width: 0; }
+.hl [hidden] { display: none !important; }
+.hl h1, .hl p { margin: 0; }
+.hl button, .hl input { font: inherit; letter-spacing: inherit; color: inherit; }
+.hl button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hl button, .hl a, .hl form { pointer-events: auto; }
+.hl :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.hl h1:focus { outline: 0; }
+.hl-ic { display: block; flex: none; width: 20px; height: 20px; fill: currentColor; }
 
-/* ---- манифест сверху по центру ---- */
-.hg-manifest {
-    flex: 0 0 auto;
-    padding: 28px 64px 0;
-    text-align: center;
-    transition: opacity 0.28s ease;
-}
-/* кикер: «что это вообще» моно-разрядкой — той же деталью, что подписи
-   биржевых данных внизу экрана */
-.hc-kick {
-    margin-bottom: 13px;
-    font-family: var(--hs-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--hg-dim);
-}
-.hc-kick[hidden] { display: none; }
-.hc-title {
-    margin: 0;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(28px, 2.9vw, 42px);
-    font-weight: 400;
-    line-height: 1.14;
-    letter-spacing: -0.012em;
-    color: var(--hg-ink);
-}
-.hc-title em { font-style: italic; }
-.hc-lead {
-    margin: 10px auto 0;
-    max-width: 56ch;
-    font-family: 'Inter', sans-serif;
-    font-size: 14.5px;
-    line-height: 1.6;
-    color: var(--hg-mut);
+/* ---- рельеф, готовый кадр, затемнение ---- */
+.hl-gl, .hl-map, .hl-veil { position: fixed; inset: 0; z-index: -1; }
+.hl-gl { width: 100%; height: 100%; display: block; opacity: 0; touch-action: manipulation; pointer-events: auto; transition: opacity 1.2s; }
+.hl .hl-gl:focus-visible { outline-offset: -6px; }
+.hl.is-gl .hl-gl { opacity: 1; }
+/* Готовый кадр. На телефоне он и есть фон, на десктопе — запасной путь:
+   класс .is-poster ставит js, если живой рельеф не поднялся. Поэтому без
+   надобности картинка на десктопе даже не скачивается. */
+.hl-map { background: 50% / cover no-repeat; }
+.hl.is-poster .hl-map { background-image: url('../img/home-scene.webp'); animation: hlFade 0.8s both; }
+.hl-veil {
+    background:
+        radial-gradient(ellipse max(43vw, 340px) 56vh at 50% 53%, rgba(7, 8, 10, 0.93) 44%, rgba(7, 8, 10, 0.55) 74%, transparent),
+        linear-gradient(rgba(7, 8, 10, 0.92), transparent 170px),
+        linear-gradient(0deg, rgba(7, 8, 10, 0.9) 20px, transparent 150px);
 }
 
-/* ---- поле орбит ---- */
-.hg-obs {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    /* поля, чтобы узлы внешней орбиты не уезжали за кромку экрана */
-    margin: 6px 96px 0;
-    transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.hg-rings {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-}
-.hg-rings ellipse {
-    fill: none;
-    stroke: var(--hg-ring);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
-}
-
-/* ---- центр: живой индекс ---- */
-.hg-core {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    text-align: center;
-    z-index: 4;
-    pointer-events: none;
-}
-.hg-core-lb {
-    font-family: var(--hs-mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    color: var(--hg-dim);
-}
-.hg-core-v {
-    margin-top: 2px;
-    font-family: var(--hs-mono);
-    font-size: clamp(52px, 6.4vw, 92px);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    color: var(--hg-ink);
-    text-shadow: 0 0 46px var(--hg-glow);
-    font-variant-numeric: tabular-nums;
-}
-.hg-core-d {
-    margin-top: 4px;
-    font-family: var(--hs-mono);
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--hg-accent);
-}
-.hg-core-d .hg-live-upd { color: var(--hg-dim); font-weight: 500; }
-.hg-core-d .hg-live-upd:not(:empty)::before { content: " · "; }
-
-/* ---- узел-бумага на орбите ---- */
-.hg-orb {
-    position: absolute;
-    left: 0; top: 0;
-    z-index: 3;
-    display: inline-flex;
+/* ---- шапка ---- */
+.hl-head {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto 1fr;
     align-items: center;
-    gap: 7px;
-    padding: 7px 13px;
-    border-radius: 999px;
-    white-space: nowrap;
-    cursor: pointer;
-    background: none;
-    border: 1px solid transparent;
-    offset-rotate: 0deg;
-    offset-distance: var(--od, 0%);
-    transition: filter 0.2s ease;
+    gap: clamp(20px, 3.4vw, 56px);
 }
-.hg-orb b {
-    font-family: var(--hs-mono);
-    font-weight: 700;
-    letter-spacing: 0.03em;
-}
-.hg-orb span {
-    font-family: var(--hs-mono);
-    font-weight: 600;
-    opacity: 0.85;
-}
-/* Рост: индиговая заливка, плотность по силе (--k 0..1). */
-.hg-orb.up {
-    background: oklch(0.5 0.17 274 / calc(0.30 + var(--k, 0) * 0.45));
-    border-color: rgba(142, 155, 255, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
-                0 6px 24px -10px rgba(68, 83, 239, 0.5);
-    color: #E4E8FF;
-}
-/* Падение: без заливки, контур тем плотнее, чем сильнее падение. */
-.hg-orb.dn {
-    background: rgba(233, 237, 246, 0.03);
-    border-color: rgba(142, 155, 255, calc(0.30 + var(--k, 0) * 0.40));
-    border-width: calc(1px + var(--k, 0) * 1.4px);
-    color: #9AA5CC;
-}
-body:not(.dark-mode) .hg-orb.up {
-    background: oklch(0.62 0.16 274 / calc(0.14 + var(--k, 0) * 0.34));
-    border-color: rgba(68, 83, 239, 0.18);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
-    color: #232B4E;
-}
-body:not(.dark-mode) .hg-orb.dn {
-    background: rgba(255, 255, 255, 0.5);
-    border-color: rgba(68, 83, 239, calc(0.24 + var(--k, 0) * 0.40));
-    color: #4A5570;
-}
-.hg-orb:hover { filter: brightness(1.18); }
+.hl-logo { justify-self: start; display: flex; align-items: center; gap: 13px; font-size: 23px; font-weight: 300; letter-spacing: -0.03em; white-space: nowrap; }
+.hl-logo b { font-weight: 750; }
+.hl-mark { display: block; width: 42px; height: 42px; }
+.hl-nav { display: flex; gap: 4px; }
+.hl-nav a { display: grid; place-items: center; height: 44px; padding: 0 16px; border-radius: 99px; font-size: 16px; color: #C9CFD2; text-decoration: none; transition: background 0.2s, color 0.2s; }
+.hl-nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.hl-side { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.hl .hl-ava { width: 44px; height: 44px; border-radius: 50%; background: #fff 50% / cover no-repeat; color: var(--hl-ink); font-weight: 600; }
+.hl .hl-burger { display: none; width: 44px; height: 44px; border-radius: 50%; place-items: center; }
+.hl-burger .hl-ic { width: 24px; height: 24px; }
 
-/* =========================================================
-   ДОК ВХОДА (низ сцены)
-   ========================================================= */
-.hg-dock {
-    position: relative;
-    z-index: 5;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 0 64px 30px;
-    flex-wrap: wrap;
-}
-.hg-dock[hidden] { display: none; }
+/* ---- середина ---- */
+.hl-mid { align-self: center; justify-self: center; width: 100%; display: grid; justify-items: center; text-align: center; transition: opacity 0.2s; }
+.hl-swap .hl-mid { opacity: 0; }
+.hl .hl-title { font-family: inherit; font-weight: 500; letter-spacing: -0.055em; line-height: 1; font-size: clamp(44px, min(6.7vw, 13vh), 124px); text-wrap: balance; overflow-wrap: anywhere; }
+.hl-title span { white-space: nowrap; }
+.hl .hl-lead { margin: clamp(12px, 2.4vh, 22px) 0 clamp(20px, 4.6vh, 44px); max-width: 29em; font-size: clamp(17px, 1.3vw, 20px); color: #B4BBBF; text-wrap: balance; }
+.hl-lead b { font-weight: inherit; color: #fff; white-space: nowrap; }
+.hl-auth { width: min(368px, 100%); min-height: 316px; }
+.hl-st { display: grid; gap: 10px; margin: 0; }
+.hl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
-.hg-quick {
-    display: flex;
-    align-items: center;
-    width: 300px;
-    max-width: 46vw;
-    height: 54px;
-    padding: 0 20px;
-    box-sizing: border-box;
-    font-family: var(--hs-mono);
-    font-size: 13px;
-    color: var(--hg-ink);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-glass-edge);
-    border-radius: 16px;
-    outline: none;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.hg-quick::placeholder { color: var(--hg-dim); word-spacing: -3px; }
-.hg-quick:focus {
-    border-color: var(--hg-accent);
-    box-shadow: 0 0 0 3px rgba(68, 83, 239, 0.16);
-}
+.hl .hl-btn { display: flex; align-items: center; justify-content: center; gap: 12px; height: 56px; padding: 0 24px; border-radius: 99px; font-weight: 600; white-space: nowrap; background: #fff; color: var(--hl-ink); transition: background 0.2s, transform 0.3s var(--hl-ease), opacity 0.2s; }
+.hl .hl-btn:hover { background: #DDE1E4; }
+.hl .hl-btn:active { transform: scale(0.98); }
+.hl .hl-btn:disabled { opacity: 0.55; cursor: progress; transform: none; }
+.hl .hl-gray { background: #1B1F21; color: #D3D8DB; font-weight: 500; }
+.hl .hl-gray:hover { background: #272C2F; color: #fff; }
+.hl-br { display: block; flex: none; width: 24px; height: 24px; }
+.hl .hl-lk { height: 44px; padding: 0 8px; font-size: 16px; color: #D3D8DB; white-space: nowrap; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 5px; }
+.hl .hl-lk:hover { color: #fff; text-decoration-color: #fff; }
+.hl .hl-sw { margin-top: 2px; font-size: 16px; color: var(--hl-mut); }
 
-/* главная кнопка экрана — единственная залитая */
-.hg-cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    height: 54px;
-    padding: 0 26px;
-    font-family: 'Inter', sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    color: #fff;
-    background: linear-gradient(180deg, #5B67F2, #4453EF);
-    border: none;
-    border-radius: 16px;
-    cursor: pointer;
-    box-shadow: 0 18px 44px -16px rgba(68, 83, 239, 0.6);
-    transition: transform 0.15s ease, box-shadow 0.2s ease;
-}
-.hg-cta:hover { box-shadow: 0 22px 50px -16px rgba(68, 83, 239, 0.72); }
-.hg-cta:active { transform: scale(0.98); }
-.hg-cta svg {
-    width: 15px; height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-/* тихая кнопка того же роста */
-.hg-quiet {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    height: 54px;
-    padding: 0 22px;
-    font-family: 'Inter', sans-serif;
-    font-size: 14.5px;
-    font-weight: 700;
-    color: var(--hg-ink);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-glass-edge);
-    border-radius: 16px;
-    cursor: pointer;
-    transition: border-color 0.2s ease, transform 0.15s ease;
-}
-.hg-quiet:hover { border-color: var(--hg-accent); }
-.hg-quiet:active { transform: scale(0.98); }
-.hg-quiet svg { width: 18px; height: 18px; }
-.hg-tg-icon { fill: #2AABEE; }
+/* ---- форма: на месте кнопок входа ---- */
+.hl-f { position: relative; height: 60px; border-radius: 18px; background: #121517; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); text-align: left; transition: box-shadow 0.2s; }
+.hl-f:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.hl-f:focus-within { box-shadow: inset 0 0 0 1.5px #fff; }
+.hl-f label, .hl-h { position: absolute; top: 9px; left: 20px; font-size: 14px; line-height: 1.25; color: var(--hl-mut); pointer-events: none; }
+.hl-h { left: auto; right: 20px; }
+.hl .hl-f input { width: 100%; height: 100%; margin: 0; padding: 22px 20px 0; border: 0; border-radius: 18px; background: none; box-shadow: none; outline: 0; font-size: 18px;
+    font-family: Onest, Inter, system-ui, sans-serif !important; /* portfolio-tables.css ставит всем input моноширинный с !important */ }
+.hl .hl-f input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 99999s; }
+.hl .hl-f input[name="password"] { padding-right: 60px; }
+.hl .hl-eye { position: absolute; right: 8px; bottom: 2px; width: 44px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: #C9CFD2; }
+.hl .hl-eye:hover { color: #fff; }
+.hl-eye2, .hl-eye.is-on .hl-eye1 { display: none; }
+.hl-eye.is-on .hl-eye2 { display: block; }
+.hl-f.is-bad { box-shadow: inset 0 0 0 1.5px var(--hl-bad); }
+.hl-f.is-bad .hl-h { color: var(--hl-bad); }
+.hl-btm { display: flex; justify-content: space-between; margin-top: -4px; }
+.hl .hl-msg { font-size: 15px; line-height: 1.4; color: var(--hl-bad); text-wrap: balance; }
+.hl .hl-msg.is-ok { color: var(--hl-ok); }
+.hl-msg:empty { display: none; }
 
-/* строка капитала вошедшего */
-.hg-cap {
-    display: inline-flex;
-    align-items: center;
-    height: 54px;
-    padding: 0 22px;
-    font-family: var(--hs-mono);
-    font-size: 13px;
-    color: var(--hg-mut);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-hair);
-    border-radius: 16px;
-}
-.hg-cap b { color: var(--hg-ink); font-weight: 700; }
-/* display в правиле выше сильнее атрибута hidden — гасим явно */
-.hg-cap[hidden] { display: none; }
+/* ---- подвал ---- */
+.hl-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 14.5px; color: var(--hl-mut); }
+.hl .hl-tglink { font-size: 14.5px; color: var(--hl-mut); }
+/* пояснение к рельефу нужно, только когда он живой */
+.hl:not(.is-gl.is-day) .hl-legend { display: none; }
+.hl .hl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* =========================================================
-   ПОДВАЛ
-   ========================================================= */
-.hg-btm {
-    position: relative;
-    z-index: 5;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    height: 54px;
-    margin: 0 64px;
-    border-top: 1px solid var(--hg-hair);
-    font-family: 'Inter', sans-serif;
-    font-size: 12px;
-    color: var(--hg-dim);
-}
-.hg-btm .sp { flex: 1; }
-.hg-btm .num { font-family: var(--hs-mono); font-size: 11.5px; }
+/* внутри Telegram: его вход первой кнопкой, Google спрятан */
+.hl:not(.is-tg) .hl-tgmain, .hl.is-tg .hl-google, .hl.is-tg .hl-tglink { display: none; }
+.hl-tgmain .hl-ic { width: 24px; height: 24px; }
 
-/* =========================================================
-   КАРТОЧКА ФОРМЫ (регистрация / вход / новый пароль)
-   ========================================================= */
-/* «Стыковка»: форма не накрывает сцену модалкой, а пристыковывается
-   створкой справа — между шапкой и подвалом, чтобы ни то, ни другое
-   не просвечивало сквозь неё. Сцена в это время живёт слева. */
-/* Обёртка остаётся во всю ширину — на ней висит закрытие по клику мимо
-   формы (onclick в разметке); створку к правому краю прижимает flex-end. */
-.hg-authwrap {
-    position: absolute;
-    inset: 84px 0 54px 0;
-    z-index: 20;
-    display: none;
-    align-items: stretch;
-    justify-content: flex-end;
-    padding: 26px 30px 26px 0;
-}
-.hg-cover.hg-formopen .hg-authwrap { display: flex; }
-/* вуаль по правой половине сцены: узлы за створкой больше не мельтешат.
-   z-index 4 — ниже шапки (6) и подвала (5), но выше сцены (2), иначе
-   вуаль гасила бы и строку данных биржи внизу.
-   Селектор по id, а не по .hg-cover: ту же сетку рисуют заглушки вкладок
-   (tab-gates.js собирает .hg-cover.gx-hg), и лишний слой им не нужен. */
-#hgCover::after {
-    content: "";
-    position: absolute;
-    right: 0; top: 0; bottom: 0;
-    width: 760px;
-    max-width: 60%;
-    z-index: 4;
-    pointer-events: none;
-    opacity: 0;
-    background: var(--hg-veil);
-    transition: opacity 0.42s ease;
-}
-#hgCover.hg-formopen::after { opacity: 1; }
-.hg-authcard {
-    position: relative;
-    width: 100%;
-    max-width: 526px;
-    max-height: 100%;
-    /* створка во всю высоту — «уже есть аккаунт?» и полиси прижимаются
-       к её низу (margin-top: auto у .hr-foot), иначе под формой зияет дыра */
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    scrollbar-width: none;
-    box-sizing: border-box;
-    padding: 34px 44px 30px;
-    background: var(--hg-sash);
-    border: 1px solid var(--hg-glass-edge);
-    border-radius: 24px;
-    box-shadow: -40px 0 90px -50px rgba(0, 0, 0, 0.9),
-                inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    animation: hgFormIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-/* внутренняя обёртка формы — тоже колонка: через неё «margin-top: auto»
-   у .hr-foot добирается до низа створки. display управляет js
-   (applyAuthView ставит '' — то есть возвращает это правило). */
-.hs-auth-inner {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-}
-/* световая кромка по верху створки — единственное украшение */
-.hg-authcard::before {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; top: 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--hg-accent), transparent);
-    opacity: 0.55;
-}
-.hg-authcard::-webkit-scrollbar { display: none; }
-@keyframes hgFormIn {
-    from { opacity: 0; transform: translateX(26px); }
-    to   { opacity: 1; transform: none; }
+/* Сессия уже есть или идёт возврат от Яндекса/Google: форму гостя не
+   показываем ни на кадр. Класс ставит инлайн в <head>, снимает
+   home-register.js, как только понял, кто перед нами. */
+html.boot-authed .hl-mid, html.boot-authed .hl-tglink { visibility: hidden; }
+
+/* ---- движение ---- */
+@keyframes hlRise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes hlFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+    .hl-in .hl-mid > * { animation: hlRise 1s var(--hl-ease) both; }
+    .hl-in .hl-mid > :nth-child(2) { animation-delay: 0.1s; }
+    .hl-in .hl-mid > :nth-child(n+3) { animation-delay: 0.2s; }
+    .hl-st:not([hidden]) > * { animation: hlRise 0.5s var(--hl-ease) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .hg-authcard { animation-duration: 0.01ms; }
-}
-/* «‹ Назад» к манифесту */
-.hg-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    padding: 8px 10px 8px 0;   /* хит-зона выше визуального размера */
-    font-family: 'Inter', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--hg-dim);
-    background: none;
-    border: none;
-    cursor: pointer;
-    transition: color 0.2s ease;
-}
-.hg-back:hover { color: var(--hg-ink); }
-.hg-back svg {
-    width: 14px; height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    .hl, .hl * { transition: none !important; animation: none !important; }
 }
 
+/* ---- низкий экран ---- */
+@media (max-height: 760px) {
+    .hl { grid-template-rows: 72px minmax(min-content, 1fr) 52px; }
+    .hl-auth { min-height: 0; }
+    .hl.is-form .hl-title { margin-bottom: 3.4vh; font-size: clamp(36px, 7.4vh, 56px); }
+    .hl.is-form .hl-lead { display: none; }
+    .hl .hl-btn { height: 52px; }
+    .hl-f { height: 58px; }
+}
+
+/* =========================================================
+   НАБОР .hr-* — тексты и кнопки карточек-заглушек
+   =========================================================
+   Цвета (--hg-*) и моноширинный --hs-mono объявляет сама заглушка,
+   см. css/tab-gates.css. */
 .hr-title {
     margin: 0;
     font-family: Georgia, 'Times New Roman', serif;
@@ -662,15 +222,6 @@ body:not(.dark-mode) .hg-orb.dn {
     overflow-wrap: anywhere;
 }
 
-/* ---- поля ---- */
-.hr-form {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 22px;
-}
-.hr-field { display: flex; flex-direction: column; gap: 7px; text-align: left; }
-.hr-field.hidden { display: none; }
 .hr-label {
     display: flex;
     align-items: baseline;
@@ -681,97 +232,6 @@ body:not(.dark-mode) .hg-orb.dn {
     text-transform: uppercase;
     letter-spacing: 0.14em;
 }
-.hr-inputwrap { position: relative; display: block; }
-.hr-input {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 16px 46px 16px 18px;
-    font-family: var(--hs-mono);
-    font-size: 14px;
-    color: var(--hg-ink);
-    background: var(--hg-glass);
-    border: 1px solid var(--hg-glass-edge);
-    border-radius: 16px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    outline: none;
-}
-.hr-input::placeholder { color: var(--hg-dim); word-spacing: -3px; }
-.hr-input:focus {
-    border-color: var(--hg-accent);
-    box-shadow: 0 0 0 3px rgba(68, 83, 239, 0.16);
-}
-/* поле с ошибкой: краснеет само поле, форма остаётся спокойной */
-.hr-input.is-bad {
-    border-color: #D8452B;
-    box-shadow: 0 0 0 3px rgba(216, 69, 43, 0.14);
-}
-/* постоянная подсказка под полем (не исчезающий плейсхолдер) */
-.hr-help {
-    font-family: 'Inter', sans-serif;
-    font-size: 12px;
-    color: var(--hg-dim);
-}
-.hr-ficon {
-    position: absolute;
-    right: 16px; top: 50%;
-    transform: translateY(-50%);
-    width: 17px; height: 17px;
-    fill: none;
-    stroke: var(--hg-dim);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    pointer-events: none;
-}
-.hr-eye {
-    position: absolute;
-    right: 6px; top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px; height: 34px;
-    background: none;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    color: var(--hg-dim);
-    transition: color 0.2s ease;
-}
-.hr-eye:hover { color: var(--hg-ink); }
-.hr-eye svg {
-    width: 17px; height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-/* «Забыли пароль?» стоит в строке подписи поля.
-   Селектор с .hr-label намеренно: admin.css грузится ПОСЛЕ и задаёт
-   своим формам `.hr-forgot { margin: -4px 0 2px }` — короткий селектор
-   перебило бы шорткатом margin. */
-.hr-label .hr-forgot { margin: 0 0 0 auto; }
-.hr-forgot .hr-link {
-    font-family: 'Inter', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0;
-    text-transform: none;
-}
-.hr-error {
-    display: none;
-    font-family: 'Inter', sans-serif;
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 1.45;
-    color: #E0796A;
-    padding: 2px 0;
-}
-.hr-error.show { display: block; }
-.hr-error.ok { color: #5FC492; }
-
-/* ---- главная кнопка формы ---- */
 .hr-submit {
     margin-top: 6px;
     width: 100%;
@@ -793,13 +253,6 @@ body:not(.dark-mode) .hg-orb.dn {
 }
 .hr-submit:hover { box-shadow: 0 22px 46px -16px rgba(68, 83, 239, 0.68); }
 .hr-submit:active { transform: scale(0.98); }
-/* отправка: кнопка заблокирована, второй клик не создаст второй запрос */
-.hr-submit.is-busy { opacity: 0.72; cursor: progress; }
-.hr-submit:disabled { cursor: default; }
-.hr-submit.is-done {
-    background: linear-gradient(180deg, #27B274, #1F9D63);
-    box-shadow: 0 18px 38px -16px rgba(31, 157, 99, 0.5);
-}
 .hr-submit-arrow {
     width: 16px; height: 16px;
     fill: none;
@@ -809,25 +262,6 @@ body:not(.dark-mode) .hg-orb.dn {
     stroke-linejoin: round;
 }
 
-/* ---- разделитель и Telegram ---- */
-.hr-divider {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 18px 0;
-    color: var(--hg-dim);
-    font-family: 'Inter', sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-}
-.hr-divider::before, .hr-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--hg-hair);
-}
 .hr-tg {
     width: 100%;
     display: flex;
@@ -847,9 +281,6 @@ body:not(.dark-mode) .hg-orb.dn {
 }
 .hr-tg:hover { border-color: var(--hg-accent); }
 .hr-tg:active { transform: scale(0.98); }
-.hr-tg-icon { width: 19px; height: 19px; fill: #2AABEE; }
-
-/* ---- подвалы карточки ---- */
 .hr-foot {
     margin: auto 0 0;
     padding-top: 18px;
@@ -887,86 +318,4 @@ body:not(.dark-mode) .hg-orb.dn {
     stroke: currentColor;
     fill: none;
     stroke-width: 1.8;
-}
-
-/* Вид «вы вошли» внутри карточки (совместимость: id #hgAuthed жив,
-   но на новой Главной вошедшего встречает док, а не карточка) */
-.hg-authed { display: flex; flex-direction: column; gap: 6px; }
-.hg-authed[hidden] { display: none; }
-.hg-authed .hr-submit { margin-top: 14px; }
-.hg-authed-calc { margin-top: 8px; }
-
-/* =========================================================
-   ДВИЖЕНИЕ (только при разрешённой анимации)
-   ========================================================= */
-@media (prefers-reduced-motion: no-preference) {
-    /* центр дышит: 1.4% за 6 секунд */
-    .hg-core { animation: hgBreath 6s ease-in-out infinite alternate; }
-    @keyframes hgBreath {
-        from { transform: translate(-50%, -50%) scale(1); }
-        to   { transform: translate(-50%, -50%) scale(1.014); }
-    }
-    /* узлы плывут по своим орбитам; период и направление задаёт js */
-    .hg-orb.hg-flying { animation: hgOrbit linear infinite; }
-    @keyframes hgOrbit {
-        from { offset-distance: var(--od, 0%); }
-        to   { offset-distance: calc(var(--od, 0%) + 100%); }
-    }
-    /* под курсором бумага замирает — можно прочитать спокойно */
-    .hg-orb:hover { animation-play-state: paused; }
-}
-
-/* =========================================================
-   УЗКИЕ ЭКРАНЫ
-   ========================================================= */
-@media (max-width: 1023px) {
-    body.tab-home #contentArea {
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-    }
-    .hg-head { height: 68px; padding: 0 18px; }
-    .hg-head::after { left: 18px; right: 18px; }
-    .hg-nav { display: none; }         /* разделы доступны из сайдбара */
-    .hg-manifest { padding: 26px 18px 0; }
-    /* Орбиты на телефоне не читаются: система схлопывается в центр —
-       остаётся живой индекс, заголовок и вход. */
-    .hg-obs { min-height: 210px; }
-    .hg-rings, .hg-orb { display: none; }
-    .hg-core { position: static; transform: none; padding: 30px 0 10px; }
-    .hg-core-v { font-size: 46px; }
-    .hg-dock {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 0 18px 24px;
-    }
-    .hg-quick, .hg-cta, .hg-quiet, .hg-cap {
-        width: 100%;
-        max-width: none;
-        justify-content: center;
-    }
-    .hg-btm {
-        height: auto;
-        margin: 0 18px;
-        padding: 14px 0 18px;
-        flex-wrap: wrap;
-        gap: 6px 14px;
-    }
-    .hg-btm .sp { display: none; }
-    /* На телефоне створки нет: форма листом во весь экран, как было.
-       Специфичность повышена — иначе десктопные правила «стыковки» выше
-       (.hg-cover.hg-formopen .hg-authwrap) выигрывают у одиночного класса. */
-    .hg-cover .hg-authwrap {
-        position: fixed;
-        inset: 0;
-        padding: 14px;
-        align-items: center;
-        justify-content: center;
-    }
-    .hg-authcard { max-width: 496px; max-height: 92vh; }
-    /* сцена не сжимается и вуали нет: под формой всё равно ничего не видно */
-    .hg-cover.hg-formopen .hg-obs { transform: none; }
-    #hgCover::after { display: none; }
-    @media (prefers-reduced-motion: no-preference) {
-        .hg-core { animation: none; }
-    }
 }

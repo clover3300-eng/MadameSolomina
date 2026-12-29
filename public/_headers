@@ -30,3 +30,30 @@
 
 /img/*
   Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# ЗАЩИТНЫЕ ЗАГОЛОВКИ
+#
+# Лежат здесь, а не в worker/index.js: страницу и файлы Cloudflare отдаёт сам,
+# воркер в этом не участвует, и до 2026-12-29 его заголовки до браузера не
+# доходили вовсе.
+#
+# · frame-ancestors — встраивать сайт в рамку можно только Telegram (его
+#   веб-версия так открывает мини-приложения); чужим сайтам нельзя: поверх
+#   невидимой рамки у человека выманивают клики.
+# · Strict-Transport-Security — год только https. БЕЗ includeSubDomains и preload:
+#   браузер запоминает это на год, и любой поддомен без https перестал бы
+#   открываться. Добавлять, только убедившись, что https есть на всех.
+# · Report-Only ничего не блокирует: пишет нарушения в консоль браузера. Когда
+#   там станет тихо, политику можно перенести в Content-Security-Policy. Новый
+#   внешний источник в коде — новая запись здесь.
+
+/*
+  Content-Security-Policy: frame-ancestors 'self' https://*.telegram.org; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://s3.tradingview.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://iss.moex.com https://docs.google.com https://script.google.com https://*.googleusercontent.com https://*.supabase.co https://functions.yandexcloud.net https://api.binance.com https://*.tradingview.com wss://*.tradingview.com; frame-src https://*.tradingview.com https://www.tradingview-widget.com https://oauth.telegram.org; frame-ancestors 'self' https://*.telegram.org; object-src 'none'; base-uri 'self'; form-action 'self'

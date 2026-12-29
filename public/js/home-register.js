@@ -1,31 +1,40 @@
 // =============================================
-// HOME AUTH — стартовая сплит-карточка (регистрация/вход)
+// ГЛАВНАЯ — вход на стартовой странице
 // =============================================
-// Форма на приветственной вкладке. Два режима работы:
-//   · Supabase подключён (js/supabase-config.js) — настоящие
-//     регистрация/вход/сброс пароля через window.supa;
-//   · ключей нет — прежнее демо-сохранение в localStorage.
-// Плюс третий вид формы 'recovery': пользователь пришёл по ссылке
-// «сброс пароля» из письма — просим придумать новый пароль.
-// Вход через Telegram: при подключённом Supabase — настоящий (виджет/
-// WebApp initData проверяются на сервере, см. worker/index.js), иначе
-// прежний демо-режим (только localStorage).
+// Один экран (#hlCover): гостю — способы входа, на их же месте форма почты;
+// вошедшему — сумма портфелей; новому — «Готово, Имя». Окон и переходов нет.
+//   · Supabase подключён (js/supabase-config.js) — настоящий вход через
+//     window.supa: Яндекс ID, Google, почта, Telegram;
+//   · ключей нет — демо-сохранение в localStorage.
+// Вид формы 'recovery': человек пришёл по ссылке «сброс пароля» из письма.
+//
+// Снаружи зовут: homeAuthMode('all' | 'login' | 'register' | 'recovery'),
+// homeRegisterSubmit и homeTelegramLogin (их оборачивает profile-menu.js).
 // Бэкенд-регистрация (брокеры/планы) живёт отдельно в registration.js.
+// Рынок (плитки заглушек и рельеф) — второй модуль этого файла.
 
 (function () {
     'use strict';
 
-    var authMode = 'register'; // 'register' | 'login' | 'recovery'
+    var root = document.getElementById('hlCover');
+    if (!root) return;
 
-    // Безопасный тост: переиспользуем showDashToast, иначе мягкий фолбэк.
+    var NB = '\u00a0';
+    var FRESH = 'home_fresh_v1';        // sessionStorage: аккаунт создан только что
+    var mode = 'all';                   // 'all' | 'login' | 'register' | 'recovery'
+    var shown = null;                   // что на экране: 'guest' | 'user' | 'new'
+    var shownRec = false;               // …и не «Новый пароль» ли это
+    var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var GUEST = { title: el('hlTitle').innerHTML, lead: el('hlLead').innerHTML };
+
+    function el(id) { return document.getElementById(id); }
+    function cloudOn() { return !!(window.supa && window.supa.enabled); }
+    function authed() { return !!(window.supa && window.supa.isAuthed()); }
+
     function toast(msg, isError) {
-        if (typeof window.showDashToast === 'function') {
-            window.showDashToast(msg, isError);
-        } else {
-            console[isError ? 'warn' : 'log']('[home-register] ' + msg);
-        }
+        if (typeof window.showDashToast === 'function') window.showDashToast(msg, isError);
+        else console[isError ? 'warn' : 'log']('[home-register] ' + msg);
     }
-
     function haptic(kind) {
         try {
             var h = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
@@ -35,434 +44,465 @@
         } catch (e) { /* no-op */ }
     }
 
-    function el(id) { return document.getElementById(id); }
-    function cloudOn() { return !!(window.supa && window.supa.enabled); }
-
-    // Сообщение под формой: err — красное, ok — зелёное (класс в home-register.css)
+    // Строка под кнопками или под формой — смотря что сейчас открыто
     function note(msg, isOk) {
-        var box = el('homeRegError');
-        if (!box) return;
-        box.textContent = msg;
-        box.classList.toggle('ok', !!isOk);
-        box.classList.add('show');
-    }
-    function clearNote() {
-        var box = el('homeRegError');
-        if (box) { box.classList.remove('show'); box.classList.remove('ok'); }
-    }
-
-    function setBusy(busy, label) {
-        var btn = el('hsSubmit');
-        var lbl = el('hsSubmitLabel');
-        if (!btn) return;
-        btn.disabled = !!busy;
-        btn.classList.toggle('is-busy', !!busy);
-        if (label && lbl) lbl.textContent = label;
-    }
-
-    // ---- Колонна входа (.hg-auth на обложке) ----
-    // Модалки больше нет: форма всегда на Главной, в стеклянной колонне.
-    // Для вошедшего пользователя вместо формы — приветствие (#hgAuthed);
-    // режим recovery показывает форму даже при активной сессии.
-    function escHtml(s) {
-        return String(s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        [el('hlMsgWays'), el('hlMsgForm')].forEach(function (box, i) {
+            var mine = (i === 0) === (mode === 'all');
+            box.textContent = mine ? (msg || '') : '';
+            box.classList.toggle('is-ok', !!isOk);
         });
     }
-    // Вид «гость ↔ вошёл» меняет ВЕСЬ первый экран: манифест слева и колонну
-    // справа. Голая подмена делала это за один кадр — самый заметный рывок на
-    // сайте. Поэтому: первая отрисовка (загрузка страницы) — молча, а НАСТОЯЩАЯ
-    // смена состояния — короткой сменой через ноль (класс .hg-swap, стили в
-    // home-register.css). Тот же приём, что у .pfo-anim-in: анимируем событие,
-    // а не каждую перерисовку.
-    var _authShown = null;          // null = ещё ни разу не рисовали
-    var _authSwapT = null;
-
-    function updateAuthView(opts) {
-        var form = el('hsAuthInner');
-        var done = el('hgAuthed');
-        if (!form || !done) return;
-        var authed = !!(window.supa && window.supa.isAuthed());
-        var showDone = authed && authMode !== 'recovery';
-
-        // silent — вид ставится молча. Обязателен на 'init': до ответа облака
-        // вид отрисован «гостевым», и появление сессии выглядело бы сменой
-        // состояния — вошедший ловил бы перемигивание манифеста НА КАЖДОЙ
-        // загрузке страницы. Анимируем только настоящие вход и выход.
-        var silent = !!(opts && opts.silent);
-        var first = (_authShown === null);
-        var changed = !first && !silent && _authShown !== showDone;
-        _authShown = showDone;
-        if (changed) { softSwapAuthView(showDone); return; }
-        applyAuthView(showDone);
+    function busy(on) {
+        [].forEach.call(root.querySelectorAll('.hl-btn, .hl-lk'), function (b) { b.disabled = !!on; });
     }
+    // Вернулись кнопкой «Назад» со страницы Яндекса или Google: браузер достаёт
+    // страницу из памяти как была, с погашенными кнопками
+    addEventListener('pageshow', function (e) { if (e.persisted) { busy(false); note(''); } });
 
-    function authZones() {
-        return [document.querySelector('.hg-manifest'), el('hgDockGuest'), el('hgDockAuthed')].filter(Boolean);
+    // ---------- поля формы ----------
+    var FIELDS = ['Name', 'Mail', 'Pass'];
+    function mark(id, msg) {
+        var f = el('hlF' + id);
+        f.classList.toggle('is-bad', !!msg);
+        el('hlH' + id).textContent = msg || (id === 'Pass' && mode !== 'login' ? 'от 6 символов' : '');
+        el('hl' + id).setAttribute('aria-invalid', msg ? 'true' : 'false');
+        return !!msg;
     }
-    function clearAuthSwap() {
-        authZones().forEach(function (z) { z.classList.remove('hg-swap'); });
+    FIELDS.forEach(function (id) { el('hl' + id).addEventListener('input', function () { mark(id, ''); }); });
+    function mailOk(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+    function showPass(on) {
+        el('hlPass').type = on ? 'text' : 'password';
+        el('hlEye').classList.toggle('is-on', on);
+        el('hlEye').setAttribute('aria-label', on ? 'Скрыть пароль' : 'Показать пароль');
     }
+    window.hlTogglePass = function () { showPass(el('hlPass').type === 'password'); };
 
-    // Гасим обе зоны → подменяем содержимое под ноль → проявляем обратно
-    function softSwapAuthView(showDone) {
-        var zones = authZones();
-        // В фоновой вкладке кадры не приходят, а таймеры throttled: анимация
-        // не доиграет и оставит манифест с колонной на opacity:0 — то есть
-        // ПУСТОЙ экран вместо плавности. Смотреть там всё равно некому —
-        // меняем вид мгновенно. Тот же урок, что и с занавесом переходов.
-        if (!zones.length || document.hidden) { applyAuthView(showDone); clearAuthSwap(); return; }
-        clearTimeout(_authSwapT);
-        zones.forEach(function (z) { z.classList.add('hg-swap'); });
-        _authSwapT = setTimeout(function () {
-            applyAuthView(showDone);
-            // следующий кадр — иначе браузер склеит подмену и проявление в один шаг
-            requestAnimationFrame(clearAuthSwap);
-            setTimeout(clearAuthSwap, 60);   // если кадр не придёт
-        }, 200);
-    }
-
-    // Ушли со вкладки посреди смены — вернувшийся не должен застать пустоту
-    document.addEventListener('visibilitychange', function () {
-        if (document.hidden) return;
-        clearTimeout(_authSwapT);
-        if (_authShown !== null) applyAuthView(_authShown);
-        clearAuthSwap();
-    });
-
-    function applyAuthView(showDone) {
-        var form = el('hsAuthInner');
-        var done = el('hgAuthed');
-        if (!form || !done) return;
-        form.style.display = showDone ? 'none' : '';
-        done.hidden = !showDone;
-
-        var name = (window.supa && window.supa.profile && window.supa.profile.name) || '';
-        var email = (window.supa && window.supa.profile && window.supa.profile.email) ||
-                    (window.supa && window.supa.session && window.supa.session.user &&
-                     window.supa.session.user.email) || '';
-        if (showDone) {
-            var box = el('hgAuthedEmail');
-            if (box) box.textContent = email ? ('Вы вошли как ' + email) : 'Вы вошли в аккаунт';
+    // ---------- способы входа ↔ форма ----------
+    function setMode(next, quiet) {
+        mode = next;
+        var ways = mode === 'all', reg = mode === 'register', rec = mode === 'recovery';
+        el('hlWays').hidden = !ways;
+        el('homeRegForm').hidden = ways;
+        root.classList.toggle('is-form', !ways);
+        busy(false);
+        note('');
+        if (ways) {
+            el('hlPass').value = '';
+            showPass(false);
+        } else {
+            el('hlFName').hidden = !reg;
+            el('hlFMail').hidden = rec;
+            el('hlSend').textContent = rec ? 'Сохранить пароль' : reg ? 'Зарегистрировать аккаунт' : 'Войти';
+            el('hlPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+            el('hlForgot').hidden = mode !== 'login' || !cloudOn();
+            el('hlSwitch').hidden = rec;
+            el('hlSwitch').textContent = reg ? 'Уже есть аккаунт' : 'Регистрация';
+            FIELDS.forEach(function (id) { mark(id, ''); });
         }
-
-        // Док внизу сцены: гостю — почта и две кнопки, вошедшему — действия.
-        var dockGuest = el('hgDockGuest'), dockAuthed = el('hgDockAuthed');
-        if (dockGuest) dockGuest.hidden = showDone;
-        if (dockAuthed) dockAuthed.hidden = !showDone;
-        // Шапка: «Войти» ↔ аватар с первой буквой имени (или почты).
-        var loginBtn = el('hgLoginBtn'), ava = el('hgHeadAva');
-        if (loginBtn) loginBtn.hidden = showDone;
-        if (ava) {
-            ava.hidden = !showDone;
-            var letter = (name || email || '·').trim().charAt(0).toUpperCase();
-            ava.textContent = letter || '·';
-            ava.setAttribute('aria-label', name ? ('Кабинет: ' + name) : 'Личный кабинет');
+        if (!quiet) {
+            var first = ways ? el('hlByMail') : reg ? el('hlName')
+                : (rec || el('hlMail').value) ? el('hlPass') : el('hlMail');
+            first.focus({ preventScroll: true });
         }
-
-        // Манифест живой: гостю — приглашение, вошедшему «с возвращением» по имени.
-        // Кикер («что это вообще») нужен только гостю: вошедший уже знает,
-        // куда пришёл, и строка превращается в шум над приветствием.
-        var title = el('hcTitle'), lead = el('hcLead'), cta = el('hcCtaLabel');
-        var kick = el('hcKick');
-        if (kick) kick.hidden = showDone;
-        if (title && lead) {
-            if (showDone) {
-                title.innerHTML = 'С возвращением' + (name ? ', <em>' + escHtml(name) + '</em>' : '');
-                lead.textContent = 'Рынок не стоял на месте: загляните в портфель и сверьте доли — ' +
-                    'ребаланс займёт пару минут.';
-                if (cta) cta.textContent = 'Сделать ребалансировку';
-            } else {
-                title.innerHTML = 'Что будет с вашими деньгами <em>через три года</em>';
-                lead.textContent = 'Соберём портфель из ОФЗ и акций по ценам Мосбиржи, ' +
-                    'покажем прогноз, выплаты и точный список к покупке.';
-            }
-        }
+        if (window.hlSceneTouch) window.hlSceneTouch();     // подписи обходят форму
     }
-
-    // ---- Карточка формы поверх сцены ----
-    // Модалки по-прежнему нет: форма живёт в разметке Главной и просто
-    // раскрывается поверх орбит (сцена отходит на второй план классом
-    // .hg-formopen). Почта, введённая в док, переезжает в форму.
-    function formOpen() {
-        var cover = el('hgCover');
-        return !!(cover && cover.classList.contains('hg-formopen'));
-    }
-    window.hgOpenForm = function (mode) {
-        var cover = el('hgCover');
-        if (!cover) return;
-        if (mode) window.homeAuthMode(mode);
-        cover.classList.add('hg-formopen');
-        var btn = el('hgLoginBtn');
-        if (btn) btn.classList.toggle('is-on', mode === 'login');
-
-        var form = el('homeRegForm');
-        var quick = el('hgQuickMail');
-        if (form && quick && quick.value && !form.email.value) form.email.value = quick.value.trim();
+    window.homeAuthMode = function (next) {
+        if (['all', 'login', 'register', 'recovery'].indexOf(next) < 0) return;
         haptic('medium');
-
-        // Фокус в первое пустое поле: имя (регистрация) или почта/пароль (вход)
-        setTimeout(function () {
-            if (!form) return;
-            var first = (mode === 'login')
-                ? (form.email.value ? form.password : form.email)
-                : (form.name && !form.name.value ? form.name : (form.email.value ? form.password : form.email));
-            try { first.focus({ preventScroll: true }); } catch (e) { try { first.focus(); } catch (e2) {} }
-        }, 60);
+        setMode(next);
+        updateView();       // recovery показывает форму даже при активной сессии
     };
-    window.hgCloseForm = function () {
-        var cover = el('hgCover');
-        if (!cover) return;
-        cover.classList.remove('hg-formopen');
-        var btn = el('hgLoginBtn');
-        if (btn) btn.classList.remove('is-on');
-        clearNote();
-    };
+    window.hlSwitchForm = function () { window.homeAuthMode(mode === 'register' ? 'login' : 'register'); };
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && formOpen()) window.hgCloseForm();
+        if (e.key === 'Escape' && mode !== 'all' && root.contains(document.activeElement)) window.homeAuthMode('all');
     });
-    // Кнопка манифеста: гостя ведёт в калькулятор, вошедшего — в Портфели
-    // (там живёт ребалансировка).
-    window.hcCtaGo = function () {
-        var authed = !!(window.supa && window.supa.isAuthed());
-        if (typeof window.switchTab === 'function') window.switchTab(authed ? 'portfolios' : 'calc');
-    };
-    // Совместимость со старым API модалки: «открыть» = переключить режим
-    // и подвести взгляд к колонне (recovery-ссылка из письма зовёт именно это).
-    window.hsOpenAuth = function (mode) {
-        updateAuthView();
-        window.hgOpenForm(mode || 'register');
-    };
-    window.hsCloseAuth = function () { window.hgCloseForm(); };
 
-    // ---- Переключение «Регистрация / Вход / Новый пароль» ----
-    window.homeAuthMode = function (mode) {
-        if (mode !== 'register' && mode !== 'login' && mode !== 'recovery') return;
-        if (mode === authMode) return;
-        authMode = mode;
-        haptic('medium');
-
-        var isReg = mode === 'register';
-        var isRec = mode === 'recovery';
-
-        var tabReg = el('hsTabRegister');
-        var tabLogin = el('hsTabLogin');
-        if (tabReg) tabReg.classList.toggle('active', isReg);
-        if (tabLogin) tabLogin.classList.toggle('active', mode === 'login');
-
-        // До входа мы не знаем, кто перед нами: приветствие по имени звучит
-        // ТОЛЬКО после входа (в манифесте сцены), форма называется честно.
-        var title = el('hsAuthTitle');
-        if (title) title.textContent = isRec ? 'Новый пароль' : (isReg ? 'Создайте аккаунт' : 'Вход в кабинет');
-        var sub = el('hsAuthSub');
-        if (sub) {
-            sub.textContent = isRec ? 'Придумайте пароль, которым будете входить'
-                : (isReg ? 'Личный кабинет инвестора Madame Solomi\'na'
-                         : 'Портфели и настройки ждут внутри');
-        }
-
-        var nameField = el('hsNameField');
-        if (nameField) nameField.classList.toggle('hidden', !isReg);
-        var emailField = el('hsEmailField');
-        if (emailField) emailField.classList.toggle('hidden', isRec);
-
-        var hint = el('hsPassHint');
-        if (hint) hint.style.display = isReg ? '' : 'none';
-
-        // «Забыли пароль?» — только в режиме входа и только с подключённым облаком
-        var forgot = el('hsForgot');
-        if (forgot) forgot.style.display = (mode === 'login' && cloudOn()) ? '' : 'none';
-
-        var label = el('hsSubmitLabel');
-        if (label) label.textContent = isRec ? 'Сохранить пароль' : (isReg ? 'Создать аккаунт' : 'Войти');
-
-        var foot = el('hsFoot');
-        if (foot) {
-            if (isRec) {
-                foot.innerHTML = 'Вспомнили старый? <a class="hr-link" onclick="homeAuthMode(\'login\')">Войти</a>';
-            } else if (isReg) {
-                foot.innerHTML = 'Уже есть аккаунт? <a class="hr-link" onclick="homeAuthMode(\'login\')">Войти</a>';
-            } else {
-                foot.innerHTML = 'Нет аккаунта? <a class="hr-link" onclick="homeAuthMode(\'register\')">Создать</a>';
-            }
-        }
-
-        // Сбрасываем сообщение и «выполненное» состояние кнопки при смене режима.
-        clearNote();
-        var btn = el('hsSubmit');
-        if (btn) { btn.classList.remove('is-done'); btn.disabled = false; }
-
-        var form = el('homeRegForm');
-        if (form && form.password) {
-            form.password.setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
-            form.password.setAttribute('placeholder', mode === 'login' ? 'Ваш пароль' : 'Придумайте пароль');
-            if (isRec) form.password.value = '';
-        }
-
-        // recovery показывает форму даже при активной сессии — и наоборот
-        updateAuthView();
-    };
-
-    // ---- Показ/скрытие пароля ----
-    window.hsTogglePass = function (btn) {
-        var wrap = btn && btn.closest('.hr-inputwrap');
-        var input = wrap && wrap.querySelector('.hr-input');
-        if (!input) return;
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
-    };
-
-    // ---- Успех: галочка на кнопке и переход в приложение ----
-    // Куда вести после успеха. «Раздел при запуске» из настроек кабинета
-    // (profile_settings_v1) уважается всегда. Если он не задан:
-    //   · вход (email/Telegram/новый пароль) — ОСТАЁМСЯ на Главной: манифест
-    //     уже перерисован в «С возвращением, Имя» (updateAuthView), прыжок
-    //     на «Расчёт» и мерцания были главным раздражителем;
-    //   · регистрация нового аккаунта — прежний дефолт «Расчёт» (онбординг).
-    function landingTab(isNewUser) {
-        var startTab = '';
-        try {
-            var s = JSON.parse(localStorage.getItem('profile_settings_v1') || '{}');
-            if (s && typeof s.startTab === 'string') startTab = s.startTab;
-        } catch (e) {}
-        if (startTab && startTab !== 'home') return startTab;
-        return isNewUser ? 'calc' : 'home';
+    // =============================================
+    // ЧТО НА ЭКРАНЕ: гость, вошедший, новый
+    // =============================================
+    function fresh() { try { return !!sessionStorage.getItem(FRESH); } catch (e) { return false; } }
+    function setFresh(on) {
+        try { if (on) sessionStorage.setItem(FRESH, '1'); else sessionStorage.removeItem(FRESH); } catch (e) {}
     }
+    function who() {
+        if (!authed() || mode === 'recovery') return 'guest';
+        return fresh() ? 'new' : 'user';
+    }
+    function fullName() { return ((window.supa.profile && window.supa.profile.name) || '').trim(); }
+    function firstName() { return fullName().split(/\s+/)[0].slice(0, 14); }
 
-    function successAndGo(msg, isNewUser) {
-        var btn = el('hsSubmit');
-        if (btn) { btn.classList.add('is-done'); btn.disabled = false; el('hsSubmitLabel').textContent = 'Готово ✓'; }
-        haptic('success');
-        toast(msg);
-        var dest = landingTab(isNewUser);
-        // Остаёмся на Главной — карточку формы закрываем, чтобы человек увидел
-        // перерисованный манифест «С возвращением» и свою сцену, а не форму.
-        if (dest === 'home') setTimeout(function () { window.hgCloseForm(); }, 420);
-
-        // При облачном входе cloud-sync сам делает один мягкий reload, подтянув данные.
-        // Ставим целевой путь заранее — после reload route-hash откроет нужную вкладку
-        // синхронно, до первого пейнта (бесшовно, без промежуточной Главной).
-        if (cloudOn()) {
-            if (dest !== 'home') {
-                try { history.replaceState({ tab: dest }, '', '/' + dest); } catch (e) {}
-                // Фолбэк, если reload не случился (данные не изменились / 30-сек. гард).
-                setTimeout(function () {
-                    if (typeof window.switchTab === 'function' &&
-                        typeof currentTab !== 'undefined' && currentTab !== dest) {
-                        window.switchTab(dest);
-                    }
-                }, 1600);
-            }
-            // dest === 'home': никуда не уходим — пользователь уже видит приветствие
+    // Первая отрисовка — молча, а НАСТОЯЩАЯ смена состояния — коротко через
+    // ноль (.hl-swap): анимируем событие, а не каждую перерисовку.
+    // В фоновой вкладке кадры не приходят и таймеры придушены: анимация не
+    // доиграла бы и оставила пустой экран, поэтому там меняем сразу.
+    var swapT = null;
+    function held() { return document.documentElement.classList.contains('boot-authed'); }
+    function swap(fn) {
+        clearTimeout(swapT);
+        if (document.hidden || calm || held()) { fn(); root.classList.remove('hl-swap'); return; }
+        root.classList.add('hl-swap');
+        swapT = setTimeout(function () { fn(); root.classList.remove('hl-swap'); }, 200);
+    }
+    function updateView(silent) {
+        var next = who(), rec = mode === 'recovery';
+        if (next === shown && rec === shownRec) {
+            if (next === 'user') cap.refresh();
+            renderAva();
             return;
         }
-
-        if (dest !== 'home') {
-            setTimeout(function () {
-                if (typeof window.switchTab === 'function') window.switchTab(dest);
-            }, 900);
-        }
+        var first = shown === null;
+        shown = next;
+        shownRec = rec;
+        if (first || silent) render(next); else swap(function () { render(next); });
     }
+
+    function setTitle(text, money) {
+        var t = el('hlTitle');
+        t.textContent = text;
+        // сумма прячется тумблером «Скрывать суммы» (js/sums-privacy.js)
+        if (money) t.setAttribute('data-money', '');
+        else { t.removeAttribute('data-money'); t.classList.remove('sum-mask'); }
+    }
+    function renderAva() {
+        var a = el('hlAva'), on = authed();
+        a.hidden = !on;
+        if (!on) return;
+        var id = window.pmIdentity ? window.pmIdentity() : {};
+        var name = fullName();
+        a.style.backgroundImage = id.photo ? 'url("' + String(id.photo).replace(/["\\\n]/g, encodeURIComponent) + '")' : '';
+        a.textContent = id.photo ? '' : (Array.from(name || id.ini || 'М')[0] || 'М').toUpperCase();
+        a.setAttribute('aria-label', name ? 'Личный кабинет: ' + name : 'Личный кабинет');
+    }
+    function render(state) {
+        var guest = state === 'guest', rec = mode === 'recovery';
+        if (!guest && mode !== 'all') setMode('all', true);     // форма уходит вместе со сменой экрана
+        busy(false);                                            // и вместе с ней ожидание ответа
+        el('hlAuth').hidden = !guest;
+        el('hlDo').hidden = guest;
+        el('hlTgLink').hidden = !guest || rec;
+        renderAva();
+        if (guest) {
+            if (rec) {
+                setTitle('Новый пароль');
+                el('hlLead').textContent = 'Придумайте пароль, которым будете входить.';
+            } else {
+                setTitle('');
+                el('hlTitle').innerHTML = GUEST.title;
+                el('hlLead').innerHTML = GUEST.lead;
+            }
+            cap.stop();
+        } else if (state === 'new') {
+            setTitle(firstName() ? 'Готово, ' + firstName() : 'Готово');
+            el('hlLead').textContent = 'Аккаунт создан. Теперь можно собрать первый портфель.';
+            setMain('calc');
+        } else {
+            greet();
+            cap.start();
+        }
+        if (window.hlSceneTouch) window.hlSceneTouch();
+    }
+
+    var mainTab = 'portfolios';
+    function setMain(tab) {
+        mainTab = tab;
+        el('hlMain').textContent = tab === 'calc' ? 'Собрать портфель' : 'Открыть портфели';
+    }
+    window.hlGoMain = function () { window.switchTab(mainTab); };
+
+    // Личный кабинет — та же панель, что под аватаром остальных разделов.
+    // Клик мимо закрывает её ещё на pointerdown, поэтому «была ли открыта»
+    // запоминаем до этого: иначе повторный клик открывал бы её заново.
+    var hubWasOpen = false;
+    el('hlAva').addEventListener('pointerdown', function () {
+        var hub = el('profileHub');
+        hubWasOpen = !!(hub && hub.classList.contains('open'));
+    });
+    window.hlOpenHub = function () {
+        if (!hubWasOpen && window.pmOpenHub) window.pmOpenHub();
+        hubWasOpen = false;
+    };
+
+    // Приветствие, пока сумма не посчитана или считать нечего
+    function greet() {
+        var n = firstName();
+        setTitle(n ? 'Здравствуйте, ' + n : 'Здравствуйте');
+        var has = cap.count() !== 0;
+        el('hlLead').textContent = has ? 'Считаем портфели по свежим ценам.'
+            : 'Соберите первый портфель: подберём бумаги под вашу сумму по ценам Мосбиржи.';
+        setMain(has ? 'portfolios' : 'calc');
+    }
+
+    // ---------- сумма портфелей ----------
+    // Считает модуль «Портфелей» (window.PF): те же calcPf и dayDelta, что на
+    // самой вкладке, своей арифметики здесь нет. Модуль ленивый, поднимаем его
+    // в простое. Числа показываем только по реально пришедшим ценам: до них
+    // calcPf отдаёт цену ПОКУПКИ, и это была бы неправда.
+    var cap = (function () {
+        var timer = null, anim = 0, onScreen = false, wait = null;
+
+        function count() {                  // null — ещё не знаем
+            if (window.PF && window.PF.store) return window.PF.store.items.length;
+            try {
+                var o = JSON.parse(localStorage.getItem('portfolios_v1'));
+                return o && Array.isArray(o.items) ? o.items.length : 0;
+            } catch (e) { return null; }
+        }
+        function model() {
+            var PF = window.PF;
+            if (!PF || !PF.calcPf || !PF.quotesOkTs) return null;
+            var total = 0, day = 0, known = false, own = {};
+            PF.store.items.forEach(function (p) {
+                var v = PF.calcPf(p).value, d = PF.dayDelta(p, v);
+                total += v;
+                if (d != null) { day += d; known = true; }
+                (p.holdings || []).forEach(function (h) { if (h.ticker) own[h.ticker] = 1; });
+            });
+            return total > 0 ? { total: Math.round(total), day: known ? Math.round(day) : null, own: own, n: PF.store.items.length } : null;
+        }
+        function rub(n) { return Math.round(n).toLocaleString('ru-RU') + NB + '₽'; }
+
+        function lead(m) {
+            var n = firstName(), many = m.n > 1, box = el('hlLead'), tx, sum = '';
+            if (m.day == null) tx = many ? 'столько сейчас стоят ваши портфели' : 'столько сейчас стоит ваш портфель';
+            else if (!m.day) tx = 'за' + NB + 'сегодня стоимость ' + (many ? 'портфелей' : 'портфеля') + ' не' + NB + 'изменилась';
+            else {
+                tx = 'за' + NB + 'сегодня ' + (many ? 'портфели ' : 'портфель ') +
+                    (m.day > 0 ? (many ? 'выросли' : 'вырос') : (many ? 'снизились' : 'снизился')) + ' на' + NB;
+                sum = rub(Math.abs(m.day));
+            }
+            box.textContent = n ? n + ', ' + tx : tx.charAt(0).toUpperCase() + tx.slice(1);
+            if (sum) {
+                var b = document.createElement('b');
+                b.setAttribute('data-money', '');
+                b.textContent = sum;
+                box.appendChild(b);
+            }
+            box.appendChild(document.createTextNode('.'));
+        }
+        // Один раз сумма набегает от нуля, дальше просто обновляется
+        function rise(total) {
+            cancelAnimationFrame(anim);
+            if (calm || document.hidden) { setTitle(rub(total), true); return; }
+            var t0 = performance.now();
+            (function step() {
+                if (shown !== 'user') return;
+                var k = Math.min(1, Math.max(0, (performance.now() - t0) / 1100));
+                setTitle(rub(total * (1 - Math.pow(1 - k, 4))), true);
+                if (k < 1) anim = requestAnimationFrame(step);
+            })();
+        }
+        function paint() {
+            if (shown !== 'user') return;
+            var m = model();
+            if (!m) return;
+            clearInterval(wait); wait = null;
+            if (window.hlSceneOwn) window.hlSceneOwn(m.own);
+            if (onScreen) { cancelAnimationFrame(anim); setTitle(rub(m.total), true); lead(m); return; }
+            onScreen = true;
+            var put = function () {
+                if (shown !== 'user') return;
+                setMain('portfolios'); lead(m); rise(m.total);
+                if (window.hlSceneTouch) window.hlSceneTouch();
+            };
+            var hidden = held();
+            swap(put);
+            if (hidden) reveal();
+        }
+        function active() { return el('panel-home').classList.contains('active') && !document.hidden; }
+        function refresh() {
+            if (shown !== 'user' || !active() || !window.PF || !window.PF.ensureQuotes) return;
+            if (!count()) {                 // портфели удалили, пока Главная была закрыта
+                if (onScreen) { onScreen = false; greet(); if (window.hlSceneOwn) window.hlSceneOwn(null); }
+                return;
+            }
+            window.PF.ensureQuotes();
+            paint();
+        }
+        function start() {
+            onScreen = false;
+            clearInterval(timer);
+            timer = setInterval(refresh, 60000);
+            if (count() === 0) { reveal(); return; }
+            var go = function () {
+                if (shown !== 'user' || typeof window.ensurePortfoliosJs !== 'function') return;
+                window.ensurePortfoliosJs(function () {
+                    if (shown !== 'user') return;
+                    if (!count()) { greet(); reveal(); return; }
+                    window.PF.ensureQuotes();
+                    var tries = 0;
+                    clearInterval(wait);
+                    wait = setInterval(function () {
+                        if (++tries <= 40) { paint(); return; }
+                        clearInterval(wait);
+                        if (shown === 'user' && !onScreen) el('hlLead').textContent =
+                            'Биржа пока не ответила. Портфели можно открыть и без свежих цен.';
+                    }, 250);
+                    paint();
+                });
+            };
+            if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
+        }
+        function stop() {
+            clearInterval(timer); clearInterval(wait); cancelAnimationFrame(anim);
+            timer = wait = null; onScreen = false;
+            if (window.hlSceneOwn) window.hlSceneOwn(null);
+        }
+        return { start: start, stop: stop, refresh: refresh, count: count };
+    })();
+
+    // ---------- занавес середины ----------
+    // Инлайн в <head> ставит html.boot-authed, если в браузере лежит сессия или
+    // человек возвращается от Яндекса/Google: форма гостя не должна мелькать.
+    // Снимаем, как только есть что показать, и в любом случае по таймеру.
+    var holdT = setTimeout(reveal, 5000);
+    function reveal() {
+        clearTimeout(holdT);
+        var c = document.documentElement.classList;
+        if (!held()) return;
+        c.remove('boot-authed');
+        if (calm) return;
+        root.classList.add('hl-swap');
+        // таймер, а не кадр: в фоновой вкладке кадр не придёт
+        setTimeout(function () { root.classList.remove('hl-swap'); }, 30);
+    }
+    setTimeout(function () { root.classList.remove('hl-in'); }, 2200);
+
+    // =============================================
+    // ДЕЙСТВИЯ
+    // =============================================
+    // Куда вести после успеха: «Раздел при запуске» из кабинета, если задан;
+    // иначе остаёмся здесь, экран сам показывает сумму или «Готово, Имя».
+    function landingTab() {
+        try {
+            var s = JSON.parse(localStorage.getItem('profile_settings_v1') || '{}');
+            if (s && typeof s.startTab === 'string' && s.startTab) return s.startTab;
+        } catch (e) {}
+        return 'home';
+    }
+    function successAndGo(msg, isNew) {
+        haptic('success');
+        var dest = isNew ? 'home' : landingTab();
+        setFresh(isNew && cloudOn());
+        if (mode === 'recovery') mode = 'login';    // пароль сохранён, экран можно менять
+        if (dest === 'home') {
+            if (!cloudOn()) { setMode('all', true); toast(msg); return; }
+            // Сессию и профиль supabase-client отдаёт чуть позже («signin»), экран
+            // сменится тогда. До этого форма стоит занятой, а не мелькает заново.
+            if (authed()) updateView();
+            else {
+                busy(true);
+                setTimeout(function () { if (!authed()) setMode('all', true); }, 6000);
+            }
+            var t = el('hlTitle');
+            t.tabIndex = -1;
+            t.focus({ preventScroll: true });
+            return;
+        }
+        toast(msg);
+        // При облачном входе cloud-sync сам делает один мягкий reload, подтянув
+        // данные. Целевой путь ставим заранее: route-hash откроет вкладку сразу.
+        if (cloudOn()) { try { history.replaceState({ tab: dest }, '', '/' + dest); } catch (e) {} }
+        // Фолбэк, если reload не случился (данные не изменились / 30-сек. гард)
+        setTimeout(function () {
+            if (typeof window.switchTab === 'function' &&
+                typeof currentTab !== 'undefined' && currentTab !== dest) window.switchTab(dest);
+        }, cloudOn() ? 1600 : 900);
+    }
+
+    // ---- Яндекс ID и Google: уходим на их страницу и возвращаемся ----
+    window.homeOAuth = function (via) {
+        haptic('medium');
+        note('');
+        if (!cloudOn()) { note('Вход через Яндекс и Google заработает, когда подключат облако.'); return; }
+        busy(true);
+        var go = via === 'google' ? window.supa.signInWithGoogle : window.supa.signInWithYandex;
+        go().then(function (r) {
+            if (r.ok) return;           // страница уже уходит, кнопки остаются погашенными
+            busy(false);
+            note(r.error);
+        });
+    };
 
     // ---- Отправка формы ----
     window.homeRegisterSubmit = function (event) {
         if (event) event.preventDefault();
-        var form = el('homeRegForm');
-        if (!form) return false;
+        var reg = mode === 'register', rec = mode === 'recovery';
+        var name = el('hlName').value.trim(), email = el('hlMail').value.trim(), pass = el('hlPass').value;
 
-        var isReg = authMode === 'register';
-        var isRec = authMode === 'recovery';
-        var name = (form.name.value || '').trim();
-        var email = (form.email.value || '').trim();
-        var pass = form.password.value || '';
-
-        clearNote();
-        if (isReg && name.length < 2) { note('Введите имя'); return false; }
-        if (!isRec && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { note('Введите корректный email'); return false; }
-        if (pass.length < 6) { note('Пароль — минимум 6 символов'); return false; }
-
-        // ===== Облако подключено — настоящая авторизация =====
-        if (cloudOn()) {
-            if (isRec) {
-                setBusy(true, 'Сохраняем…');
-                window.supa.updatePassword(pass).then(function (r) {
-                    setBusy(false, 'Сохранить пароль');
-                    if (!r.ok) { note(r.error); return; }
-                    successAndGo('Пароль обновлён — вы вошли в аккаунт');
-                });
-            } else if (isReg) {
-                setBusy(true, 'Создаём аккаунт…');
-                window.supa.signUp(name, email, pass).then(function (r) {
-                    setBusy(false, 'Создать аккаунт');
-                    if (!r.ok) { note(r.error); return; }
-                    if (r.needConfirm) {
-                        haptic('success');
-                        // переключаем на «Вход» (homeAuthMode чистит сообщение — пишем после)
-                        window.homeAuthMode('login');
-                        note('Почти готово! Мы отправили письмо на ' + email + ' — подтвердите почту и войдите.', true);
-                    } else {
-                        successAndGo('Аккаунт создан, ' + name + '!', true);
-                    }
-                });
-            } else {
-                setBusy(true, 'Входим…');
-                window.supa.signIn(email, pass).then(function (r) {
-                    setBusy(false, 'Войти');
-                    if (!r.ok) { note(r.error); return; }
-                    successAndGo('Вход выполнен');
-                });
-            }
+        note('');
+        var bad = [
+            reg && mark('Name', name.length < 2 ? 'напишите имя' : ''),
+            !rec && mark('Mail', mailOk(email) ? '' : 'вида name@mail.ru'),
+            mark('Pass', pass.length < 6 ? 'короче 6 символов' : '')
+        ];
+        if (bad.some(Boolean)) {
+            root.querySelector('.hl-f.is-bad:not([hidden]) input').focus();
             return false;
         }
 
         // ===== Демо-режим (ключи Supabase не заданы) =====
-        try {
-            var saved = {};
-            if (!isReg) {
-                try { saved = JSON.parse(localStorage.getItem('home_profile_v1')) || {}; } catch (e) { saved = {}; }
-            }
-            localStorage.setItem('home_profile_v1', JSON.stringify({
-                name: isReg ? name : (saved.name || null),
-                email: email,
-                createdAt: saved.createdAt || Date.now()
-            }));
-        } catch (e) { /* приватный режим — не критично */ }
+        if (!cloudOn()) {
+            try {
+                var saved = {};
+                if (!reg) { try { saved = JSON.parse(localStorage.getItem('home_profile_v1')) || {}; } catch (e) {} }
+                localStorage.setItem('home_profile_v1', JSON.stringify({
+                    name: reg ? name : (saved.name || null), email: email, createdAt: saved.createdAt || Date.now()
+                }));
+            } catch (e) { /* приватный режим — не критично */ }
+            successAndGo(reg ? 'Аккаунт создан, ' + name : 'Вход выполнен', reg);
+            return false;
+        }
 
-        successAndGo(isReg ? ('Аккаунт создан, ' + name + '!') : 'Вход выполнен', isReg);
+        busy(true);
+        var job = rec ? window.supa.updatePassword(pass)
+            : reg ? window.supa.signUp(name, email, pass)
+            : window.supa.signIn(email, pass);
+        job.then(function (r) {
+            busy(false);
+            if (!r.ok) { note(r.error); return; }
+            if (reg && r.needConfirm) {
+                haptic('success');
+                setMode('login');
+                note('Мы отправили письмо на ' + email + '. Подтвердите почту и войдите.', true);
+                return;
+            }
+            successAndGo(rec ? 'Пароль обновлён' : reg ? 'Аккаунт создан' : 'Вход выполнен', reg);
+        });
         return false;
     };
 
     // ---- «Забыли пароль?» ----
     window.homeForgotPassword = function () {
         if (!cloudOn()) return;
-        var form = el('homeRegForm');
-        var email = form ? (form.email.value || '').trim() : '';
-        clearNote();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            note('Введите email в поле выше — и мы пришлём ссылку для сброса');
-            return;
-        }
+        var email = el('hlMail').value.trim();
+        note('');
+        if (mark('Mail', mailOk(email) ? '' : 'укажите почту')) { el('hlMail').focus(); return; }
         window.supa.resetPassword(email).then(function (r) {
             if (!r.ok) { note(r.error); return; }
             haptic('success');
-            note('Ссылка для сброса пароля отправлена на ' + email, true);
+            note('Ссылка для нового пароля отправлена на ' + email + '.', true);
         });
     };
 
     // ---- Вход через Telegram ----
+    // Тихая ссылка внизу: есть аккаунты, у которых другого входа нет. Внутри
+    // самого Telegram (initData) это главная кнопка, см. класс .is-tg.
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.initData) root.classList.add('is-tg');
+
     window.homeTelegramLogin = function () {
         haptic('medium');
-        var tg = window.Telegram && window.Telegram.WebApp;
         var waUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
 
         // ===== Облако подключено — настоящий вход =====
         // (попап/initData захватывает и проверяет window.supa.signInWithTelegram —
         // проверка подписи на сервере, см. worker/index.js)
         if (cloudOn()) {
-            toast('Входим через Telegram…');
+            note('Подтвердите вход в окне Telegram.', true);
             window.supa.signInWithTelegram().then(function (r) {
-                if (!r.ok) { toast(r.error, true); return; }
+                note('');
+                if (!r.ok) { note(r.error); return; }
                 successAndGo('Вход выполнен через Telegram');
             });
             return;
@@ -470,7 +510,6 @@
 
         // ===== Демо-режим (ключи Supabase не заданы) =====
         if (waUser) {
-            // Приложение открыто внутри Telegram — пользователь уже авторизован.
             try {
                 localStorage.setItem('home_profile_v1', JSON.stringify({
                     name: [waUser.first_name, waUser.last_name].filter(Boolean).join(' '),
@@ -479,120 +518,103 @@
                     createdAt: Date.now()
                 }));
             } catch (e) { /* no-op */ }
-            haptic('success');
-            toast('Вход выполнен через Telegram');
-            var demoDest = landingTab();
-            if (demoDest !== 'home' && typeof window.switchTab === 'function') {
-                setTimeout(function () { window.switchTab(demoDest); }, 600);
-            }
+            successAndGo('Вход выполнен через Telegram');
             return;
         }
-
         // Открыто в обычном браузере: ведём в Telegram-бот для авторизации.
         var bot = window.TELEGRAM_BOT_USERNAME;
-        if (bot) {
-            var link = 'https://t.me/' + bot;
-            if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(link);
-            else window.open(link, '_blank', 'noopener');
-            return;
-        }
-
-        toast('Откройте приложение через Telegram, чтобы войти', true);
+        if (!bot) { note('Откройте приложение через Telegram, чтобы войти.'); return; }
+        var link = 'https://t.me/' + bot;
+        if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(link);
+        else window.open(link, '_blank', 'noopener');
     };
 
-    // ---- Реакция на состояние облака ----
-    function renderCloudState(kind) {
-        // Пришли по ссылке «сброс пароля» из письма
-        if (kind === 'recovery') {
-            if (typeof window.switchTab === 'function') window.switchTab('home');
-            window.hsOpenAuth('recovery');
-            toast('Придумайте новый пароль');
+    // =============================================
+    // СОСТОЯНИЕ ОБЛАКА И ВОЗВРАТ ОТ ЯНДЕКСА / GOOGLE
+    // =============================================
+    // Пока меняем ответ Яндекса на сессию, 'init' приходит без неё — форму
+    // гостя в эту щель не показываем
+    var returning = /[?&]login=yandex/.test(location.search);
+
+    // Обработчики DOMContentLoaded («Раздел при запуске», route-hash) должны
+    // отработать раньше нас, иначе уведут с сообщения об ошибке
+    var ready = false;
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { ready = true; }, 0); }, { once: true });
+    function afterReady(fn) {
+        if (ready) { fn(); return; }
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(fn, 0); }, { once: true });
+    }
+    function goHomeTab() {
+        if (typeof window.switchTab === 'function' &&
+            typeof currentTab !== 'undefined' && currentTab !== 'home') window.switchTab('home');
+    }
+    if (window.supa) window.supa.onChange(function (kind) {
+        if (kind === 'recovery') {              // ссылка «сброс пароля» из письма
+            goHomeTab();
+            setMode('recovery', true);
+            updateView(true);
+            reveal();
+            el('hlPass').focus({ preventScroll: true });    // после reveal: скрытое поле фокус не берёт
             return;
         }
-        // Колонна: гостю — форма, вошедшему — приветствие «В кабинет».
-        // 'init' — не смена состояния, а первое знакомство с ним при загрузке
-        // страницы: ставим молча (см. updateAuthView)
-        updateAuthView({ silent: kind === 'init' });
-        var authed = !!(window.supa && window.supa.isAuthed());
-        // Если форма всё же видна при активной сессии (recovery) — подпись честная
-        var foot = el('hsFoot');
-        if (foot && authed && authMode !== 'recovery') {
-            var email = (window.supa.profile && window.supa.profile.email) ||
-                        (window.supa.session.user && window.supa.session.user.email) || '';
-            foot.innerHTML = 'Вы вошли как <b>' + String(email).replace(/[<>&]/g, '') + '</b> · ' +
-                '<a class="hr-link" onclick="switchTab(\'portfolios\')">К портфелям</a>';
-        }
-        // Показ «Забыли пароль?» при уже выбранном режиме входа
-        var forgot = el('hsForgot');
-        if (forgot) forgot.style.display = (authMode === 'login' && cloudOn()) ? '' : 'none';
-    }
+        if (!authed()) setFresh(false);
+        // 'init' — не смена состояния, а первое знакомство с ним: ставим молча
+        updateView(kind === 'init');
+        if (shown !== 'user' && !(returning && !authed())) reveal();
+        if (shown === 'user') setTimeout(function () {
+            // цены не успели — показываем приветствие, сумма сменит его сама
+            if (shown === 'user') reveal();
+        }, 1600);
+    });
 
-    if (window.supa) window.supa.onChange(renderCloudState);
-})();
-
-// =============================================
-// HOME COVER — живой пульс IMOEX в пилюле у CTA
-// =============================================
-// Дневное изменение индекса + время обновления из MOEX ISS
-// (колонка именно LASTCHANGEPRC — LASTTOCLOSEPRC не существует).
-(function () {
-    'use strict';
-
-    // Тот же путь ISS, что и на «Рынке». URL строим через общий прокси
-    // (window.moexUrl из core.js) — как остальные вкладки; прямой iss.moex.com
-    // оставлен фолбэком, если core.js почему-то не отдал moexUrl.
-    var IMOEX_PATH = '/iss/engines/stock/markets/index/securities.json' +
-        '?iss.meta=off&securities=IMOEX&iss.only=marketdata' +
-        '&marketdata.columns=SECID,CURRENTVALUE,LASTCHANGEPRC,UPDATETIME';
-    function imoexUrl() {
-        return (typeof window.moexUrl === 'function')
-            ? window.moexUrl(IMOEX_PATH)
-            : 'https://iss.moex.com' + IMOEX_PATH;
-    }
-
-    function loadImoex() {
-        var elV = document.getElementById('hcStatImoex');
-        if (!elV) return;
-        fetch(imoexUrl())
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                var md = j && j.marketdata;
-                if (!md || !md.data || !md.data.length) return;
-                var row = md.data[0];
-                // Само значение индекса — сердце «Обсерватории» (центр сцены)
-                var cur = row[md.columns.indexOf('CURRENTVALUE')];
-                var core = document.getElementById('hgCoreVal');
-                if (core && cur != null && !isNaN(cur)) {
-                    core.textContent = Number(cur).toLocaleString('ru-RU', {
-                        minimumFractionDigits: 2, maximumFractionDigits: 2
-                    });
+    if (cloudOn()) {
+        window.supa.finishOAuth().then(function (r) {
+            returning = false;
+            if (!r) return;
+            afterReady(function () {
+                if (r.ok) { successAndGo('Вход выполнен', r.isNew); return; }
+                goHomeTab();
+                if (r.link) {
+                    el('hlMail').value = r.email;
+                    setMode('login', true);
+                    window.supa.awaitYandexLink(r.email);
+                    note('Аккаунт с этой почтой уже есть. Введите пароль один раз, дальше хватит кнопки Яндекса.', true);
+                } else {
+                    setMode('all', true);
+                    note(r.error);
                 }
-                var v = row[md.columns.indexOf('LASTCHANGEPRC')];
-                if (v == null || isNaN(v)) return;
-                var sign = v > 0 ? '+' : (v < 0 ? '−' : '');
-                elV.textContent = sign + Math.abs(v).toFixed(2).replace('.', ',') + '%';
-                elV.classList.toggle('pos', v > 0);
-                elV.classList.toggle('neg', v < 0);
-                var upd = row[md.columns.indexOf('UPDATETIME')];
-                var updEl = document.getElementById('hgLiveUpd');
-                if (updEl && upd) updEl.textContent = String(upd).slice(0, 5);
-            })
-            .catch(function () { /* биржа недоступна — остаётся «—» */ });
+                updateView(true);
+                reveal();
+                if (r.link) el('hlPass').focus({ preventScroll: true });
+            });
+        });
+    } else {
+        reveal();
     }
 
-    loadImoex();
-    setInterval(loadImoex, 60000);
+    // Ушли с Главной — «Готово, Имя» своё отработало
+    (function hook() {
+        var prev = window.switchTab;
+        if (typeof prev !== 'function') { setTimeout(hook, 300); return; }
+        window.switchTab = function (tab) {
+            var r = prev.apply(this, arguments);
+            if (tab !== 'home' && shown === 'new') { setFresh(false); shown = null; }
+            if (tab === 'home') updateView(true);
+            return r;
+        };
+    })();
 })();
 
 // =============================================
-// HOME COVER — фоновая тепловая карта IMOEX (#hgHeatBg)
+// РЫНОК — плитки заглушек и рельеф Главной
 // =============================================
-// Декоративный слой во весь экран (фикс-обёртка #hgHeatWrap в #appShell,
-// видна только на Главной): топ бумаг индекса по весу, squarified-treemap
-// (как у большой карты на «Рынке», но без интерактива и секторов).
-// Данные — те же два эндпоинта MOEX ISS. Стили/цвета плиток — .hg-tile
-// в home-register.css (интенсивность --k).
-// Биржа недоступна → слой просто пуст, остаётся фон-градиент.
+// Веса индекса Мосбиржи и дневные изменения бумаг: те же два эндпоинта MOEX
+// ISS кормят две сцены.
+//   · .gx-heat — плитки .hg-tile под заглушками закрытых вкладок
+//     (js/tab-gates.js зовёт window.hgHeatRepaint);
+//   · #hlGl — 3D-рельеф за входом на Главной (js/home-scene.js). Только
+//     десктоп, модули грузятся лениво из #hlLazySrc.
+// Биржа недоступна или нет WebGL → на Главной стоит готовый кадр (.is-poster).
 (function () {
     'use strict';
 
@@ -600,12 +622,13 @@
     var A_URL = ISS + 'statistics/engines/stock/markets/index/analytics/IMOEX.json' +
         '?iss.meta=off&iss.only=analytics&analytics.columns=ticker,weight&limit=100';
     var M_URL = ISS + 'engines/stock/markets/shares/boards/TQBR/securities.json' +
-        '?iss.meta=off&iss.only=marketdata&marketdata.columns=SECID,LASTTOPREVPRICE';
+        '?iss.meta=off&iss.only=marketdata&marketdata.columns=SECID,LAST,LASTTOPREVPRICE';
 
     var CAP = 3;         // ±3% — полная насыщенность цвета (период «день»)
-    var MAX_TILES = 46;  // фон теперь во весь экран — плиток чуть больше
+    var MAX_TILES = 46;
     var weights = null;  // [{tk, value}] по убыванию веса (кэш на сессию)
     var changes = null;  // {TICKER: изм.% за день}
+    var prices = {};     // {TICKER: последняя цена}
 
     function jget(url) {
         // через прокси (window.issUrl из core.js): прямой ISS у части пользователей режется
@@ -656,9 +679,7 @@
         return out;
     }
 
-    // Рисует карту в произвольный контейнер. Помимо родного #hgHeatBg этим же
-    // рендером пользуются заглушки вкладок (js/tab-gates.js): их сцена — «Главная
-    // один в один», фон .gx-heat заполняется теми же живыми плитками .hg-tile.
+    // Плитки заглушек вкладок (js/tab-gates.js), стили — css/tab-gates.css
     function drawInto(box) {
         if (!box || !weights) return;
         var W = box.clientWidth, H = box.clientHeight;
@@ -682,143 +703,164 @@
         box.innerHTML = html;
     }
 
-    // ============================================================
-    // ОБСЕРВАТОРИЯ — узлы-бумаги на эллиптических орбитах (#hgOrbits)
-    // ============================================================
-    // Те же данные, что кормили карту-фон: веса (размер узла) и дневное
-    // изменение (цвет по монохромному закону — заливка растёт, контур падает).
-    // Движение делает CSS (offset-path + offset-distance), js только раскладывает.
-    // Орбиты заданы в ПРОЦЕНТАХ поля — сцена адаптивна без пересчёта на resize.
-    var RINGS = [
-        { rx: 26, ry: 20.5, dur: 90,  rev: false },
-        { rx: 36, ry: 29,   dur: 140, rev: true  },   // средняя идёт навстречу
-        { rx: 46, ry: 38,   dur: 200, rev: false }
-    ];
-    var ORB_MAX = 12;      // столько бумаг живёт на сцене
-    var ORB_CAP = 3;       // ±3% — полная насыщенность цвета
-
-    // offset-path поддерживают не все браузеры: без него узлы расставляются
-    // статически (тригонометрией) — композиция сохраняется, движения нет.
-    var CAN_ORBIT = (function () {
-        try {
-            return !!(window.CSS && CSS.supports &&
-                CSS.supports('offset-path', 'ellipse(30% 20% at 50% 50%)'));
-        } catch (e) { return false; }
-    })();
-
-    function drawOrbits() {
-        var box = document.getElementById('hgOrbits');
-        if (!box || !weights) return;
-        var list = weights.slice(0, ORB_MAX);
-        var html = '';
-        list.forEach(function (item, i) {
-            var ring = RINGS[i % RINGS.length];
-            // фаза: равномерно по своему кольцу + смещение кольца, чтобы
-            // соседние орбиты не выстраивались в линию
-            var perRing = Math.ceil(list.length / RINGS.length);
-            var slot = Math.floor(i / RINGS.length);
-            var phase = (slot / perRing) + (i % RINGS.length) * 0.11;
-            phase = phase - Math.floor(phase);
-
-            var chg = changes ? changes[item.tk] : null;
-            var c = (chg == null || isNaN(chg)) ? 0 : +chg;
-            var k = Math.min(1, Math.abs(c) / ORB_CAP);
-            var cls = c < -0.02 ? 'dn' : 'up';
-            var w = item.value || 0;
-            var fs = (10 + Math.min(w, 14) * 0.55).toFixed(1);      // 10…17.7px
-            var pad = (5 + Math.min(w, 14) * 0.35).toFixed(1);
-            var sign = c > 0 ? '+' : (c < 0 ? '−' : '');
-            var pct = sign + Math.abs(c).toFixed(2).replace('.', ',') + '%';
-
-            var pos, extra;
-            if (CAN_ORBIT) {
-                pos = 'offset-path:ellipse(' + ring.rx + '% ' + ring.ry + '% at 50% 50%);' +
-                      '--od:' + (phase * 100).toFixed(2) + '%;' +
-                      'animation-duration:' + ring.dur + 's;' +
-                      'animation-direction:' + (ring.rev ? 'reverse' : 'normal') + ';';
-                extra = ' hg-flying';
-            } else {
-                var a = phase * Math.PI * 2;
-                pos = 'left:' + (50 + ring.rx * Math.cos(a)).toFixed(2) + '%;' +
-                      'top:' + (50 + ring.ry * Math.sin(a)).toFixed(2) + '%;' +
-                      'transform:translate(-50%,-50%);';
-                extra = '';
-            }
-            html += '<button type="button" class="hg-orb ' + cls + extra + '"' +
-                ' style="' + pos + '--k:' + k.toFixed(2) + ';padding:' + pad + 'px ' + (pad * 1.9).toFixed(1) + 'px"' +
-                ' onclick="switchTab(\'market\')" title="' + item.tk + ' ' + pct + ' — открыть Рынок">' +
-                '<b style="font-size:' + fs + 'px">' + item.tk + '</b>' +
-                (w > 3.2 ? '<span style="font-size:' + (fs * 0.82).toFixed(1) + 'px">' + pct + '</span>' : '') +
-                '</button>';
-        });
-        box.innerHTML = html;
-        var meta = document.getElementById('hgBtmMeta');
-        if (meta) meta.textContent = 'топ-' + list.length + ' весов индекса';
-    }
-
-    // Все живые сцены на странице: орбиты Главной + плитки заглушек (.gx-heat)
-    function draw() {
-        drawOrbits();
-        drawInto(document.getElementById('hgHeatBg'));
-        var extra = document.querySelectorAll('.gx-heat');
-        for (var i = 0; i < extra.length; i++) drawInto(extra[i]);
+    function drawTiles() {
+        [].forEach.call(document.querySelectorAll('.gx-heat'), drawInto);
     }
     // Публичный репейнт для tab-gates.js: данные уже есть — рисуем сразу,
-    // нет — грузим (draw() случится по приходу данных).
+    // нет — грузим (плитки нарисуются по приходу данных).
     window.hgHeatRepaint = function () {
-        if (weights && changes) draw(); else load();
+        if (weights && changes) drawTiles(); else load();
     };
 
+    // ---------- рельеф Главной ----------
+    var cover = document.getElementById('hlCover');
+    var wide = matchMedia('(min-width: 1024px)');
+    var SCENE_MAX = 26;     // столько бумаг в рельефе: дальше блоки мельче подписи
+    var scene = null;       // живой рельеф (window.homeScene.start)
+    var asked = false;      // модули уже запрошены
+    var items = null, own = null, act = -1;
+
+    // Биржа отдаёт только тикеры, а на блоках читаются имена. Нет в списке
+    // (бумагу добавили в индекс позже) — на блоке останется тикер.
+    var NAMES = {
+        SBER: 'Сбербанк', SBERP: 'Сбербанк-п', LKOH: 'ЛУКОЙЛ', GAZP: 'Газпром', YDEX: 'Яндекс', T: 'Т-Технологии',
+        TATN: 'Татнефть', TATNP: 'Татнефть-п', OZON: 'Озон', GMKN: 'Норникель', NVTK: 'Новатэк', PLZL: 'Полюс',
+        ROSN: 'Роснефть', CHMF: 'Северсталь', MOEX: 'Мосбиржа', X5: 'ИКС 5', HEAD: 'Хэдхантер', NLMK: 'НЛМК',
+        VTBR: 'ВТБ', SNGS: 'Сургутнефтегаз', SNGSP: 'Сургутнефтегаз-п', RUAL: 'Русал', ALRS: 'Алроса', MAGN: 'ММК',
+        PHOR: 'ФосАгро', MTSS: 'МТС', AFLT: 'Аэрофлот', IRAO: 'Интер РАО', PIKK: 'ПИК', VKCO: 'ВК', POSI: 'Позитив',
+        SMLT: 'Самолёт', CBOM: 'МКБ', BSPB: 'БСП', TRNFP: 'Транснефть-п', RTKM: 'Ростелеком', UPRO: 'Юнипро',
+        FLOT: 'Совкомфлот', HYDR: 'РусГидро', MSNG: 'Мосэнерго', AFKS: 'Система', ENPG: 'Эн+', SVCB: 'Совкомбанк',
+        CNRU: 'Циан', LENT: 'Лента', MDMG: 'Мать и дитя', MTLR: 'Мечел', VSMO: 'ВСМПО-АВИСМА', FEES: 'Россети',
+        DOMRF: 'ДОМ.РФ', RAGR: 'Русагро', ASTR: 'Астра', UGLD: 'ЮГК', SELG: 'Селигдар', LEAS: 'Европлан'
+    };
+
+    function homeOpen() {
+        var p = document.getElementById('panel-home');
+        return !!(p && p.classList.contains('active'));
+    }
+    function buildItems() {
+        return weights.slice(0, SCENE_MAX).map(function (w) {
+            var c = changes[w.tk];
+            return { tk: w.tk, name: NAMES[w.tk] || w.tk, w: w.value, chg: c == null ? null : +c, price: +prices[w.tk] || 0 };
+        });
+    }
+    function poster() { if (cover && wide.matches && !scene) cover.classList.add('is-poster'); }
+
+    // Модули рельефа (~150 КБ gzip): не на телефоне, не в режиме экономии
+    // трафика и не раньше, чем пришли данные биржи — без них рисовать нечего.
+    function boot() {
+        if (asked || !cover || !weights || !changes || !wide.matches || !homeOpen()) return;
+        if (navigator.connection && navigator.connection.saveData) { poster(); return; }
+        asked = true;
+        var srcs = [];
+        try { srcs = JSON.parse(document.getElementById('hlLazySrc').textContent).src; } catch (e) {}
+        (function next(i) {
+            if (i >= srcs.length) { run(); return; }
+            var s = document.createElement('script');
+            s.src = srcs[i];
+            s.onload = function () { next(i + 1); };
+            s.onerror = function () { asked = false; poster(); };   // следующий заход на Главную попробует снова
+            document.head.appendChild(s);
+        })(0);
+    }
+    function run() {
+        if (!window.homeScene) { poster(); return; }
+        // подписи рисуются на холсте, шрифт должен быть готов заранее
+        var font = document.fonts && document.fonts.load
+            ? document.fonts.load('500 40px Onest', 'Сбербанк +1') : Promise.resolve();
+        Promise.race([font, new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {}).then(function () {
+            var cv = document.getElementById('hlGl');
+            items = buildItems();
+            cv.hidden = false;
+            try {
+                scene = window.homeScene.start({
+                    canvas: cv,
+                    items: items,
+                    calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                    active: function () { return wide.matches && homeOpen(); },
+                    onPick: pick,
+                    onLost: function () { scene = null; cover.classList.remove('is-gl'); poster(); }
+                });
+            } catch (e) {
+                console.warn('[home-scene] без WebGL, показываем готовый кадр:', e && e.message);
+                cv.hidden = true;
+                poster();
+                return;
+            }
+            cover.classList.add('is-gl');
+            legend();
+            if (own) scene.user(own);
+        });
+    }
+    // «Высота блока показывает изменение» — правда, только когда изменения есть:
+    // до открытия торгов биржа их не отдаёт и высота условная.
+    function legend() {
+        cover.classList.toggle('is-day', !!items && items.some(function (d) { return d.chg != null; }));
+    }
+    function pick(i, keep) {
+        act = i === act && !keep ? -1 : i;
+        if (scene) scene.pick(act);
+        var d = items[act], hs = window.homeScene;
+        document.getElementById('hlSr').textContent = !d ? '' :
+            [d.name, d.price > 0 && hs.price(d.price), d.chg != null && hs.pct(d.chg)].filter(Boolean).join(', ');
+    }
+    // Зовёт первый модуль: бумаги вошедшего приподняты, остальные тише…
+    window.hlSceneOwn = function (tickers) {
+        var was = own ? Object.keys(own).join() : '', now = tickers ? Object.keys(tickers).join() : '';
+        own = tickers;
+        if (scene && was !== now) scene.user(own);
+    };
+    // …и на экране сменились блоки: подписи пересчитывают свободное место
+    window.hlSceneTouch = function () { if (scene) scene.place(); };
+
+    // ---------- данные ----------
     function load() {
-        // Цели рендера: орбиты Главной, фоны заглушек, старый слой карты
-        if (!document.getElementById('hgOrbits') &&
-            !document.getElementById('hgHeatBg') &&
-            !document.querySelector('.gx-heat')) return;
         Promise.all([weights ? Promise.resolve(null) : jget(A_URL), jget(M_URL)])
             .then(function (res) {
                 if (res[0]) {
                     var a = res[0].analytics, ti = a.columns.indexOf('ticker'), wi = a.columns.indexOf('weight');
                     weights = a.data.map(function (r) { return { tk: r[ti], value: +r[wi] || 0 }; })
                         .sort(function (x, y) { return y.value - x.value; });
+                    if (!weights.length) weights = null;
                 }
-                var md = res[1].marketdata, si = md.columns.indexOf('SECID'), ci = md.columns.indexOf('LASTTOPREVPRICE');
+                var md = res[1].marketdata, si = md.columns.indexOf('SECID'),
+                    ci = md.columns.indexOf('LASTTOPREVPRICE'), pi = md.columns.indexOf('LAST');
                 var m = {};
-                md.data.forEach(function (r) { m[r[si]] = r[ci]; });
+                md.data.forEach(function (r) { m[r[si]] = r[ci]; prices[r[si]] = r[pi]; });
                 changes = m;
-                draw();
+                drawTiles();
+                if (scene) { scene.data(buildItems()); legend(); } else boot();
             })
-            .catch(function () { /* фон опционален — молча пропускаем */ });
+            .catch(function () { poster(); /* фон опционален */ });
     }
 
     load();
+    // Долго нет ни данных, ни рельефа — не оставляем за входом пустоту
+    setTimeout(poster, 5000);
     setInterval(function () {
         if (document.hidden) return;
-        var p = document.getElementById('panel-home');
-        var homeActive = !!(p && p.classList.contains('active'));
         // живая карта видна и на заглушках: активная закрытая вкладка
         // или полноэкранная заглушка мобильной версии
         var gateVisible = !!document.querySelector('.tab-panel.active .gx-heat, #gxMobileCover .gx-heat');
-        if (!homeActive && !gateVisible) return;
+        if (!(homeOpen() && wide.matches) && !gateVisible) return;
         load();
     }, 60000);
 
     var rsz = null;
     window.addEventListener('resize', function () {
         clearTimeout(rsz);
-        rsz = setTimeout(draw, 200);
+        rsz = setTimeout(function () { drawTiles(); boot(); }, 200);
     });
 
-    // Возврат на Главную: пока вкладка скрыта, у #hgHeatBg нулевой размер —
-    // перерисовываем после переключения (паттерн обёртки как у market-heatmap)
     (function hook() {
         var prev = window.switchTab;
         if (typeof prev !== 'function') { setTimeout(hook, 300); return; }
         window.switchTab = function (tab) {
-            // Авто-тема по вкладке (Главная тёмная, остальные светлые), пока нет
-            // явного выбора — ДО отрисовки, чтобы вкладка появлялась уже в своей теме.
+            // Авто-тема по вкладке (Главная тёмная, остальные по выбору) — ДО
+            // отрисовки, чтобы вкладка появлялась уже в своей теме.
             if (typeof window.applyAutoThemeForTab === 'function') window.applyAutoThemeForTab(tab);
             var r = prev.apply(this, arguments);
-            if (tab === 'home') setTimeout(draw, 80);
+            if (tab === 'home') { if (scene) scene.place(); else boot(); }
             return r;
         };
     })();

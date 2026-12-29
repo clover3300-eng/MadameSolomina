@@ -172,17 +172,11 @@ function rbxTopSync() {
 }
 window.rbxTopSync = rbxTopSync;
 
-// Вход и регистрация живут в карточке Главной (#homeRegister) — своей формы у
-// вкладки нет и быть не должно: пароль вводят в одном месте на весь сайт.
+// Вход и регистрация живут на Главной — своей формы у вкладки нет и быть не
+// должно: пароль вводят в одном месте на весь сайт.
 function rbxGoRegister() {
     if (window.switchTab) window.switchTab('home');
-    setTimeout(function () {
-        const card = document.getElementById('homeRegister');
-        if (!card) return;
-        card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        const inp = card.querySelector('input:not([type=hidden])');
-        if (inp) { try { inp.focus(); } catch (e) {} }
-    }, 220);
+    if (window.homeAuthMode) window.homeAuthMode('all');
 }
 // Мастер ребаланса — подвкладка «Портфелей» (ключ 'rebal', НЕ 'rebalance').
 // Модуль ленивый: switchTab поднимет цепочку, но pfxGoTab появится только после

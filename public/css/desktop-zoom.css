@@ -53,12 +53,10 @@
        и смещала герой-блок вниз. height:100% на #panel-home делает высоту
        «определённой», чтобы min-height:100% у .welcome-screen считался
        от реальной высоты #contentArea, а не от auto. */
-    /* Главная — один экран: сплит-карточка (.hs-card, css/home-register.css)
-       растягивается на высоту панели (height:100% задан в home-register.css).
-       Видимая высота #contentArea = экран минус шапка (~55px на десктопе →
-       /0.9 ≈ 62px в CSS-пикселях). */
+    /* Главная — один экран во всё окно: общая шапка на ней спрятана
+       (css/home-register.css), вычитать нечего. */
     body.tab-home #panel-home {
-        height: calc(var(--real-vh, 100vh) / 0.9 - 62px);
+        height: calc(var(--real-vh, 100vh) / 0.9);
     }
 
     /* Тест Vanguard занимает весь экран */

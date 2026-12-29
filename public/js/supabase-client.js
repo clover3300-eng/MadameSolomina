@@ -7,6 +7,8 @@
 //   · onChange(cb) — подписка на смену состояния: cb('init'|'signin'|
 //     'signout'|'profile'|'recovery');
 //   · signUp/signIn/signOut/resetPassword/updatePassword/updateProfile;
+//   · signInWithGoogle/signInWithYandex — уводят к провайдеру, finishOAuth()
+//     разбирает возвращение (один раз за загрузку, зовёт home-register.js);
 //   · logEvent(event, meta) — журнал app_events (безопасно молчит без сессии).
 // Профиль зеркалится в home_profile_v1, чтобы легаси-код (аватар,
 // приветствия) работал без правок. Синхронизация данных — cloud-sync.js.
@@ -21,6 +23,13 @@
     // Админка считает «онлайн» = last_seen_at свежее 5 минут, поэтому пингуем
     // заметно чаще этого окна (был раз в 30 минут — активные висели «оффлайн»)
     var SEEN_EVERY = 4 * 60 * 1000;          // не чаще раза в 4 минуты
+
+    // Адрес, с которым страница ОТКРЫЛАСЬ. Снимаем до createClient: библиотека
+    // сама разбирает #access_token после Google и чистит хэш, а роутер вкладок
+    // потом переписывает путь. Нужен finishOAuth() — понять, вернулся ли
+    // человек из Яндекса или Google и чем это кончилось.
+    var landed = { search: location.search, hash: location.hash };
+    var OAUTH_FLAG = 'oauth_via_v1';         // sessionStorage: ушли к провайдеру
 
     var lib = window.supabase;               // UMD-сборка из js/vendor/
     var url = window.SUPABASE_URL || '';
@@ -60,6 +69,9 @@
         signUp: signUp,
         signIn: signIn,
         signInWithTelegram: signInWithTelegram,
+        signInWithGoogle: signInWithGoogle,
+        signInWithYandex: signInWithYandex,
+        finishOAuth: finishOAuth,
         linkTelegram: linkTelegram,
         unlinkTelegram: unlinkTelegram,
         signOut: signOut,
@@ -212,12 +224,14 @@
         });
     }
 
-    function callTelegramAuth(payload) {
+    function callTelegramAuth(payload, token) {
+        var headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = 'Bearer ' + token;
         return fetch('/api/telegram-auth', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
             body: JSON.stringify(payload)
-        }).then(function (res) { return res.json(); }, function () {
+        }).then(function (res) { return res.json(); }).catch(function () {
             return { ok: false, error: 'Нет связи с сервером' };
         });
     }
@@ -243,23 +257,151 @@
         });
     }
 
+    // ---------- Google и Яндекс ----------
+    // Оба входа — переход на страницу провайдера и обратно на «/», без попапов:
+    // их режут блокировщики и встроенные браузеры. Google умеет сам Supabase,
+    // Яндекс — наш воркер (worker/index.js, /api/yandex/*). Настройка обоих —
+    // OAUTH_SETUP.md. Возврат разбирает finishOAuth().
+    function leaveFor(via, href) {
+        try { sessionStorage.setItem(OAUTH_FLAG, via); } catch (e) {}
+        location.assign(href);
+        return { ok: true, leaving: true };
+    }
+
+    function signInWithGoogle() {
+        if (!enabled) return Promise.resolve({ ok: false, error: 'Облако не подключено' });
+        // Невключённый провайдер Supabase встречает голым JSON с ошибкой вместо
+        // страницы. Спрашиваем заранее, чтобы не уводить человека в тупик.
+        return fetch(url + '/auth/v1/settings', { headers: { apikey: key } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (cfg) {
+                if (cfg && cfg.external && !cfg.external.google) {
+                    return { ok: false, error: 'Вход через Google ещё не подключён. Войдите через почту.' };
+                }
+                return client.auth.signInWithOAuth({
+                    provider: 'google',
+                    options: { redirectTo: location.origin + '/', skipBrowserRedirect: true }
+                }).then(function (res) {
+                    if (res.error) return { ok: false, error: errRu(res.error) };
+                    return leaveFor('google', res.data.url);
+                });
+            })
+            .catch(function (e) { return { ok: false, error: errRu(e) }; });
+    }
+
+    function signInWithYandex() {
+        if (!enabled) return Promise.resolve({ ok: false, error: 'Облако не подключено' });
+        return Promise.resolve(leaveFor('yandex', '/api/yandex/start'));
+    }
+
+    var OAUTH_ERR = {
+        yandex_off: 'Вход через Яндекс ещё не подключён. Войдите через почту.',
+        yandex_denied: 'Вы не разрешили вход через Яндекс. Можно попробовать ещё раз или войти через почту.',
+        yandex_expired: 'Вход занял слишком много времени. Попробуйте ещё раз.',
+        yandex_failed: 'Яндекс не ответил как нужно. Попробуйте ещё раз или войдите через почту.'
+    };
+
+    function postYandex(step, jwt) {
+        return fetch('/api/yandex/' + step, {
+            method: 'POST',
+            headers: jwt ? { Authorization: 'Bearer ' + jwt } : {}
+        }).then(function (r) { return r.json(); })
+          .catch(function () { return { ok: false, error: 'Нет связи с сервером' }; });
+    }
+
+    // Аккаунт завёлся этим самым входом? Обе отметки ставит сервер, часы
+    // устройства ни при чём.
+    function justCreated(u) {
+        return !!u && Math.abs(Date.parse(u.last_sign_in_at) - Date.parse(u.created_at)) < 60000;
+    }
+
+    // Чем закончился поход к провайдеру. null — человек просто открыл сайт.
+    //   { ok: true, via, isNew }     — вошёл (isNew: аккаунт только что создан);
+    //   { ok: false, error }         — не вошёл, текст для показа;
+    //   { ok: false, link, email }   — Яндекс подтверждён, но аккаунт с этой
+    //                                  почтой уже есть: нужен один обычный вход.
+    function finishOAuth() {
+        if (!enabled) return Promise.resolve(null);
+        var q = new URLSearchParams(landed.search);
+        var h = new URLSearchParams(landed.hash.replace(/^#/, ''));
+        var via = '';
+        try { via = sessionStorage.getItem(OAUTH_FLAG) || ''; sessionStorage.removeItem(OAUTH_FLAG); } catch (e) {}
+
+        var ours = q.get('login') || q.get('login_error');
+        var err = h.get('error_description') || h.get('error') || q.get('error_description') || q.get('error');
+        if (ours || err) {
+            // служебный хвост в адресе не оставляем: F5 не должен повторять вход
+            try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
+        }
+        if (q.get('login_error')) {
+            return Promise.resolve({ ok: false, error: OAUTH_ERR[q.get('login_error')] || OAUTH_ERR.yandex_failed });
+        }
+        if (q.get('login') === 'yandex') {
+            return postYandex('session').then(function (d) {
+                if (d.ok && d.link) return { ok: false, link: true, email: d.email };
+                if (!d.ok) return { ok: false, error: d.error };
+                return client.auth.verifyOtp({ token_hash: d.token_hash, type: 'email' }).then(function (res) {
+                    if (res.error) return { ok: false, error: errRu(res.error) };
+                    logEvent('login', { via: 'yandex' }, res.data.user && res.data.user.id);
+                    return { ok: true, via: 'yandex', isNew: justCreated(res.data.user) };
+                });
+            });
+        }
+        if (err) {
+            if (/access_denied/i.test(h.get('error') || q.get('error') || '') && via) {
+                return Promise.resolve({ ok: false, error: 'Вход отменён. Можно попробовать ещё раз или войти через почту.' });
+            }
+            if (/expired|invalid/i.test(err)) {
+                return Promise.resolve({ ok: false, error: 'Ссылка из письма устарела. Запросите новую или войдите с паролем.' });
+            }
+            return Promise.resolve({ ok: false, error: errRu(err) });
+        }
+        if (via === 'google' && h.get('access_token')) {
+            return client.auth.getSession().then(function (res) {
+                var ses = res.data && res.data.session;
+                if (!ses) return { ok: false, error: 'Вход через Google не завершился. Попробуйте ещё раз.' };
+                logEvent('login', { via: 'google' }, ses.user.id);
+                return { ok: true, via: 'google', isNew: justCreated(ses.user) };
+            });
+        }
+        return Promise.resolve(null);
+    }
+
+    // После обычного входа дописываем связку, если её ждёт Яндекс. Заявка лежит
+    // в HttpOnly-cookie у воркера, здесь только признак, что она есть.
+    var LINK_FLAG = 'ya_link_v1';
+    function finishYandexLink(session) {
+        var want = '';
+        try { want = sessionStorage.getItem(LINK_FLAG) || ''; } catch (e) {}
+        if (!want || !session) return;
+        try { sessionStorage.removeItem(LINK_FLAG); } catch (e) {}
+        if (String(session.user.email || '').toLowerCase() !== want) return;   // вошли в другой аккаунт
+        postYandex('link', session.access_token).then(function (d) {
+            toast(d.ok ? 'Яндекс связан с аккаунтом. В следующий раз хватит одной кнопки.'
+                       : (d.error || 'Не удалось связать Яндекс с аккаунтом'), !d.ok);
+        });
+    }
+    S.awaitYandexLink = function (email) {
+        try { sessionStorage.setItem(LINK_FLAG, String(email || '').toLowerCase()); } catch (e) {}
+    };
+
     // Привязка Telegram к уже вошедшему аккаунту (email/пароль) — чтобы
-    // дальше кнопка «Войти через Telegram» заходила именно в него.
+    // дальше кнопка «Войти через Telegram» заходила именно в него. Номер
+    // записывает сервер: он проверяет и подпись Telegram, и нашу сессию.
     function linkTelegram() {
         if (!enabled || !S.session) return Promise.resolve({ ok: false, error: 'Нужно войти в аккаунт' });
         return captureTelegramIdentity().then(function (payload) {
-            payload.verifyOnly = true;
-            return callTelegramAuth(payload).then(function (data) {
+            payload.link = true;
+            // окно Telegram могло провисеть долго — берём токен заново
+            return client.auth.getSession().then(function (res) {
+                var session = res.data && res.data.session;
+                if (!session) return { ok: false, error: 'Нужно войти в аккаунт' };
+                return callTelegramAuth(payload, session.access_token);
+            }).then(function (data) {
                 if (!data || !data.ok) {
-                    return { ok: false, error: (data && data.error) || 'Не удалось подтвердить Telegram' };
+                    return { ok: false, error: (data && data.error) || 'Не удалось привязать Telegram' };
                 }
-                return client.rpc('link_telegram', {
-                    p_telegram_id: data.telegram.id,
-                    p_photo_url: data.telegram.photo_url || null
-                }).then(function (res2) {
-                    if (res2.error) return { ok: false, error: errRu(res2.error) };
-                    return loadProfile().then(function () { return { ok: true, telegram: data.telegram }; });
-                });
+                return loadProfile().then(function () { return { ok: true, telegram: data.telegram }; });
             });
         }, function (err) {
             return { ok: false, error: err.message };
@@ -388,6 +530,7 @@
                 S.session = session || null;
 
                 if (event === 'INITIAL_SESSION') {
+                    finishYandexLink(S.session);   // вернулись из Google с ожидающей связкой
                     loadProfile().then(function () {
                         S.ready = true;
                         notify('init');
@@ -397,6 +540,7 @@
                     // SIGNED_IN прилетает и при восстановлении вкладки — реагируем
                     // только на настоящий вход (сессии не было)
                     if (!hadSession) {
+                        finishYandexLink(S.session);
                         loadProfile().then(function () {
                             notify('signin');
                             if (window.supaSync) window.supaSync.onSignIn();
