@@ -3399,4 +3399,7 @@
     PF.pfwReportsHtml = pfwReportsHtml; PF.pfwSnapsHtml = pfwSnapsHtml; PF.pfwYieldHtml = pfwYieldHtml; PF.potentialOf = potentialOf;
     PF.ratesHtml = ratesHtml; PF.ratesStackHtml = ratesStackHtml; PF.renderFavNews = renderFavNews; PF.renderPosNews = renderPosNews;
     PF.pfwBrokerHtml = pfwBrokerHtml; PF.renderBrokerPos = renderBrokerPos;
+    // «Обзор» (portfolios-overview.js): своя карта и ставки на нижней панели
+    PF.rateTiles = rateTiles; PF.pfhmSquarify = pfhmSquarify;
+    PF.pfdHeatLoad = pfdHeatLoad; PF.pfdHeatData = function () { return { w: pfdHeatW, c: pfdHeatC, ts: pfdHeatTs, busy: pfdHeatLoading }; };
 })();

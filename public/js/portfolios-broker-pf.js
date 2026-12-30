@@ -97,7 +97,15 @@
         var A = window.brokerApi;
         return A.getPortfolio().then(function (pf) {
             var poss = (pf.positions || []).filter(function (p) { return A.q2n(p.quantity) > 0; });
-            return A.resolveInstruments(poss).then(function (cache) {
+            // Фьючерсы в состав карточки не идут (её капитал — бумаги), но «Состав» на
+            // «Обзоре» показывает их отдельным списком. Шорт приходит с минусом, поэтому
+            // фильтр выше его теряет — берём из полного списка позиций.
+            var fut = (pf.positions || []).filter(function (p) { return p.instrumentType === 'futures' && A.q2n(p.quantity); });
+            return A.resolveInstruments(poss.concat(fut.filter(function (p) { return poss.indexOf(p) < 0; }))).then(function (cache) {
+                var futs = fut.map(function (p) {
+                    var i = cache[p.instrumentUid || p.figi] || {};
+                    return i.ticker ? { t: i.ticker, n: i.name || i.ticker, q: A.q2n(p.quantity) } : null;
+                }).filter(Boolean);
                 var rows = [], extraN = 0, extraSum = 0, bondChecks = [];
                 poss.forEach(function (p) {
                     var type = p.instrumentType || '';
@@ -147,7 +155,7 @@
                         return a.type === b.type ? (a.ticker < b.ticker ? -1 : 1) : (a.type === 'stock' ? -1 : 1);
                     });
                     return { rows: rows, cash: Math.round(A.q2n(pf.totalAmountCurrencies) * 100) / 100,
-                        extra: extraN ? { n: extraN, sum: Math.round(extraSum) } : null };
+                        extra: extraN ? { n: extraN, sum: Math.round(extraSum) } : null, futs: futs };
                 });
             });
         });
@@ -221,6 +229,7 @@
         if (next.length !== (p.holdings || []).length) changed = true;
         p.holdings = next;
         if (Math.abs((+p.cash || 0) - snap.cash) > 0.005) { p.cash = snap.cash; changed = true; }
+        if (JSON.stringify(p.broker.futs || []) !== JSON.stringify(snap.futs || [])) { p.broker.futs = snap.futs; changed = true; }
         if (changed) {
             p.broker.ts = Date.now();
             p.broker.extra = snap.extra;
