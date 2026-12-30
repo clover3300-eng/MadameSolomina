@@ -41,7 +41,9 @@
         --sbr-am:    #7A4400;  --sbr-amb: rgba(224, 138, 16, 0.24);  --sbr-dot: #D97706;   /* янтарь — «требует действия» */
         --sbr-tip:   #1C202A;  --sbr-tipi: #FFFFFF;
         --sbr-mark:  #171B25;  --sbr-marki: #FFFFFF;
-        --sbr-pmc:   rgba(255, 255, 255, 0.5);
+        --sbr-pmc:   rgba(255, 255, 255, 0.3);  /* карточка Академии: фон, кромка, акцент */
+        --sbr-pml:   rgba(92, 80, 220, 0.2);
+        --sbr-pma:   #3A30C4;
         --sbr-pop:   #FFFFFF;
     }
     body.dark-mode {
@@ -62,6 +64,8 @@
         --sbr-tip:   #E9EDF6;  --sbr-tipi: #171B25;
         --sbr-mark:  #E9EDF6;  --sbr-marki: #171B25;
         --sbr-pmc:   rgba(233, 237, 246, 0.045);
+        --sbr-pml:   rgba(155, 166, 255, 0.24);
+        --sbr-pma:   #A9B2FF;
         --sbr-pop:   #1C2436;
     }
 
@@ -413,62 +417,45 @@
     #sbxPromo:empty, #sbxPromo.none { display: none; }
     .sbx-card {
         display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 11px;
         width: 100%;
         box-sizing: border-box;
-        padding: 14px 15px;
+        padding: 19px 20px 20px;
         border: 0;
-        border-radius: 15px;
+        border-radius: 19px;
         background: var(--sbr-pmc);
-        box-shadow: inset 0 0 0 1px var(--sbr-line);
+        box-shadow: inset 0 0 0 1px var(--sbr-pml);
         color: var(--sbr-ink);
         text-align: left;
         cursor: pointer;
         transition: background 0.16s, box-shadow 0.16s;
     }
-    #sbxPromo:hover .sbx-card { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
-    .sbx-card-b { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-    .sbx-card-t {
-        padding-right: 24px;
-        font-family: var(--font-title, Georgia, serif);
-        font-size: 18px;
-        letter-spacing: -0.01em;
-        line-height: 23px;
-        white-space: nowrap;
-    }
-    .sbx-card-s { margin-top: 2px; color: var(--sbr-mut); font-size: 13.5px; line-height: 19px; }
-    /* доля акций ушла за план; под курсором возвращается — в этом вся ребалансировка */
-    .sbx-bar { position: relative; display: flex; gap: 2px; height: 24px; margin-top: 13px; font-size: 12px; line-height: 24px; white-space: nowrap; }
-    .sbx-bar i { font-style: normal; box-sizing: border-box; }
-    .sbx-bar i:first-child {
-        flex: none;
-        width: 64%;
-        padding-left: 9px;
-        border-radius: 7px 3px 3px 7px;
-        background: var(--sbr-acc);
-        color: var(--sbr-onacc);
-        font-weight: 500;
-        transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
-    }
-    .sbx-bar i:nth-child(2) { flex: 1 1 auto; min-width: 0; padding-right: 9px; border-radius: 3px 7px 7px 3px; background: var(--sbr-accf); text-align: right; }
-    .sbx-bar u { position: absolute; left: 50%; top: -4px; width: 2px; height: 34px; margin-left: -1px; border-radius: 1px; background: var(--sbr-ink); box-shadow: 0 0 0 1.5px var(--sbr-pop); }
-    #sbxPromo:hover .sbx-bar i:first-child, .sbx-card:focus-visible .sbx-bar i:first-child { width: 50%; }
-    .sbx-plan { margin-top: 8px; color: var(--sbr-mut); font-size: 12px; line-height: 14px; text-align: center; }
-    .sbx-steps { display: flex; gap: 4px; margin: 14px 0 4px; }
-    .sbx-steps i { flex: 1; height: 7px; border-radius: 4px; background: var(--sbr-accf); }
-    .sbx-steps i.on { background: var(--sbr-acc); }
-    .sbx-go { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--sbr-acc); font-size: 14px; font-weight: 600; line-height: 19px; }
-    .sbx-go svg { transition: transform 0.2s; }
+    #sbxPromo:hover .sbx-card { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-pml), var(--sbr-sh); }
+    .sbx-cap-ic { flex: none; display: grid; place-items: center; margin-left: -2px; color: var(--sbr-pma); }
+    .sbx-card-b { min-width: 0; display: flex; flex-direction: column; }
+    .sbx-card-t { max-width: 210px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; line-height: 25px; }
+    .sbx-card-s { margin-top: 6px; color: var(--sbr-item); font-size: 16.5px; line-height: 23px; }
+    .sbx-go { display: flex; align-items: center; gap: 9px; margin-top: 10px; color: var(--sbr-pma); font-size: 16.5px; font-weight: 500; line-height: 22px; white-space: nowrap; }
+    .sbx-go svg { flex: none; transition: transform 0.2s; }
     #sbxPromo:hover .sbx-go svg { transform: translateX(3px); }
-    .sbx-x { position: absolute; right: 8px; top: 10px; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border-radius: 8px; }
-    .sbx-cap-ic, .sbx-card-t.low { display: none; }
+    /* крестик не спорит с карточкой: виден под курсором и с клавиатуры, на тач-экране — всегда */
+    .sbx-x { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border-radius: 8px; transition: opacity 0.16s; }
+    @media (hover: hover) {
+        #sbxPromo:not(:hover, :focus-within) .sbx-x { opacity: 0; }
+    }
+    .sbx-card-t.low { display: none; }
     /* места по высоте мало — одна строка с иконкой */
-    #sbxPromo.low .sbx-card { align-items: center; gap: 11px; padding: 12px 36px 12px 12px; }
-    #sbxPromo.low .sbx-cap-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sbr-accf); color: var(--sbr-acc); }
+    #sbxPromo.low .sbx-card { flex-direction: row; align-items: center; padding: 12px 36px 12px 14px; border-radius: 15px; }
+    #sbxPromo.low .sbx-cap-ic { margin: 0; }
+    #sbxPromo.low .sbx-cap-ic svg { width: 26px; height: 26px; }
     #sbxPromo.low .sbx-card-t { display: none; }
-    #sbxPromo.low .sbx-card-t.low { display: block; padding: 0; font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; line-height: 19px; }
-    #sbxPromo.low .sbx-card-s { margin: 0; line-height: 18px; }
-    #sbxPromo.low :is(.sbx-bar, .sbx-plan, .sbx-steps, .sbx-go) { display: none; }
-    #sbxPromo.low .sbx-x { top: calc(50% - 13.5px); }
+    #sbxPromo.low .sbx-card-t.low { display: block; max-width: none; font-size: 14.5px; letter-spacing: 0; line-height: 19px; white-space: nowrap; }
+    #sbxPromo.low .sbx-card-s { display: none; }
+    #sbxPromo.low .sbx-go { margin-top: 1px; font-size: 13.5px; line-height: 18px; }
+    #sbxPromo.low .sbx-go svg { width: 15px; height: 15px; }
+    #sbxPromo.low .sbx-x { top: calc(50% - 13.5px); right: 8px; }
 
     /* ---------- Подвал ---------- */
     #sbRailFoot { display: block; flex: none; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--sbr-line); }
@@ -657,7 +644,7 @@
     .search-res-badge.nav { height: 30px; background: rgba(255, 255, 255, 0.08); color: #c9d3e6; }
 
     @media (prefers-reduced-motion: reduce) {
-        #sbPanel, .sbx-card, .sbx-bar i:first-child, .sbx-go svg, #sbxTip { transition: none; }
+        #sbPanel, .sbx-card, .sbx-x, .sbx-go svg, #sbxTip { transition: none; }
     }
 }
 
