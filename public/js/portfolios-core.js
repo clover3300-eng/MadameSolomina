@@ -751,7 +751,9 @@
         (p.holdings || []).forEach(function (h) {
             var a = aggHolding(h); if (!(a.qty > 0) || !h.ticker) return;
             var bucket = h.type === 'bond' ? bonds : stocks;
-            if (!bucket[h.ticker]) bucket[h.ticker] = { t: h.ticker, qty: 0, lots: [] };
+            // история ISS отдаётся только по полному коду: по короткому 'SU26238' ответ пустой,
+            // и облигация молча выпадала из кривой доходности
+            if (!bucket[h.ticker]) bucket[h.ticker] = { t: h.type === 'bond' ? fullBondId(h.ticker) : h.ticker, qty: 0, lots: [] };
             bucket[h.ticker].qty += a.qty;
             a.lots.forEach(function (l) { var q = +l.qty || 0; if (q > 0 && l.buyDate) bucket[h.ticker].lots.push({ buyDate: l.buyDate, qty: q, buyPrice: +l.buyPrice || 0 }); });
         });
@@ -1116,6 +1118,7 @@
         PF.paintPfChartMini(pid);
         drawPfChart(pid, dq('pfcvChart-' + pid), null, dq('pfcvLeg-' + pid), pid + 'p');
         PF.pfdCapMaybeRepaint();
+        if (PF.ovwChartReady) PF.ovwChartReady();
     }
     // Есть ли в портфеле облигации. Если нет — колонки НКД показывать незачем:
     // они дают тринадцатую и десятую колонку с прочерком в каждой строке, из-за

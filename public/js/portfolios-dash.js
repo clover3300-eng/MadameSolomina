@@ -121,11 +121,16 @@
                 hm: pfdMigrHm(c),
                 hidden: c.hidden || {}, col: c.col || {}, notes: notes,
                 allocPf: c.allocPf || 'all',                    // выбранный портфель в «Распределении активов»
+                heatMode: c.heatMode === 'pf' ? 'pf' : 'idx',   // карта рынка: индекс или свои акции
                 pdPf: c.pdPf || 'all',                          // выбранный портфель в «Составах портфелей»
                 thm: (c.thm && typeof c.thm === 'object') ? c.thm : {},   // per-виджет тема ('dark') из пикера
                 // ключа corner здесь больше нет: скругление одно на весь проект (14px)
+                // вид «Обзор на одном экране» (portfolios-overview.js): 'ov' — блоки стоят на
+                // местах и занимают окно, 'ovf' — тот же набор, но человек его уже двигал.
+                // prev — раскладка до перехода («Как было у вас»), ovSeen — предложение показано
+                tpl: c.tpl === 'ov' || c.tpl === 'ovf' ? c.tpl : '', prev: c.prev || null, ovSeen: c.ovSeen ? 1 : 0,
                 saved: c.saved || null };                       // снимок сохранённой раскладки (для «Вернуть сохранённую»)
-        } catch (e) { return { on: true, order: [], span: {}, h: {}, sz: {}, hm: {}, hidden: {}, col: {}, notes: [], allocPf: 'all', pdPf: 'all', thm: {}, saved: null }; }
+        } catch (e) { return { on: true, order: [], span: {}, h: {}, sz: {}, hm: {}, hidden: {}, col: {}, notes: [], allocPf: 'all', pdPf: 'all', thm: {}, tpl: '', prev: null, ovSeen: 0, saved: null }; }
     }
     // R9.4: ручной known-список (pfdKnownIds) УДАЛЁН — он молча стирал из конфига
     // любой виджет, который забыли в него дописать (мина для каждого нового
@@ -375,6 +380,8 @@
     // вкладка-портфель (R9): динамическая подвкладка 'pf:<id>' с дашбордом одного
     // портфеля — открывается кликом по строке «Моих портфелей» (см. pfxOpenPf)
     function pfxIsPfTab(t) { return typeof t === 'string' && t.indexOf('pf:') === 0; }
+    // в новом виде «Обзора» карточек портфелей нет — тогда вкладка нужна и единственному
+    function pfxCardAway(pid) { return !!(PF.ovwCardAway && PF.ovwCardAway(pid)); }
     // эффективная подвкладка: на мобильном и без портфелей всё живёт «Обзором»
     function pfxEffTab() {
         var t = (typeof PF.pfxTab === 'string') ? PF.pfxTab : 'overview';
@@ -386,7 +393,7 @@
         // касается только видимых портфелей.
         if (pfxIsPfTab(t)) {
             var p = findPf(t.slice(3));
-            return (p && (p.hidden || visibleItems().length >= 2)) ? t : 'overview';
+            return (p && (p.hidden || visibleItems().length >= 2 || pfxCardAway(p.id))) ? t : 'overview';
         }
         // экран «Торговли» мог исчезнуть (удалили его здесь или на другом
         // устройстве — раскладки едут через облако): возвращаемся на первый,
@@ -601,7 +608,7 @@
         function remap(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { if (!isNote(k)) o[tok(k)] = m[k]; }); return o; }
         return { order: order.filter(function (id) { return !isNote(id); }).map(tok),
             span: remap(snap.span), h: remap(snap.h), hm: remap(snap.hm), hidden: remap(snap.hidden),
-            col: remap(snap.col), allocPf: 'all' };
+            col: remap(snap.col), allocPf: 'all', tpl: snap.tpl || '' };
     }
     // ---- инстанцирование: портативный пресет → раскладка для ЭТОГО пользователя ----
     function pfPresetInstantiate(snap) {
@@ -615,6 +622,8 @@
         (snap.order || []).forEach(function (id) { var r = sub(id); if (r && !seen[r]) { order.push(r); seen[r] = 1; } });
         function remap(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { var r = sub(k); if (r) o[r] = m[k]; }); return o; }
         var span = remap(snap.span), h = remap(snap.h), hm = remap(snap.hm), hidden = remap(snap.hidden), col = remap(snap.col);
+        // в новом виде «Обзора» портфели живут своими вкладками — хвост карточек не нужен
+        if (snap.tpl) return { order: order, span: span, h: h, hm: hm, hidden: hidden, col: col, allocPf: snap.allocPf || 'all', tpl: snap.tpl };
         // портфелей БОЛЬШЕ, чем в пресете — не теряем: добавляем хвост карточек дефолтным размером
         real.forEach(function (id) { if (!seen[id]) { order.push(id); if (span[id] == null) span[id] = 4; } });
         // личные заметки пользователя сохраняем — их блоки дописываем в конец
@@ -625,7 +634,7 @@
     function pfStructSig(c) {
         var keep = function (k) { return k.indexOf('note:') !== 0; };
         function m(o) { var r = {}; Object.keys(o || {}).filter(keep).sort().forEach(function (k) { r[k] = o[k]; }); return r; }
-        return JSON.stringify([(c.order || []).filter(keep), m(c.span), m(c.h), m(c.hidden), m(c.col), c.allocPf || 'all']);
+        return JSON.stringify([(c.order || []).filter(keep), m(c.span), m(c.h), m(c.hidden), m(c.col), c.allocPf || 'all', c.tpl || '']);
     }
     function pfPresetActive(p) {
         try { return pfStructSig(pfPresetInstantiate(p.snap)) === pfStructSig(PF.dashCfg); } catch (e) { return false; }
@@ -646,13 +655,15 @@
             conc: { l: 'Диверс.', h: 2 }, plist: { l: 'Портфели', h: 2.6 }, pstruct: { l: 'Структура', h: 2.4 },
             psum: { l: 'Сводные', h: 2.4 }, pdetail: { l: 'Составы', h: 3 }, reports: { l: 'Отчёты', h: 2.4 },
             'set:vis': { l: 'Видимость', h: 2 }, 'set:layout': { l: 'Раскладки', h: 2 },
-            'set:bg': { l: 'Фон', h: 2 }
+            'set:bg': { l: 'Фон', h: 2 },
+            'ov:main': { l: 'Бумаги и график', h: 5 }, 'ov:next': { l: 'Выплата', h: 3 }, 'ov:news': { l: 'Новости', h: 5.5 },
+            'ov:mix': { l: 'Состав', h: 3.5 }, 'ov:map': { l: 'Карта рынка', h: 3.5 }
         };
         var DEFSPAN = { fav: 4, cal: 8, sum: 4, panel: 12, rates: 12, trades: 12,
             'kpi:cap': 4, 'kpi:day': 4, 'kpi:next': 4, cap: 6, cap2: 6, heat: 6, news: 6, alloc: 4,
             divs: 4, calm: 4, assets: 4, ops: 4, yield: 4, snaps: 6, movers: 4, idx: 4, passive: 4, conc: 4,
             plist: 12, pstruct: 6, psum: 6, pdetail: 12, reports: 6,
-            'set:vis': 6, 'set:layout': 6, 'set:bg': 6 };
+            'set:vis': 6, 'set:layout': 6, 'set:bg': 6, 'ov:main': 9, 'ov:next': 3, 'ov:news': 3, 'ov:mix': 3, 'ov:map': 6 };
         function meta(id) {
             if (id.indexOf('pf:') === 0) { var m = /pf:#?(\d+)/.exec(id); return { l: 'П' + ((m ? +m[1] : 0) + 1), h: 3, cls: 'pf' }; }
             if (id.indexOf('note:') === 0) return { l: 'Заметка', h: 1.5, cls: 'note' };
@@ -660,7 +671,7 @@
         }
         function defSpan(id) { if (id.indexOf('pf:') === 0) return 4; if (id.indexOf('note:') === 0) return 4; return DEFSPAN[id] || 6; }
         var hidden = snap.hidden || {}, spanM = snap.span || {}, colM = snap.col || {};
-        var order = (snap.order || []).filter(function (id) { return !hidden[id]; });
+        var order = (snap.order || []).filter(function (id) { return snap.tpl ? hidden[id] === 0 : !hidden[id]; });
         if (!order.length) return '';
         var COLS = 12, bottom = [], i; for (i = 0; i < COLS; i++) bottom[i] = 0;
         var placed = order.map(function (id) {
@@ -914,7 +925,7 @@
         'trade:ob': 1, 'trade:ticket': 1, 'trade:orders': 1, 'trade:chart': 1, 'trade:pos': 1 };
     // слоты бумаг (trade:ob:2, trade:ticket:3…) — те же карточки терминала, только
     // с номером: свой хром в шапке им нужен ровно так же, как первому слоту
-    function pfdOwnChrome(id) { return !!(PFD_OWN_CHROME[id] || /^trade:(ob|ticket|chart):\d+$/.test(id)); }
+    function pfdOwnChrome(id) { return !!(PFD_OWN_CHROME[id] || id.indexOf('ov:') === 0 || /^trade:(ob|ticket|chart):\d+$/.test(id)); }
     // id блоков слота: первый исторически без суффикса (старые раскладки живы)
     function pftObId(n) { return +n === 1 ? 'trade:ob' : 'trade:ob:' + n; }
     function pftTkId(n) { return +n === 1 ? 'trade:ticket' : 'trade:ticket:' + n; }
@@ -1059,6 +1070,7 @@
         blocks.push({ id: 'set:bg', name: 'Фон страницы', htmlFn: function () { return PF.pfxSetCardHtml('Фон страницы', 'общая подложка сайта под карточками', PF.pfxBgRowHtml(true)); }, span: 6, defHidden: true });
         blocks.push({ id: 'set:vis', name: 'Видимость', htmlFn: function () { return PF.pfxSetCardHtml('Видимость', 'какие портфели показывать', PF.pfxVisRowsHtml()); }, span: 6, defHidden: true });
         blocks.push({ id: 'set:layout', name: 'Раскладки', htmlFn: pfwLayoutCardHtml, span: 6, defHidden: true });
+        if (PF.ovwBlocks) blocks = blocks.concat(PF.ovwBlocks());   // блоки «Обзора на одном экране»
         // каждая заметка — свой блок note:<id> (мультизаметки, «+» плодит новые)
         (PF.dashCfg.notes || []).forEach(function (nt) {
             blocks.push({ id: 'note:' + nt.id, name: 'Заметка', htmlFn: function () { return PF.pfdNoteHtml(nt); }, span: 4, isNote: true });
@@ -1103,6 +1115,9 @@
     // скрыт ли блок: явный выбор пользователя (cfg.hidden) главнее дефолта блока
     function pfdIsHidden(b) {
         var m = PF.dashCfg.hidden || {};
+        // новый вид «Обзора» показывает только то, что включено явно: карточки портфелей,
+        // календарь и ставки, видимые по умолчанию в прежнем виде, сюда не лезут
+        if (PF.ovwIsOv && PF.ovwIsOv(PF.dashCfg)) return m[b.id] !== 0;
         return Object.prototype.hasOwnProperty.call(m, b.id) ? !!m[b.id] : !!b.defHidden;
     }
     var PFD_PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
@@ -1667,7 +1682,8 @@
         // колонки в независимые цепочки. Ряды держит сам CSS-grid, pfdPack при этом
         // выходит по первому же гарду и остаётся только для полноэкранного режима.
         var fsCls = (PF.pftFsOn && PF.pftFsOn()) ? ' pfd-masonry pfd-fs' : '';
-        return panel + '<div class="pfd-grid pfd-live' + fsCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>';
+        var ovCls = PF.ovwGridCls ? PF.ovwGridCls(shown.map(function (b) { return b.id; })) : '';
+        return (PF.ovwOfferHtml ? PF.ovwOfferHtml() : '') + panel + '<div class="pfd-grid pfd-live' + fsCls + ovCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>';
     }
     // ---- сохранённая раскладка: снимок + сравнение (для «Сохранено» и «Вернуть сохранённую») ----
     // Каждая правка автосохраняется в pf_dash_v1 (рабочее состояние переживает перезагрузку),
@@ -1680,7 +1696,7 @@
             hm: Object.assign({}, PF.dashCfg.hm || {}),
             hidden: Object.assign({}, PF.dashCfg.hidden), col: Object.assign({}, PF.dashCfg.col),
             thm: Object.assign({}, PF.dashCfg.thm || {}),
-            notes: JSON.parse(JSON.stringify(PF.dashCfg.notes || [])),
+            notes: JSON.parse(JSON.stringify(PF.dashCfg.notes || [])), tpl: PF.dashCfg.tpl || '',
             allocPf: PF.dashCfg.allocPf || 'all' };
     }
     function pfdCanonMap(m) { var o = {}; Object.keys(m || {}).sort().forEach(function (k) { o[k] = m[k]; }); return o; }
@@ -1689,7 +1705,7 @@
         return JSON.stringify([snap.order || [], pfdCanonMap(snap.span), pfdCanonMap(snap.h),
             pfdCanonMap(snap.hm),
             pfdCanonMap(snap.hidden), pfdCanonMap(snap.col), snap.allocPf || 'all',
-            pfdCanonMap(snap.thm),
+            pfdCanonMap(snap.thm), snap.tpl || '',
             (snap.notes || []).map(function (n) { return [n.id, n.text || '', n.items || [], n.due || '']; })]);
     }
     function pfdLayoutSaved() { return !!(PF.dashCfg.saved && pfdLayoutSig(pfdSavedSnap()) === pfdLayoutSig(PF.dashCfg.saved)); }
@@ -2008,7 +2024,7 @@
         PF.dashCfg.hidden = Object.assign({}, s.hidden); PF.dashCfg.col = Object.assign({}, s.col);
         PF.dashCfg.thm = Object.assign({}, s.thm || {});
         PF.dashCfg.notes = JSON.parse(JSON.stringify(s.notes || []));
-        PF.dashCfg.allocPf = s.allocPf || 'all';
+        PF.dashCfg.allocPf = s.allocPf || 'all'; PF.dashCfg.tpl = s.tpl || '';
         saveDashCfg();
         pfdRerender();
         toast('Вернул вашу сохранённую раскладку');
@@ -2090,7 +2106,7 @@
         delete PF.dashCfg.cleared;
         PF.dashCfg.order = c.order; PF.dashCfg.span = c.span; PF.dashCfg.h = c.h; PF.dashCfg.hm = {};
         PF.dashCfg.hidden = c.hidden; PF.dashCfg.col = c.col; PF.dashCfg.thm = {};
-        PF.dashCfg.allocPf = c.allocPf;
+        PF.dashCfg.allocPf = c.allocPf; PF.dashCfg.tpl = c.tpl || ''; PF.dashCfg.ovSeen = 1;
         PF.dashEdit = false;
         saveDashCfg();
         pfdRerender();
@@ -2144,7 +2160,7 @@
         ['cal', 'fav', 'sum', 'rates', 'trades'].forEach(function (id) { if (!keep[id]) h[id] = 1; });
         (PF.dashCfg.notes || []).forEach(function (nt) { h['note:' + nt.id] = 1; });
         Object.keys(keep).forEach(function (id) { h[id] = 0; });
-        PF.dashCfg.cleared = 1;
+        PF.dashCfg.cleared = 1; PF.dashCfg.tpl = '';
         PF.dashEdit = false; PF.pfl3Open = false;
         saveDashCfg();
         pfdRerender();
@@ -2163,6 +2179,7 @@
         delete PF.dashCfg.cleared;
         PF.dashCfg.order = c.order; PF.dashCfg.span = c.span; PF.dashCfg.h = c.h; PF.dashCfg.hm = c.hm || {};
         PF.dashCfg.hidden = c.hidden; PF.dashCfg.col = c.col; PF.dashCfg.allocPf = c.allocPf;
+        PF.dashCfg.tpl = c.tpl || '';
         saveDashCfg();
         PF.dashEdit = false;
         pfdRerender();
@@ -2539,10 +2556,11 @@
     // ---- undo: каждый шаг правки кладёт снимок раскладки, Cmd/Ctrl+Z возвращает ----
     // Стек живёт в памяти на сессию правки (вход в режим начинает новую).
     var pfdUndoStack = [];
-    function pfdCfgSnap() { return JSON.stringify({ order: PF.dashCfg.order, span: PF.dashCfg.span, h: PF.dashCfg.h, hm: PF.dashCfg.hm, hidden: PF.dashCfg.hidden, col: PF.dashCfg.col, thm: PF.dashCfg.thm, notes: PF.dashCfg.notes }); }
+    function pfdCfgSnap() { return JSON.stringify({ order: PF.dashCfg.order, span: PF.dashCfg.span, h: PF.dashCfg.h, hm: PF.dashCfg.hm, hidden: PF.dashCfg.hidden, col: PF.dashCfg.col, thm: PF.dashCfg.thm, notes: PF.dashCfg.notes, tpl: PF.dashCfg.tpl || '' }); }
     function pfdPushUndo() {
         pfdUndoStack.push(pfdCfgSnap());
         if (pfdUndoStack.length > 40) pfdUndoStack.shift();
+        if (PF.ovwUnpin) PF.ovwUnpin();   // правка «Обзора на одном экране»: дальше сетку ведёт пакер
     }
     window.pfdUndo = function () {
         // пропускаем снимки, не отличающиеся от текущего (драг, вернувшийся на место)
@@ -2553,7 +2571,7 @@
             var o = JSON.parse(snap);
             PF.dashCfg.order = o.order || []; PF.dashCfg.span = o.span || {};
             PF.dashCfg.h = o.h || {}; PF.dashCfg.hm = o.hm || {}; PF.dashCfg.hidden = o.hidden || {}; PF.dashCfg.col = o.col || {};
-            PF.dashCfg.thm = o.thm || {}; PF.dashCfg.notes = o.notes || [];
+            PF.dashCfg.thm = o.thm || {}; PF.dashCfg.notes = o.notes || []; PF.dashCfg.tpl = o.tpl || '';
         } catch (e) { return; }
         window.pfdCfgClose();   // откат мог поменять/убрать блок с открытым поповером настроек
         saveDashCfg();
@@ -2871,6 +2889,7 @@
                 });
             }
         }
+        if (PF.ovwRepin) setTimeout(PF.ovwRepin, 420);   // блок вернулся на место — раскладка снова держит окно
         if (g && !cancelled) {
             // призрак мягко «прилетает» в слот и растворяется
             var sr = item.getBoundingClientRect();
@@ -2982,6 +3001,7 @@
         var item = rs.closest('.pfd-item');
         var grid = document.getElementById('pfdGrid');
         if (!item || !grid) return;
+        pfdPushUndo();   // ДО замеров: снимок может перевести сетку «Обзора» на пакер
         // ось ресайза по ручке: правая кромка — ширина вправо, ЛЕВАЯ — ширина влево
         // (правый край закреплён), нижняя — высота, уголок — обе
         var axis = rs.classList.contains('pfd-rs-r') ? 'x'
@@ -3054,7 +3074,6 @@
             });
         }
         pfdArm = null;   // гасим возможный «взвод» драга — ресайз и драг не смешиваются
-        pfdPushUndo();
         item.classList.add('pfd-resizing');
         // ОБЩЕЕ ПРАВИЛО «делитель»: тянем боковую кромку — едет ГРАНИЦА между нашим блоком
         // и ПРИЛЕГАЮЩИМ соседом: дальний край соседа на месте, ближний следует за кромкой.
@@ -3241,7 +3260,7 @@
             // высота изменилась → перерисовываем содержимое: списки пересчитывают число
             // строк под новый размер (pfdRowsFor), графики перетягиваются — данные
             // «подстраиваются», а не клипуются молча
-            if (hMode && newH) pfdRerender();
+            if (!(PF.ovwRepin && PF.ovwRepin()) && hMode && newH) pfdRerender();
         }
         // Esc/выход из режима во время ресайза: возвращаем стартовые размеры,
         // ничего не сохраняем — вместо прежнего выхода из конструктора «на полпути»
@@ -3265,7 +3284,7 @@
             }
             if (!hadH) item.classList.remove('pfd-hset');
             if (id === 'panel') item.classList.toggle('pfd-ptall', hadPtall);
-            pfdRepackSoon();
+            if (!(PF.ovwRepin && PF.ovwRepin())) pfdRepackSoon();
         };
         document.addEventListener('pointermove', onMove);
         document.addEventListener('pointerup', onUp);
@@ -3352,6 +3371,11 @@
     ];
     function pfl2Catalog() {
         var list = [
+            { id: 'ov:main', name: 'Бумаги и график', desc: 'Список бумаг с процентами, график дохода и капитала, выплаты и операции', cats: ['pop', 'over', 'charts', 'assets'] },
+            { id: 'ov:mix', name: 'Из чего собрано', desc: 'Доли акций и облигаций, ваша цель и сколько переложить', cats: ['pop', 'over', 'charts'] },
+            { id: 'ov:next', name: 'Ближайшая выплата · карточка', desc: 'Когда и сколько придёт, и ещё четыре выплаты следом', cats: ['over', 'divs', 'cal'] },
+            { id: 'ov:map', name: 'Карта рынка · крупная', desc: 'Акции индекса или ваши: размер плитки и изменение за день', cats: ['over', 'market'] },
+            { id: 'ov:news', name: 'Новости · лента', desc: 'Знаки компаний и заголовки по вашим бумагам', cats: ['over', 'market'] },
             { id: 'cap', name: 'График капитала', desc: 'Динамика стоимости портфеля за выбранный период', cats: ['pop', 'over', 'charts'], chart: true },
             { id: 'alloc', name: 'Распределение активов', desc: 'Структура портфеля по классам активов', cats: ['pop', 'over', 'charts'] },
             { id: 'kpi:cap', name: 'Суммарный капитал и прибыль', desc: 'Общая стоимость и прибыль по всем портфелям', cats: ['pop', 'over', 'profit'] },
@@ -3515,6 +3539,12 @@
     function pfl2DemoHtml(id, o) {
         // o — опции живого превью (только у ВЫБРАННОЙ карточки): вид графика и период
         // меняют само демо; тема и высота — классами контейнера (см. pfl2MainHtml)
+        // блоки нового «Обзора»: рисунок тот же, что у близкого по смыслу виджета
+        if (id === 'ov:main') {
+            return '<div class="dm-ov"><div class="dm-rows"><span class="dm-row"><em>SBER</em><b class="pos">+6,6%</b></span>' +
+                '<span class="dm-row"><em>LKOH</em><b class="neg">−2,4%</b></span><span class="dm-row"><em>ОФЗ 26238</em><b class="pos">+3,7%</b></span></div>' + PFL2_DEMO_LINE + '</div>';
+        }
+        id = { 'ov:mix': 'alloc', 'ov:next': 'kpi:next', 'ov:map': 'heat', 'ov:news': 'news' }[id] || id;
         if (id === 'cap') {
             var chart = (o && o.view === 'bars') ? PFL2_DEMO_BARS : PFL2_DEMO_LINE;
             var per = o ? '<i class="dm-per">' + (PFL2_PERIOD_LBL[o.period] || '30 дней') + '</i>' : '';
@@ -4027,7 +4057,8 @@
         if (PF.dashEdit) PF.dashEdit = false;         // пикер и панель раскладок не живут вместе
         if (!PF.dashCfg.on) { PF.dashCfg.on = true; saveDashCfg(); }
         PF.pfl3Open = true;
-        pfl3Sel = 'base';
+        // открываем на том, что применено сейчас: видно, где ты, и рядом — на что сменить
+        pfl3Sel = (pfl3Options().filter(function (o) { return o.active; })[0] || {}).key || 'base';
         PF.closeImpMenus();
         pfPresetsFetch(true);   // свежие пресеты и базовые к открытию
         pfdRerender();
@@ -4049,12 +4080,22 @@
     function pfl3Options() {
         var act = pfLayoutActive();
         var hasBase = !!pfBaseFor();
-        var opts = [{
+        var opts = [], over = PF.dashTab === 'overview' && !!PF.ovwStdCfg;
+        // «Обзор»: новый вид, прежний и раскладка, которая была у человека до перехода
+        if (over) opts.push({
+            key: 'ov', kind: 'ov', name: 'Один экран', sub: PF.dashCfg.tpl === 'ovf' ? 'блоки на своих местах' : 'новый вид «Обзора»',
+            snap: PF.ovwStdCfg(), portable: false, active: PF.dashCfg.tpl === 'ov'
+        });
+        opts.push({
             key: 'base', kind: 'base',
-            name: hasBase ? 'Базовая' : 'Стандартная',
-            sub: hasBase ? 'задана администратором' : 'системный вид по умолчанию',
+            name: over ? 'Прежний вид' : hasBase ? 'Базовая' : 'Стандартная',
+            sub: over ? 'карточки портфелей, календарь, ставки' : hasBase ? 'задана администратором' : 'системный вид по умолчанию',
             snap: pfBaseSnapNow(), portable: false, active: act.k === 'base'
-        }];
+        });
+        if (over && PF.dashCfg.prev) opts.push({
+            key: 'prev', kind: 'prev', name: 'Как было у вас', sub: 'ваша раскладка до нового вида',
+            snap: PF.dashCfg.prev, portable: false, active: pfStructSig(PF.dashCfg.prev) === pfStructSig(PF.dashCfg)
+        });
         if (PF.dashCfg.saved) opts.push({
             key: 'saved', kind: 'saved', name: 'Ваша сохранённая', sub: 'личная контрольная точка',
             snap: PF.dashCfg.saved, portable: false, active: act.k === 'saved'
@@ -4080,7 +4121,7 @@
     }
     function pfl3ListHtml() {
         var opts = pfl3Options();
-        if (!opts.some(function (o) { return o.key === pfl3Sel; })) pfl3Sel = 'base';
+        if (!opts.some(function (o) { return o.key === pfl3Sel; })) pfl3Sel = opts[0].key;
         return opts.map(function (o) {
             return '<div class="pfl3-row' + (pfl3Sel === o.key ? ' on' : '') + (o.preset && o.preset.hid ? ' gated' : '') + '"' +
                 ' role="button" tabindex="0" onclick="pfl3Pick(\'' + jsArg(o.key) + '\')">' +
@@ -4092,7 +4133,8 @@
     }
     // действие «применить» выбранного варианта — одно на превью и на подвал
     function pfl3ApplyCall(o) {
-        return o.kind === 'base' ? 'pfLayoutReset()'
+        return o.kind === 'ov' || o.kind === 'prev' ? 'ovwApply(\'' + o.kind + '\')'
+            : o.kind === 'base' ? 'pfLayoutReset()'
             : o.kind === 'saved' ? 'pfLayoutRestoreSaved()'
             : 'pfApplyPreset(\'' + jsArg(o.preset.id) + '\')';
     }
@@ -4244,6 +4286,7 @@
     PF.pfdInChromeHtml = pfdInChromeHtml; PF.pfdLive = pfdLive; PF.pfdNormNote = pfdNormNote; PF.pfdPushUndo = pfdPushUndo;
     PF.pfdQuiet = pfdQuiet; PF.pfdRepackSoon = pfdRepackSoon; PF.pfdRerender = pfdRerender; PF.pfdSchedulePack = pfdSchedulePack;
     PF.pfdScrollToBlock = pfdScrollToBlock; PF.pfdStandardCfg = pfdStandardCfg; PF.pflInitPreview = pflInitPreview; PF.pfxEffTab = pfxEffTab;
+    PF.pfdLayoutSnap = pfdSavedSnap; PF.pfLayoutActiveKind = function () { return pfLayoutActive().k; };
     PF.pfxIsPfTab = pfxIsPfTab; PF.pfxSyncCfg = pfxSyncCfg; PF.saveDashCfg = saveDashCfg; PF.updateLayoutBtn = updateLayoutBtn;
     PF.DASH_KEY = DASH_KEY; PF.DASH_TABS_KEY = DASH_TABS_KEY; PF.PFDCFG_GEAR_SVG = PFDCFG_GEAR_SVG; PF.PFD_NOTE_COLORS = PFD_NOTE_COLORS;
     PF.PFD_PLUS_SVG = PFD_PLUS_SVG; PF.pfTabCfgs = pfTabCfgs; PF.pfTabsStore = pfTabsStore;

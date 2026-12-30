@@ -143,7 +143,7 @@
         visibleItems().forEach(function (p, i) { visNum[p.id] = i + 1; });
         function ev(date, kind, amount, x) {
             return { date: date, kind: kind, amount: amount, ticker: x.h.ticker, name: x.h.name || x.h.ticker,
-                pfName: x.p.name, pfColor: colorVal(x.p.color), pfNum: visNum[x.p.id] || '' };
+                pfName: x.p.name, pfId: x.p.id, pfColor: colorVal(x.p.color), pfNum: visNum[x.p.id] || '' };
         }
         function walk(list, schedOf, kind) {
             list.forEach(function (x) {
@@ -593,6 +593,7 @@
     // ==================================================================
     //  ИНТЕРФЕЙС ВЫПЛАТ (window.PF)
     // ==================================================================
+    PF.ovwPastPayouts = collectPastPayouts;
     PF.FILTER_SVG = FILTER_SVG; PF.PFCM_WD = PFCM_WD; PF.calPfCandidates = calPfCandidates; PF.collectUpcomingPayouts = collectUpcomingPayouts;
     PF.daysUntilText = daysUntilText; PF.nextCouponDate = nextCouponDate; PF.paymentCalendarHtml = paymentCalendarHtml; PF.pfcmCardHtml = pfcmCardHtml;
     PF.pfwDivsHtml = pfwDivsHtml;

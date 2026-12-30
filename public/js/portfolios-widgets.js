@@ -1509,7 +1509,7 @@
     var PFHM_ISS = 'https://iss.moex.com/iss/';
     var pfdHeatW = null;    // [{tk, value}] веса по убыванию
     var pfdHeatC = null;    // {TICKER: изм.% за день}
-    var pfdHeatTs = 0, pfdHeatLoading = false;
+    var pfdHeatTs = 0, pfdHeatLoading = false, pfdHeatOkTs = 0;   // OkTs — время данных на экране: Ts обнуляют, чтобы перезагрузить
     // ISS — через прокси (window.issUrl из core.js): прямой iss.moex.com у части пользователей режется
     function pfhmJget(u) { return fetch(window.issUrl ? window.issUrl(u) : u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
     function pfdHeatLoad(cb) {
@@ -1524,7 +1524,7 @@
                     pfdHeatW = a.data.map(function (r) { return { tk: r[ti], value: +r[wi] || 0 }; }).filter(function (x) { return x.value > 0; }).sort(function (x, y) { return y.value - x.value; }); }
                 var md = res[1].marketdata, si = md.columns.indexOf('SECID'), ci = md.columns.indexOf('LASTTOPREVPRICE');
                 var m = {}; md.data.forEach(function (r) { m[r[si]] = r[ci]; }); pfdHeatC = m;
-                pfdHeatTs = Date.now(); pfdHeatLoading = false; cb && cb();
+                pfdHeatTs = pfdHeatOkTs = Date.now(); pfdHeatLoading = false; cb && cb();
             })
             .catch(function () { pfdHeatLoading = false; cb && cb(true); });
     }
@@ -1547,15 +1547,17 @@
         if (row.length) pfhmRow(row, free, out);
         return out;
     }
-    function pfdHeatRender() {
-        var box = document.querySelector('#pfWrap .pfhm-box'); if (!box) return;
+    // карт на странице может быть две: прежний блок «Карта рынка» и новый ov:map
+    function pfhmBoxes() { return Array.prototype.slice.call(document.querySelectorAll('#pfWrap .pfhm-box')); }
+    function pfdHeatRender() { pfhmBoxes().forEach(pfdHeatRenderBox); if (PF.ovwHeatDone) PF.ovwHeatDone(); }
+    function pfdHeatRenderBox(box) {
         if (!pfdHeatW || !pfdHeatC) {
-            pfdHeatLoad(function (err) { if (err) { var b = document.querySelector('#pfWrap .pfhm-box'); if (b) b.innerHTML = '<div class="pfhm-state">Биржа недоступна — попробуйте позже</div>'; } else pfdHeatRender(); });
+            pfdHeatLoad(function (err) { if (err) pfhmBoxes().forEach(function (b) { b.innerHTML = '<div class="pfhm-state">Биржа недоступна — попробуйте позже</div>'; }); else pfdHeatRender(); });
             return;
         }
         var W = box.clientWidth, H = box.clientHeight; if (W < 4 || H < 4) return;
         var MAX = W * H > 180000 ? 40 : 26;
-        var own = pfdHeatMode() === 'pf';
+        var own = pfdHeatMode() === 'pf', ov = !!box.closest('.ovw');
         var src = own ? pfdHeatOwnItems() : pfdHeatW;
         if (own && !src.length) {
             box.innerHTML = '<div class="pfhm-state">В портфелях нет акций — карте нечего показать. Переключитесь на «Индекс».</div>';
@@ -1569,12 +1571,16 @@
             var chg = own ? ((quotes[t.tk] || {}).chgPct) : pfdHeatC[t.tk];
             if (chg != null && isNaN(+chg)) chg = null; else if (chg != null) chg = +chg;
             var x = t.x + 1.5, y = t.y + 1.5, w = Math.max(0, t.w - 3), h = Math.max(0, t.h - 3);
-            var big = w > 52 && h > 34, mid = w > 34 && h > 22;
+            var big = w > 52 && h > 34, mid = w > 34 && h > 22, k = '';
+            if (ov) {   // крупная карта «Обзора»: подпись ставим, только если тикер помещается целиком
+                var n = t.tk.length; k = w > 76 && h > 52 ? ' lg' : w > n * 9.4 + 6 ? '' : ' sm';
+                mid = w > n * (k === ' sm' ? 8.2 : 9.4) + 4 && h > 17; big = mid && w > 42 && h > 34;
+            }
             var pctTxt = chg == null ? '' : (chg >= 0 ? '+' : '−') + Math.abs(chg).toFixed(1).replace('.', ',') + '%';
             var label = big ? '<b>' + esc(t.tk) + '</b><i>' + pctTxt + '</i>' : (mid ? '<b>' + esc(t.tk) + '</b>' : '');
             // нативный title убран: по наведению всплывает своё мини-превью (pfdHeatPvShow)
             var tip = esc(t.tk) + (chg == null ? '' : ' · ' + pctTxt + ' за день');
-            html += '<button type="button" class="pfhm-tile" data-tk="' + esc(t.tk) + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px;--tc:' + pfdTileColor(chg) + '" aria-label="' + tip + '" onclick="pfOpenTicker(\'' + jsArg(t.tk) + '\')">' + label + '</button>';
+            html += '<button type="button" class="pfhm-tile' + k + '" data-tk="' + esc(t.tk) + '" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px;--tc:' + pfdTileColor(chg) + '" aria-label="' + tip + '" onclick="pfOpenTicker(\'' + jsArg(t.tk) + '\')">' + label + '</button>';
         });
         box.innerHTML = html;
         pfdHeatPvBind(box);
@@ -1981,7 +1987,7 @@
     };
     // точечно обновить полосу (кольца/бейджи) без полного репейнта — не дёргаем плеер
     function nwPatchStrip() {
-        var card = document.querySelector('#pfWrap .pf-newsblk'); if (!card) return;
+        var card = document.querySelector('#pfWrap .pf-newsblk:not(.ovw)'); if (!card) return;
         var s = card.querySelector('.nws-strip'); if (!s) return;
         var tmp = document.createElement('div'); tmp.innerHTML = nwStripHtml(pfdNewsList());
         s.parentNode.replaceChild(tmp.firstChild, s);
@@ -2029,9 +2035,12 @@
         pfdNewsRepaint();
     };
     function pfdNewsRepaint() {
-        var card = document.querySelector('#pfWrap .pf-newsblk'); if (!card) return;
-        var tmp = document.createElement('div'); tmp.innerHTML = pfdNewsHtml();
-        card.parentNode.replaceChild(tmp.firstChild, card);
+        var card = document.querySelector('#pfWrap .pf-newsblk:not(.ovw)');
+        if (card) {
+            var tmp = document.createElement('div'); tmp.innerHTML = pfdNewsHtml();
+            card.parentNode.replaceChild(tmp.firstChild, card);
+        }
+        if (PF.ovwNewsRepaint) PF.ovwNewsRepaint();   // лента нового «Обзора» (ov:news)
         renderPosNews(); pfdRepackSoon();
     }
     window.pfdNewsOpenLink = function (link) { if (typeof openExternalLink === 'function') openExternalLink(link); else window.open(link, '_blank'); };
@@ -2042,7 +2051,7 @@
         if (!document.querySelector('#pfWrap .pf-newsblk')) return;
         clearTimeout(nwRepaintT);
         nwRepaintT = setTimeout(function () {
-            if (nwView.mode === 'player') { nwPatchStrip(); return; }
+            if (nwView.mode === 'player') { nwPatchStrip(); if (PF.ovwNewsRepaint) PF.ovwNewsRepaint(); return; }
             pfdNewsRepaint();
         }, 150);
     }
@@ -3392,6 +3401,8 @@
     // для раздела «Что показать на полотне» в магазине виджетов (pfl2CanvasToggle)
     PF.pfdCapShow = pfdCapShow; PF.pfdCapBench = pfdCapBench;
     PF.pfdCapMaybeRepaint = pfdCapMaybeRepaint; PF.pfdCapRepaint = pfdCapRepaint; PF.pfdCapSeries = pfdCapSeries; PF.pfdFlushNotes = pfdFlushNotes;
+    PF.pfdHeatMode = pfdHeatMode; PF.pfdHeatStamp = function () { return pfdHeatOkTs ? pfhmTime(pfdHeatOkTs) : ''; };
+    PF.nwUnreadOf = nwUnreadOf; PF.nwStripOrder = nwStripOrder;
     PF.pfdHeatHtml = pfdHeatHtml; PF.pfdHeatRepaintSoon = pfdHeatRepaintSoon; PF.pfdHeatRenderNow = pfdHeatRenderNow; PF.pfdKpiHtml = pfdKpiHtml; PF.pfdNewsHtml = pfdNewsHtml;
     PF.pfdNewsList = pfdNewsList; PF.pfdNoteHtml = pfdNoteHtml; PF.pfdPanelActive = pfdPanelActive; PF.pfwAssetsHtml = pfwAssetsHtml;
     PF.pfwConcHtml = pfwConcHtml; PF.pfwIdxHtml = pfwIdxHtml; PF.pfwMoversHtml = pfwMoversHtml; PF.pfwOpsHtml = pfwOpsHtml;

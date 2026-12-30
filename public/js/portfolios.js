@@ -217,6 +217,11 @@
                     : wrapPanel(PF.rbwGateHtml ? PF.rbwGateHtml() : '');
             } else if (pfxEffTab() !== 'overview') {
                 body = wrapPanel(pfdBodyHtml(favStr, noBonds));
+            } else if (!PF.store.items.length) {
+                body = PF.ovwFirstHtml();      // первый визит: как начать + живая карта рынка
+            } else if (PF.ovwPhoneOn() && n) {
+                // телефон: блоки «Обзора на одном экране» стопкой, карточки портфелей — ниже
+                body = PF.ovwPhoneHtml(gridHtml(''));
             } else if (pfdActive()) {
                 // Конструктор: пользовательская раскладка — единая 12-колоночная
                 // сетка, порядок и размеры блоков из pf_dash_v1 (см. секцию выше)
@@ -235,7 +240,7 @@
             // Сводка по всем портфелям (2+) — компактной карточкой ПОД «Избранным» в правой
             // колонке. Рыночная лента (бывший LIVE-виджет) больше не карточка тут — она
             // вшита в фон глобального топ-бара, см. renderTopBarMarket().
-            body = wrapPanel('<div class="pf-topgrid">' +
+            body = PF.ovwOfferHtml() + wrapPanel('<div class="pf-topgrid">' +
                     '<div class="pf-topgrid-left">' + left + '</div>' +
                     '<div class="pf-topgrid-fav">' + favStr + (PF.store.items.length >= 2 ? summaryCardHtml() : '') + '</div>' +
                 '</div>');
@@ -290,6 +295,7 @@
             ensureLiveTick();
             var payBody = document.querySelector('.pf-paycal--cell .pfpc-body');
             if (payBody) window.pfPayCalScroll(payBody);   // начальное состояние затухания списка выплат
+            PF.ovwAfterRender();   // «Обзор на одном экране»: история для графика, замеры ленты новостей
             repaintMiniCharts();   // мини-график доходности в герое каждой карточки
             if (PF.pfxPortChartsRepaint) PF.pfxPortChartsRepaint();   // кривая с бенчмарком на подвкладке «Портфель»
             pfPlistSparksSoon();   // спарклайны «Моих портфелей» без снимков — дорисовать из истории

@@ -156,7 +156,7 @@
         var p = findPf(pid); if (!p) return;
         // R9.2: СКРЫТЫЙ портфель на широком экране открывается своей вкладкой —
         // на «Обзоре» его карточки нет; «Обзором» живут одиночка и узкий экран
-        if (!pfxWide() || (!p.hidden && visibleItems().length < 2)) {
+        if (!pfxWide() || (!p.hidden && visibleItems().length < 2 && !PF.ovwCardAway(pid))) {
             var jumped = pfxGoOverviewFor(pid);
             if (jumped) { PF.renderNoAnim(); toast('Портфель показан на «Обзоре»'); }
             pfdScrollToBlock('pf:' + pid);
@@ -638,6 +638,7 @@
     // 2026-07-14 у неё нет своего места, заметки добавляются пикером по желанию)
     function pfxSeedLayout() {
         if (PF.dashTab !== 'overview') return;   // R8: подвкладки сидируются в pfxTabSeed
+        PF.ovwSeed();                            // новичкам и нетронутой раскладке — «Обзор на одном экране»
         if (!PF.dashCfg.on || (PF.dashCfg.order || []).length || !visibleItems().length) return;
         var std = pfdStandardCfg();
         PF.dashCfg.order = std.order; PF.dashCfg.span = std.span; PF.dashCfg.col = std.col;
@@ -671,7 +672,7 @@
         // карточку могли удалить с «Обзора» (hidden=1) — тогда уводить было бы некуда:
         // возвращаем её, раз пользователь сам просит настройки этого портфеля
         var oc = dashCfgFor('overview');
-        if (oc.hidden && oc.hidden['pf:' + pid]) {
+        if (oc.hidden && oc.hidden['pf:' + pid] && !PF.ovwIsOv(oc)) {
             oc.hidden['pf:' + pid] = 0;
             if (oc === PF.dashCfg) saveDashCfg();
             else try { localStorage.setItem(DASH_KEY, JSON.stringify(oc)); } catch (e) {}
@@ -831,7 +832,11 @@
         // data-tip у серых кнопок показывается ТОЛЬКО на узком десктопе, когда
         // подписи свёрнуты (медиа-правило в portfolios-r7.css); кластер за волоском —
         // те же кружки .cst-btn, что были в столбике, ярлычки у них всплывают сверху
+        // новый вид «Обзора»: панель свёрнута в круглую кнопку #ovwCtl, «Виджет» — внутри неё
+        var ov = pfxEffTab() === 'overview' && (empty || PF.ovwIsOv(PF.dashCfg));
+        document.body.classList.toggle('ovw-on', ov);
         var barHtml =
+            (ov && !noCfg ? '<button type="button" class="pfab-btn primary ovw-w" onclick="event.stopPropagation();pfxAddWidgetClick()" data-tip="Виджет" title="Добавить виджет">' + PFX_WIDGETPLUS_SVG + '<span>Виджет</span></button>' : '') +
             (canTrade && !empty ? '<button type="button" class="pfab-btn pfab-term" onclick="pftEnterTerminal()" title="Полноэкранный терминал: стакан, заявка и график во весь экран">' + PFX_TERM_SVG + '<span>Терминал</span></button><span class="pfab-hr" aria-hidden="true"></span>' : '') +
             // у гостя «Портфель» — единственное осмысленное действие: подсвечен синим
             '<button type="button" class="pfab-btn' + (empty ? ' primary' : '') + '" onclick="pfAddPortfolio()" data-tip="Портфель" title="Создать новый портфель">' + PF.PLUS_SVG + '<span>Портфель</span></button>' +

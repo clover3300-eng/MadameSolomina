@@ -429,7 +429,7 @@
                 PF.EYEOFF_SVG + '</span>';
         // В S и M подвала нет — вход в портфель проступает на ховере там же, где в L
         // стоят служебные иконки. Правило showOpen то же, что у кнопки подвала.
-        var showOpen = visibleItems().length >= 2 || p.hidden;
+        var showOpen = visibleItems().length >= 2 || p.hidden || PF.ovwCardAway(p.id);
         var hoverOpen = (size !== 'l' && showOpen)
             ? '<button class="pfc-openx" onclick="pfxOpenPf(\'' + p.id + '\')" title="Открыть вкладку портфеля"><span>Открыть</span>' + CHEVR_SVG + '</button>'
             : '';
@@ -1582,6 +1582,7 @@
         var p = makePortfolio();
         if (pfxWide()) PF.store.items.push(p); else PF.store.items.unshift(p);
         saveStore();
+        PF.ovwSeed();   // первый портфель: раскладка «Обзора» решается до выбора, где его открыть
         // R9.2: карточка на «Обзоре» дописывается В КОНЕЦ сетки — собранная
         // раскладка не перетасовывается (раньше unshift в начало сдвигал все блоки).
         // Пустой order не трогаем: его засеет pfxSeedLayout эталонной раскладкой.
@@ -1595,7 +1596,7 @@
         PF.pfNoScrollKeep = true;   // ниже сами уводим страницу наверх — сохранять прежнюю позицию не надо
         // R9.2: при 2+ видимых портфелях новый живёт СВОЕЙ вкладкой — открываем чип
         // и настройки-шторку прямо там (штатный путь ⚙), «Обзор» не трогаем
-        if (pfxWide() && visibleItems().length >= 2) {
+        if (pfxWide() && (visibleItems().length >= 2 || PF.ovwCardAway(p.id))) {
             if (wasSingle && pfxOpenPfTabs.indexOf(wasSingle.id) < 0) pfxOpenPfTabs.push(wasSingle.id);
             if (pfxOpenPfTabs.indexOf(p.id) < 0) pfxOpenPfTabs.push(p.id);
             pfxSaveOpenTabs();
@@ -1618,8 +1619,10 @@
         PF.renderPortfolios();
         // и прокручиваем к нему наверх — портфель создаётся с открытыми настройками,
         // пользователь должен его сразу видеть
+        // (на телефоне в новом виде карточки стоят ниже блоков — ведём к ним)
         var sc = document.getElementById('contentArea');
-        if (sc) { try { sc.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sc.scrollTop = 0; } }
+        if (PF.ovwPhoneOn()) PF.ovwToCards();
+        else if (sc) { try { sc.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sc.scrollTop = 0; } }
         // нажали с другой подвкладки — объясняем, куда унесло, и подсвечиваем карточку
         if (jumped) {
             toast('Портфель создан — настройки открыты на «Обзоре»');
