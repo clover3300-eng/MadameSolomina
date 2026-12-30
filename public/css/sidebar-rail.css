@@ -628,7 +628,7 @@
     .tab-panel { padding-left: calc(40px - var(--sb-gapfix, 0px)); }
     /* страницы с вкладками начинаются там же, где вкладки («Портфели» — в portfolios.css) */
     #panel-market.tab-panel, #panel-portfolio.tab-panel { padding-left: var(--sb-page-x); padding-right: var(--sb-page-r); }
-    #panel-market-stocks.tab-panel, #panel-calc .cx9 .c9-ct { padding-left: var(--sb-page-x); }
+    #panel-market-stocks.tab-panel { padding-left: var(--sb-page-x); }
 
     /* ---------- Шапки сайта на десктопе нет — кроме «Главной» ----------
        Всё, что в ней жило, — в колонке: раздел, аватар, звоночек, поиск.

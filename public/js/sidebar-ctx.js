@@ -84,7 +84,6 @@
         terminal:  { tx: 'Терминал',            href: '/market-stocks', tab: 'market-stocks', al: 'акции облигации таблица бумаги' },
         calc:      { tx: 'Подбор',              href: '/calc',          tab: 'calc', al: 'рассчитать портфель калькулятор' },
         result:    { tx: 'Готовый портфель',    href: '/portfolio',     tab: 'portfolio' },
-        monthly:   { tx: 'Ежемесячный доход',   href: '/calc',          tab: 'calc' },
         risk:      { tx: 'Риск-профиль',        href: '/calc',          tab: 'calc', al: 'тест анкета стратегия' },
         test:      { tx: 'Проверка на истории', href: '/backtest',      tab: 'backtest', al: 'тест портфеля бэктест' },
         academy:   { tx: 'Академия',            href: '/rebalance',     tab: 'rebalance', al: 'обучение ребалансировка идеи' },
@@ -99,7 +98,7 @@
     ];
     var OPEN = [
         { k: 'mkt',     tx: 'Рынок',    ic: 'mkt',     to: ['market', 'terminal'], name: 'market', hint: 'Индекс и терминал' },
-        { k: 'plan',    tx: 'Расчёт',   ic: 'plan',    to: ['calc', 'result', 'monthly', 'risk', 'test'], name: 'calc', hint: 'Подбор, риск-профиль, проверка на истории' },
+        { k: 'plan',    tx: 'Расчёт',   ic: 'plan',    to: ['calc', 'result', 'risk', 'test'], name: 'calc', hint: 'Подбор, риск-профиль, проверка на истории' },
         { k: 'academy', tx: 'Академия', ic: 'academy', to: ['academy'], name: 'rebalance' }
     ];
     var ADMIN = { k: 'admin', tx: 'Админка', ic: 'admin', to: ['admin'], name: 'admin' };
@@ -121,10 +120,9 @@
         return t || LEAF[k].tx;
     }
     function leavesOf(s) {
-        // готовые расчёты появляются вкладками, когда есть что показать (js/calc-mode.js)
-        return s.to.filter(function (k) {
-            return k === 'result' ? shown($('sbSubMix')) || curTab() === 'portfolio' : k !== 'monthly' || shown($('sbSubMonthly'));
-        });
+        // «Готовый портфель» — экран прежнего расчёта (телефон): вкладкой он виден,
+        // только пока на нём стоят, — по старой ссылке /portfolio
+        return s.to.filter(function (k) { return k !== 'result' || curTab() === 'portfolio'; });
     }
     // «Админка» по роли и вкладки, добавленные в админке
     function extraSections() {
@@ -169,10 +167,7 @@
             var p = pfxTab();
             return p.indexOf('trading') === 0 ? 'trading' : LEAF[p] || p.indexOf('pf:') === 0 ? p : 'overview';
         }
-        if (t === 'calc') {
-            var b = document.body.classList;
-            return b.contains('cx9-quiz') ? 'risk' : b.contains('cxm-monthly') && shown($('sbSubMonthly')) ? 'monthly' : 'calc';
-        }
+        if (t === 'calc') return document.body.classList.contains('pb-risk') ? 'risk' : 'calc';   // js/podbor.js
         if (t === 'market-bonds') return 'terminal';
         for (var k in LEAF) if (LEAF[k].tab === t) return k;
         return LEAF['x-' + t] ? 'x-' + t : '';
@@ -205,17 +200,8 @@
             goPf(leaf, function () { if (leaf === 'trading') window.pfxGoTrading(); else window.pfxGoTab(L.pfx); });
             return;
         }
-        if (leaf === 'risk') {
-            var open = document.body.classList.contains('cx9-quiz');   // начатый тест не сбрасываем
-            if (curTab() !== 'calc') window.switchTab('calc');
-            if (!open && window.r5OpenQuiz) window.r5OpenQuiz();
-        } else if (leaf === 'calc' || leaf === 'monthly') {
-            if (document.body.classList.contains('cx9-quiz') && window.r5CloseQuiz) window.r5CloseQuiz();
-            if (leaf === 'monthly') window.cxGoMonthly();
-            // уже на «Подборе» — значит, хотят начать с выбора типа портфеля
-            else if (was === 'calc' || was === 'monthly') { if (window.cxSetMode) window.cxSetMode('choose'); }
-            else window.switchTab('calc');
-        } else if (was !== leaf) window.switchTab(L.tab);
+        // подбор, риск-профиль и проверку на истории открывает их модуль (js/podbor.js)
+        if (!(window.PB && PB.go && PB.go(leaf)) && was !== leaf) window.switchTab(L.tab);
         sync();
     }
     // Раздел возвращает на вкладку, которую в нём открывали последней; клик по
@@ -224,7 +210,7 @@
         var here = place(), to = leavesOf(s);
         if (to.indexOf(here) >= 0) { go(to[0]); return; }
         var last = readJson(LAST_KEY)[s.k];
-        go(to.indexOf(last) >= 0 && last !== 'result' && last !== 'monthly' ? last : to[0]);
+        go(to.indexOf(last) >= 0 && last !== 'result' ? last : to[0]);
     }
     // новый портфель встаёт на место нажатой строки — туда же переходит фокус
     function addPortfolio() {
@@ -503,12 +489,16 @@
     }
 
     // ---------- вкладки страницы ----------
+    // Экраны «Расчёта» дополняют ряд: справа свежесть цен и тема, у риск-профиля
+    // метка с результатом, а во время покупки вместо вкладок одна дорога назад.
     function tabsHtml(here) {
-        var s = sectionOf(here), to = s ? leavesOf(s) : [];
+        var s = sectionOf(here), to = s ? leavesOf(s) : [], bar = window.PB && PB.bar ? PB.bar() : null;
         if (to.length < 2) return '';
+        if (bar && bar.back) return '<button type="button" class="pg-back" data-act="go" data-key="' + here + '">' + bar.back + '</button>' + bar.tail;
         return to.map(function (k) {
-            return '<a href="' + LEAF[k].href + '" data-act="go" data-key="' + k + '"' + (k === here ? ' class="on"' : '') + cur(k === here) + '>' + esc(leafName(k)) + '</a>';
-        }).join('');
+            return '<a href="' + LEAF[k].href + '" data-act="go" data-key="' + k + '"' + (k === here ? ' class="on"' : '') + cur(k === here) + '>' + esc(leafName(k)) +
+                (k === 'risk' && bar && bar.chip ? '<em>' + bar.chip + '</em>' : '') + '</a>';
+        }).join('') + (bar ? bar.tail : '');
     }
 
     // ---------- рендер ----------
@@ -688,6 +678,15 @@
             .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, 5).map(function (x) { return x[2]; });
     };
 
+    // тем же пользуется «Подбор» (js/podbor.js): кто вошёл, куда вести, как войти
+    function login() {
+        window.switchTab('home');
+        if (window.homeAuthMode) window.homeAuthMode('all');
+    }
+    window.sbAuthed = authed;
+    window.sbGo = go;
+    window.sbLogin = login;
+
     // ---------- клики ----------
     function onClick(e) {
         var hit = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -708,10 +707,8 @@
         else if (act === 'eye') window.ensurePortfoliosJs(function () { window.pfToggleHidden(key); sync(); });
         else if (act === 'add') addPortfolio();
         else if (act === 'broker') { if (window.brokerConnect) window.brokerConnect.open(); }
-        else if (act === 'login') {
-            window.switchTab('home');
-            if (window.homeAuthMode) window.homeAuthMode('all');
-        }
+        else if (act === 'login') login();
+        else if (act === 'theme') { if (window.requestThemeToggle) window.requestThemeToggle(); else window.toggleTheme(); }
         else if (act === 'settings') toggleSettings();
         else if (act === 'lesson') openLesson(key);
         else if (act === 'acad-off') {
@@ -755,12 +752,11 @@
     if (MQ.addEventListener) MQ.addEventListener('change', sync);
     else if (MQ.addListener) MQ.addListener(sync);
     window.addEventListener('resize', fit);
-    // экраны «Расчёта» переключают и со страницы (js/calc-r9.js, js/calc-mode.js):
-    // признак у них — класс на body
-    var calcAt = '';
+    // тему меняют в разных местах, а её кнопка стоит в ряду вкладок «Расчёта»
+    var dark = null;
     new MutationObserver(function () {
-        var b = document.body.classList, at = b.contains('cx9-quiz') + '|' + b.contains('cxm-monthly');
-        if (at !== calcAt) { calcAt = at; sync(); }
+        var now = document.body.classList.contains('dark-mode');
+        if (now !== dark) { dark = now; sync(); }
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // цены и доли надо освежать и там, где «Портфели» не открыты
     setInterval(tick, 60000);

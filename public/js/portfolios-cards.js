@@ -1822,6 +1822,26 @@
         var np = makePortfolio((name && name.trim()) || importName(source)); np.holdings = holds; np.src = source; PF.store.items.push(np); saveStore();
         PF.openMenu = null; ensureQuotes(true); PF.renderPortfolios(); autofillNkd(holds); toast('Импортировано: ' + holds.length);
     };
+    // Портфель из списка покупок «Подбора» (js/podbor.js): количество и цены уже
+    // известны, поэтому без разбора расчёта. o: { name, items, src, targetBond }.
+    // Возвращает { id } или { error } — сообщение покажет сам «Подбор», у своей кнопки.
+    window.pfCreateFrom = function (o) {
+        if (PF.store.items.length >= MAX_CARDS) {
+            return { error: 'У вас уже ' + MAX_CARDS + ' ' + PF.plural(MAX_CARDS, 'портфель', 'портфеля', 'портфелей') + ', это максимум. Удалите ненужный и возвращайтесь: отметки сохранятся.' };
+        }
+        var p = makePortfolio(String(o.name || '').trim().slice(0, 24)), kop = function (v) { return Math.round((+v || 0) * 100) / 100; };
+        p.src = o.src;
+        p.targetBond = clamp(Math.round(o.targetBond), 0, 100);
+        p.holdings = o.items.map(function (b) {
+            return { id: genId('h'), ticker: b.t, name: b.n, type: b.bond ? 'bond' : 'stock', echelon: b.ech || 0, buyDate: todayStr(), buyPrice: kop(b.p), qty: b.q,
+                nkd: b.bond ? kop(b.k) : 0, priceFromApi: true, nkdFromApi: !!b.bond, potAtBuy: b.bond ? null : potentialOf(b.t) };
+        });
+        PF.store.items.push(p);
+        saveStore();
+        ensureQuotes(true);
+        PF.renderPortfolios();
+        return { id: p.id };
+    };
     function closeImpMenus() {
         var any = document.querySelectorAll('.pf-impmenu.open');
         for (var i = 0; i < any.length; i++) {
