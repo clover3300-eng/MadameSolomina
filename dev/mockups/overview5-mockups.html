@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Обзор: состав и события</title>
-<meta name="claude:search" content="Живой макет страницы «Обзор» инвестиционного терминала, где «Состав», «Ребаланс» и «Избранное» оформлены как блок «Заявка» и имеют ту же ширину. Внизу карточка «События»: новости и выплаты рядом. Большой блок переключается между капиталом, картой рынка и доходностью, справа вертикальный состав с долями и бумагами, ниже выплаты и новости. По нажатию на бумагу блок становится графиком терминала с индикаторами и заявкой. В составе акции, облигации и фьючерсы, план ребаланса и избранное со стопами и тейками. Есть выбор портфеля, светлая и тёмная тема, состояния загрузки, сбоя и пустой страницы. Данные вымышлены.">
+<title>Обзор: состав и новости</title>
+<meta name="claude:search" content="Живой макет страницы «Обзор» инвестиционного терминала, где «Состав», «Ребаланс» и «Избранное» оформлены как блок «Заявка» и имеют ту же ширину. Внизу одна карточка: новости и выплаты рядом. Большой блок переключается между капиталом, картой рынка и доходностью, справа вертикальный состав с долями и бумагами, ниже выплаты и новости. По нажатию на бумагу блок становится графиком терминала с индикаторами и заявкой. В составе акции, облигации и фьючерсы, план ребаланса и избранное со стопами и тейками. Есть выбор портфеля, светлая и тёмная тема, состояния загрузки, сбоя и пустой страницы. Данные вымышлены.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -695,39 +695,32 @@ html.inner{touch-action:pan-x pan-y}html.inner main{min-height:0}html.inner #kc{
 }
 @media(min-width:1240px) and (max-width:1360px){.grid{--tk:360px}.x-g{grid-template-columns:minmax(0,1fr) 82px 58px 62px;padding-inline:12px}.x-2,.x-b,.x-sum{padding-inline:12px}.x-3{grid-template-columns:minmax(0,1fr) 76px 98px}.x-4{grid-template-columns:minmax(0,1fr) 72px 68px 68px}.x-s button{font-size:15.5px}.x-s .k{margin-left:6px;padding-inline:4px}.x-y button{font-size:13px;padding-inline:3px}}
 
-/* ---------- «События»: одна карточка, новости и выплаты рядом ---------- */
+/* ---------- новости и выплаты: одна карточка из двух половин, без рамок внутри ---------- */
 @media(min-width:1240px){
- .wd>.xk{flex:1;min-height:0;display:flex;flex-direction:column}
- .wd>.xk>.x-h{min-height:41px}
- .x-tt button{width:auto;padding:0 10px;font-size:12px;font-weight:600}
- .x-2{white-space:nowrap}.x-2>:last-child:not(:first-child){flex:none}
- .x-ev{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:9px;padding-top:10px}
- .x-pn{display:flex;flex-direction:column;min-height:0;margin:0}.x-pn>.x-d{flex:none}
- .x-bd{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none}.x-bd::-webkit-scrollbar{display:none}.x-bd.cut{-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}
- .x-d u{display:inline-block;min-width:17px;margin-left:7px;padding:0 5px;border-radius:99px;background:color-mix(in srgb,var(--c1) 17%,transparent);color:color-mix(in oklab,var(--c1) 72%,var(--ink));font:700 11.5px/16px var(--u);text-align:center;text-decoration:none}
- .x-rd{font:600 12.5px/16px var(--u);color:var(--mut);letter-spacing:0}.x-rd:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
- /* новость: чья и когда, полный заголовок в две строки, как бумага ходит сегодня */
- .x-nw{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:9px;align-items:start;width:100%;min-height:47px;padding:6px 14px 5px;border-top:1px solid var(--h)}.x-nw:first-child{border-top:0}.x-nw:hover,.x-py:hover,.x-py.hl{background:var(--hov)}
- .x-nw b{display:block;font-size:13px;font-weight:600;line-height:18px}.x-nw small{display:block;font-size:12px;line-height:17px;color:var(--mut)}
- .x-nw p{align-self:center;font-size:13px;line-height:18px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.x-nw.un p{color:var(--ink);font-weight:500}
- .x-nw>i{font:600 12.5px/18px var(--n);letter-spacing:-.02em;text-align:right}
- .x-nw.un::before{content:"";position:absolute;left:5px;top:12px;width:5px;height:5px;border-radius:50%;background:var(--c1)}
- /* выплаты */
- .x-yr{display:grid;grid-template-columns:repeat(12,1fr);padding:8px 7px 6px;border-bottom:1px solid var(--h);position:sticky;top:0}
- .x-yr button{padding:3px 0 2px;border-radius:6px;text-align:center;font-size:11px;line-height:15px;letter-spacing:-.02em;color:var(--mut)}.x-yr button:not(:disabled):hover{background:var(--hov);color:var(--ink)}.x-yr button:disabled{opacity:.6;cursor:default}
- .x-yr span{display:flex;flex-direction:column;justify-content:flex-end;gap:1px;height:40px;margin:0 3px 3px;border-bottom:1px solid var(--gb)}.x-yr i{min-height:2px;border-radius:1.5px 1.5px 0 0}.x-yr i+i{border-radius:0}
- .x-yr [aria-pressed=true]{color:var(--ink);font-weight:700;background:color-mix(in srgb,var(--ink) 7%,transparent)}.x-yr:has([aria-pressed=true]) [aria-pressed=false] i{opacity:.4}
- .x-pl{padding:4px 0}.x-py{display:grid;grid-template-columns:48px 64px minmax(0,1fr) auto;gap:6px;align-items:baseline;width:100%;padding:4px 14px;font-size:13px;line-height:18px;color:var(--mut);white-space:nowrap}.x-py b{font-weight:600;color:var(--ink)}.x-py .num{font:500 12.5px/18px var(--n);letter-spacing:-.02em}.x-py .num:last-child{font-weight:600;font-size:13px;color:var(--ink)}.x-py i{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:2px}
- .x-py s{text-decoration:none}.x-py em{display:none}
- .x-n{padding:26px 14px}
+ .wd>.xk{flex:1;min-height:0}
+ .x-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);padding:0}.x-two>section{display:flex;flex-direction:column;min-height:0;min-width:0;padding:12px 18px 14px}.x-two>section:first-child{padding-left:14px}.x-two>section:last-child{padding-right:14px}.x-two>section+section{border-left:1px solid var(--h)}
+ .x-two .x-h{min-height:41px}.x-two .x-h>.x-f{margin-left:auto}.x-two .x-h>.x-t+.x-f{margin-left:-4px}.x-tt button{width:auto;padding:0 10px;font-size:12px;font-weight:600}
+ /* новости: три крупных заголовка, под каждым одна тихая подпись */
+ .x-ns{flex:1;min-height:0;display:flex;flex-direction:column}.x-ns.open{overflow:hidden auto;scrollbar-width:none}.x-ns.open::-webkit-scrollbar,.x-pl::-webkit-scrollbar{display:none}.x-ns.open.cut,.x-pl.cut{-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}
+ .x-nw{flex:1 0 auto;max-height:86px;display:flex;flex-direction:column;justify-content:center;width:100%;padding:8px 0;border-top:1px solid var(--h)}.x-nw:first-child{border-top:0}.x-ns.open .x-nw{flex:none;padding-block:11px}
+ .x-nw p{font-size:15px;line-height:20px;font-weight:500;letter-spacing:-.005em;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}.x-nw.un p{font-weight:600;color:var(--ink)}.x-nw:hover p{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+ .x-nw small{display:block;margin-top:4px;font-size:12.5px;line-height:16px;color:var(--mut)}.x-nw small b{margin-right:8px;font-weight:600}
+ .x-mr{flex:none;align-self:flex-start;padding:6px 0 0;font-size:13px;line-height:18px;font-weight:500;color:var(--mut)}.x-mr:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+ /* выплаты: год столбиками, ниже выбранный месяц */
+ .x-yr{flex:none;display:grid;grid-template-columns:repeat(12,1fr);margin:14px -3px 0}
+ .x-yr button{text-align:center}.x-yr span{display:flex;align-items:flex-end;height:100px;margin:0 3px;border-bottom:1px solid var(--gb)}.x-yr i{width:100%;min-height:3px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--c1) 26%,transparent);transition:background .15s}.x-yr :disabled i{display:none}
+ .x-yr button:not(:disabled):hover i{background:color-mix(in srgb,var(--c1) 50%,transparent)}.x-yr [aria-pressed=true] i,.x-yr button[aria-pressed=true]:hover i{background:var(--c1)}
+ .x-yr small{display:block;height:16px;margin-top:5px;font-size:11.5px;line-height:16px;color:var(--mut);opacity:0}.x-yr .q small,.x-yr button:hover small{opacity:1}.x-yr [aria-pressed=true] small{opacity:1;font-weight:700;color:var(--ink)}
+ .x-mo{flex:none;display:flex;align-items:baseline;justify-content:space-between;margin-top:12px;padding-bottom:5px}.x-mo b{font-size:15px;font-weight:600;line-height:24px}.x-mo .num{font:700 18px/24px var(--n);letter-spacing:-.03em}
+ .x-pl{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none}
+ .x-py{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:baseline;width:100%;padding:4px 0;font-size:13px;line-height:19px;color:var(--mut)}.x-py b{font-weight:500;color:var(--ink)}.x-py .num{font:500 13px/19px var(--n);letter-spacing:-.02em;color:var(--ink)}.x-py:hover b,.x-py.hl b{text-decoration:underline;text-underline-offset:3px}
+ .x-n{padding:34px 0;font-size:13px}
  /* ---------- ставки: строка чисел без значков ---------- */
  .dock:not(.bare){padding-left:22px}
  .dk{gap:0}.dk>div{position:relative;display:flex;align-items:baseline;gap:9px;padding:0 20px;line-height:20px}.dk>div:first-child{padding-left:0}.dk>div+div::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:var(--line2)}
  .dk small{font-size:13px;line-height:20px;font-weight:500;color:var(--mut)}.dk b{font:600 14px/20px var(--n);letter-spacing:-.02em;color:var(--ink)}
 }
-@media(min-width:1240px) and (max-width:1360px){.x-ev{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.x-nw p{-webkit-line-clamp:3}.x-nw{grid-template-columns:46px minmax(0,1fr) auto;gap:7px;padding-inline:12px}.x-nw.un::before{left:4px}.x-py{grid-template-columns:44px 58px minmax(0,1fr) auto;gap:5px;padding-inline:12px}.x-yr{padding-inline:5px}.x-yr button{font-size:10.5px}.x-yr span{margin-inline:2px}.dock:not(.bare){padding-left:18px}.dk>div{gap:7px;padding-inline:13px}.dk small{font-size:12.5px}.dk small span{display:none}.dk b{font-size:13.5px}}
-@media(min-width:1361px) and (max-width:1430px){.x-ev{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.x-py{grid-template-columns:46px 60px minmax(0,1fr) auto;gap:5px}}
-@media(min-width:1240px) and (max-width:1279px){.x-py{padding-inline:10px}.x-py s{display:none}.x-py em{display:inline!important}}
+@media(min-width:1240px) and (max-width:1360px){.x-two>section{padding-inline:14px}.x-nw p{font-size:14px;line-height:19px}.x-nw{padding-block:7px}.x-yr small{font-size:11px}.dock:not(.bare){padding-left:18px}.dk>div{gap:7px;padding-inline:13px}.dk small{font-size:12.5px}.dk small span{display:none}.dk b{font-size:13.5px}}
 </style>
 </head>
 <body class="light-mode sbg-plain sbg-dawn">
@@ -1048,31 +1041,31 @@ function xFav(){
  <div class="x-c"><section class="x-z"><div class="x-g x-4 x-d"><span>Бумага</span><span>Цена</span><span>Стоп</span><span>Тейк</span></div><div class="x-l x-fv">${L.map(([t])=>{const u=info(t),O=of(t),g=k=>O.find(o=>o.k==k),b=g('lim');
   return`<button class="x-g x-4 ${TV==t?'on':''}" data-tk="${t}" title="${u[0]}: открыть график"><span>${tkr(t)}</span><span>${P(u[1])}<small class="${cl(u[2])}">${pct(u[2])}</small></span>${b?`<span class="bu">${b.s=='buy'?'купить':'продать'} по <span class="num">${P(b.p)}</span><small class="${A(b)<3?'nr':''}">осталось <span class="num">${x1(A(b))}</span></small></span>`:O.length?lvl(g('sl'),'стопа')+lvl(g('tp'),'тейка'):'<span class="bu no">заявок нет</span>'}</button>`}).join('')}</div></section>${L.some(([t])=>of(t).some(o=>o.k!='lim'))?'<p class="x-n">Под ценой стопа и тейка показано, сколько до неё осталось</p>':''}</div><button class="x-go s" data-say="На сайте откроется поиск бумаги">Добавить бумагу</button>`;
 }
-/* ---------- «События» полной версии: слева новости, справа выплаты на год вперёд ---------- */
-const MF=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-// EVA: на открытой бумаге попросили показать события всех; EVM: выбранный на графике выплат месяц
-let EVA='',EVM=null;
+/* ---------- нижняя карточка полной версии: слева новости, справа выплаты; на экране только главное ---------- */
+const MF=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+// EVA: на открытой бумаге попросили события всех; EVM: выбранный месяц выплат; EVN: лента новостей раскрыта
+let EVA='',EVM=null,EVN=false;
 function lowEv(){
- const el=$('pay'),pane=(c,h,b)=>`<section class="x-z x-pn ${c}">${h}<div class="x-bd">${b}</div></section>`,box=(b,x='')=>{el.innerHTML=`<div class="xk"><div class="x-h"><h2>События<em>${S.st=='empty'?'по вашим бумагам':x&&TV?info(TV)[0]:'по вашим бумагам'}</em></h2>${x}</div><div class="x-ev">${b}</div></div>`};
- el.setAttribute('aria-label','События');const hd=(a,b='')=>`<div class="x-d x-2"><span>${a}</span>${b}</div>`,no=t=>`<p class="x-n">${t}</p>`,sk=(h,n)=>`<div class="sk" style="height:${h}px;margin:10px 14px 0;border-radius:8px"></div>`.repeat(n);
- if(S.st=='load')return box(pane('',hd('Новости'),sk(32,5))+pane('',hd('Выплаты'),sk(58,1)+sk(20,5)));
- if(S.st=='empty')return box(pane('',hd('Новости'),no('Здесь появятся новости ваших бумаг'))+pane('',hd('Выплаты'),no('Здесь появятся купоны и дивиденды с датами')));
+ const el=$('pay'),box=(a,b)=>{el.innerHTML=`<div class="xk x-two"><section aria-label="Новости">${a}</section><section aria-label="Выплаты">${b}</section></div>`};el.setAttribute('aria-label','Новости и выплаты');
+ const h=(t,sub='',x='')=>`<div class="x-h"><h2>${t}${sub?`<em>${sub}</em>`:''}</h2>${x}</div>`,no=t=>`<p class="x-n">${t}</p>`,sk=(q,n)=>`<div class="sk" style="height:${q}px;margin-top:14px;border-radius:8px;flex:none"></div>`.repeat(n);
+ if(S.st=='load')return box(h('Новости')+sk(56,3),h('Выплаты')+sk(96,1)+sk(24,4));
+ if(S.st=='empty')return box(h('Новости')+no('Здесь появятся новости ваших бумаг'),h('Выплаты')+no('Здесь появятся купоны и дивиденды с датами'));
  // открыта бумага, и по ней есть события: показываем их, остальные в одном нажатии
  const own=calc(pfs()).L.map(r=>r.t),aP=pays(),has=TV&&(own.includes(TV)&&NEWS[TV]||aP.some(p=>p.t==TV)),one=has&&EVA!=TV?TV:'',ok=t=>!one||t==one;
- const P=aP.filter(p=>ok(p.t)),nt=own.filter(t=>NEWS[t]&&ok(t)),nn=nt.reduce((s,t)=>s+unr(t).length,0),year=P.reduce((s,p)=>s+p.s,0);
- const E=nt.flatMap(t=>NEWS[t].map((x,i)=>({t,x,i}))).sort((a,b)=>a.x[2]-b.x[2]||ago(a.x[1])-ago(b.x[1])),when=s=>s.replace(/ минут\S*/,' мин').replace(/ час\S*/,' ч').replace(/ дн\S*| день/,' дн').replace(' назад','');
- const news=E.map(({t,x,i})=>`<button class="x-nw ${x[3]?'un':''}" data-nr="${t}" data-i="${i}" title="${x[0]}. Открыть на Smart-Lab"><span><b>${t}</b><small>${when(x[1])}</small></span><p>${x[0]}</p>${x[2]?'<i></i>':`<i class="num ${cl(info(t)[2])}" title="${info(t)[0]} сегодня">${pct(info(t)[2])}</i>`}</button>`).join('');
- // выплаты: двенадцать месяцев столбиками, под ними список; нажатый месяц оставляет в списке только себя
+ const P=aP.filter(p=>ok(p.t)),nt=own.filter(t=>NEWS[t]&&ok(t)),nn=nt.reduce((s,t)=>s+unr(t).length,0);
+ const E=nt.flatMap(t=>NEWS[t].map((x,i)=>({t,x,i}))).sort((a,b)=>a.x[2]-b.x[2]||ago(a.x[1])-ago(b.x[1])),K=3,cut=E.length-K;
+ const news=E.length?`<div class="x-ns ${EVN?'open':''}">${E.slice(0,EVN?99:K).map(({t,x,i})=>`<button class="x-nw ${x[3]?'un':''}" data-nr="${t}" data-i="${i}" title="${x[0]}. Открыть на Smart-Lab"><p>${x[0]}</p><small><b>${t}</b>${x[1]}</small></button>`).join('')}</div>${cut>0?`<button class="x-mr" data-en>${EVN?'Свернуть':`Ещё ${cut} ${plural(cut,'новость','новости','новостей')}`}</button>`:''}`:no(one?'По этой бумаге новостей нет':'По этим бумагам свежих новостей нет');
+ const pick=has?`<div class="x-t x-tt" role="group" aria-label="Чьи события показать"><button data-ea="" aria-pressed="${!!one}">${TV}</button><button data-ea="${TV}" aria-pressed="${!one}">Все</button></div>`:'',tick=nn?`<button class="x-f" data-nw="all" title="Отметить прочитанными" aria-label="Отметить новости прочитанными">${I(IC.tick)}</button>`:'';
+ // выплаты: всегда выбран один месяц, сначала ближайший; его сумма и бумаги под графиком
  const key=x=>dt(x).getUTCFullYear()*12+dt(x).getUTCMonth(),k0=key(NOW)+(aP.some(p=>key(p.d)==key(NOW))?0:1),sm=L=>L.reduce((s,p)=>s+p.s,0),B=Array.from({length:12},(_,i)=>P.filter(p=>key(p.d)==k0+i)),mx=Math.max(...B.map(sm),1);
- if(EVM!=null&&!B[EVM-k0]?.length)EVM=null;
- const L=EVM==null?P:B[EVM-k0],yr=`<div class="x-yr" role="group" aria-label="Выплаты по месяцам">${B.map((b,i)=>{const q=sm(b),c=sm(b.filter(p=>p.b)),k=k0+i,n=MF[k%12];return`<button data-em="${k}" ${q?'':'disabled'} aria-pressed="${EVM==k}" title="${n}: ${q?rub(q):'выплат нет'}" aria-label="${n}: ${q?rub(q):'выплат нет'}"><span>${q>c?`<i style="height:${(q-c)/mx*100}%;background:var(--stk)"></i>`:''}${c?`<i style="height:${c/mx*100}%;background:var(--bnd)"></i>`:''}</span>${MN[k%12]}</button>`}).join('')}</div>`;
- const pay=P.length?yr+`<div class="x-pl">${L.map(p=>`<button class="x-py" data-tk="${p.t}" title="${p.n}, ${p.b?'купон':'дивиденды, дата отсечки'}: открыть график"><span class="num">${dm(p.d)}</span><b>${p.t}</b><span><i style="background:var(--${p.b?'bnd':'stk'})"></i>${p.b?'купон':'див<s>иденды</s><em>.</em>'}</span><span class="num">${rub(p.s)}</span></button>`).join('')}</div>`:'';
- const old=[...el.querySelectorAll('.x-bd')].map(b=>b.scrollTop),same=el.dataset.v==one+S.scope;
- box(pane('',hd(`Новости${nn?`<u title="Непрочитанных: ${nn}">${nn}</u>`:''}`,nn?`<button class="x-rd" data-nw="all">Прочитать всё</button>`:''),news||no(one?'По этой бумаге новостей нет':'По этим бумагам свежих новостей нет'))
-  +pane('x-pp',hd(EVM==null?'Выплаты':`Выплаты в ${['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'][EVM%12]}`,P.length?`<span>${rub(EVM==null?year:sm(L))}${EVM==null?' за год':''}</span>`:''),pay||no('В ближайший год выплат не ждём')),
-  has?`<div class="x-t x-tt" role="group" aria-label="Чьи события показать"><button data-ea="" aria-pressed="${!!one}">${TV}</button><button data-ea="${TV}" aria-pressed="${!one}">Все</button></div>`:'');
- if(has&&!one)el.querySelector('.x-h em').textContent='по вашим бумагам';
- el.dataset.v=one+S.scope;el.querySelectorAll('.x-bd').forEach((c,i)=>{const cut=()=>c.classList.toggle('cut',c.scrollHeight-c.scrollTop-c.clientHeight>6);if(same)c.scrollTop=old[i]||0;c.onscroll=cut;cut()});
+ const near=B.findIndex(b=>b.length),m=EVM!=null&&B[EVM-k0]?.length?EVM-k0:near;
+ const pay=near<0?no('В ближайший год выплат не ждём'):`<div class="x-yr" role="group" aria-label="Выплаты по месяцам">${B.map((b,i)=>{const q=sm(b),k=k0+i,n=MF[k%12];return`<button data-em="${k}" ${q?'':'disabled'} aria-pressed="${i==m}" class="${i%3?'':'q'}" title="${n}: ${q?rub(q):'выплат нет'}" aria-label="${n}: ${q?rub(q):'выплат нет'}"><span><i style="height:${q/mx*100}%"></i></span><small>${MN[k%12]}</small></button>`}).join('')}</div>
+ <p class="x-mo"><b>${MF[(k0+m)%12]}</b><span class="num">${rub(sm(B[m]))}</span></p>
+ <div class="x-pl">${B[m].map(p=>`<button class="x-py" data-tk="${p.t}" title="${p.n}, ${p.b?'купон':'дивиденды, дата отсечки'}: открыть график"><span>${dt(p.d).getUTCDate()} ${MS[dt(p.d).getUTCMonth()]}</span><b>${p.t}</b><span class="num">${rub(p.s)}</span></button>`).join('')}</div>`;
+ const old=el.querySelector('.x-ns')?.scrollTop||0,same=el.dataset.v==one+S.scope;
+ box(h('Новости',nn?`${nn} ${plural(nn,'новая','новые','новых')}`:'',pick+tick)+news,h('Выплаты',near<0?'':`${rub(sm(P))} за год`)+pay);
+ el.dataset.v=one+S.scope;const c=el.querySelector('.x-ns');if(c&&same)c.scrollTop=old;
+ el.querySelectorAll('.x-ns,.x-pl').forEach(c=>{const f=()=>c.classList.toggle('cut',c.scrollHeight-c.scrollTop-c.clientHeight>6);c.onscroll=f;f()});
 }
 const low=()=>{$('news').innerHTML='';lowEv()};
 function comp(){
@@ -1139,7 +1132,7 @@ function nwAct(d){const a=d.nw,x=$('news').querySelector('.nst')?.scrollLeft||0;
  else if(a=='prev')NV.i--;else if(a=='next'){if(NV.i<NV.l.length-1)NV.i++;else{const n=calc(pfs()).L.map(r=>r.t).find(t=>NEWS[t]&&unr(t).length);NV=n?{m:'play',t:n,i:0,l:unr(n)}:{m:'feed'}}}
  news();const s=$('news').querySelector('.nst');if(s)s.scrollLeft=x;$('news').querySelector(`[data-nw="${a}"]${d.t?`[data-t="${d.t}"]`:''}:not(:disabled)`)?.focus({preventScroll:true})}
 // в полной версии новости и выплаты стоят одной карточкой
-const WD=[['pay','События','Новости и выплаты по вашим бумагам'],['rates','Ставки','Слева на нижней панели']];
+const WD=[['pay','Новости и выплаты','По вашим бумагам'],['rates','Ставки','Слева на нижней панели']];
 const WL=[['pay','Выплаты','Купоны и дивиденды'],['news','Новости по позициям','Свежее по вашим бумагам'],['rates','Ставки','Слева на нижней панели']];
 function widgets(){
  const wide=S.wide&&TV,desk=deskQ.matches,on=(desk?['pay']:['news','pay']).filter(k=>S.w[k]),x=on.slice(2);WL.forEach(([k])=>{if(k!='rates')$(k).hidden=!on.includes(k)});$('dk').hidden=!S.w.rates;$('dock').classList.toggle('bare',!S.w.rates);document.querySelector('.grid').classList.toggle('wide',!!wide);
@@ -1282,7 +1275,8 @@ document.addEventListener('click',e=>{
  if(b.id=='th'){const r=document.documentElement;r.dataset.theme=r.dataset.theme=='dark'?'light':'dark';all();KC&&KC.setStyles(kcStyle());return}
  if(d.say){toast(d.say);return}
  if('full' in d){S.full=!S.full;comp();return}
- if('em' in d){EVM=EVM==d.em?null:+d.em;lowEv();document.querySelector(`[data-em="${d.em}"]`).focus({preventScroll:true});return}
+ if('em' in d){EVM=+d.em;lowEv();document.querySelector(`[data-em="${d.em}"]`).focus({preventScroll:true});return}
+ if('en' in d){EVN=!EVN;lowEv();document.querySelector('[data-en]').focus({preventScroll:true});return}
  if('ea' in d){EVA=d.ea;lowEv();document.querySelector(`[data-ea="${d.ea}"]`)?.focus({preventScroll:true});return}
  if(d.nw){nwAct(d);return}
  if(d.nr){NEWS[d.nr][d.i][3]=0;news();toast('На сайте новость откроется на Smart-Lab');return}
