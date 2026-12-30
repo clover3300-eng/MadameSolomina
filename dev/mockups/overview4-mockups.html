@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Обзор: новая композиция</title>
-<meta name="claude:search" content="Живой макет страницы «Обзор» инвестиционного терминала. Большой блок переключается между капиталом, картой рынка и доходностью, справа вертикальный состав с долями и бумагами, ниже выплаты и новости. В составе есть план ребаланса, рядом блок новостей и панель виджетов. Есть выбор портфеля, светлая и тёмная тема, состояния загрузки, сбоя и пустой страницы. Данные вымышлены.">
+<meta name="claude:search" content="Живой макет страницы «Обзор» инвестиционного терминала. Большой блок переключается между капиталом, картой рынка и доходностью, справа вертикальный состав с долями и бумагами, ниже выплаты и новости. По нажатию на бумагу блок становится графиком терминала с индикаторами и заявкой. В составе акции, облигации и фьючерсы, план ребаланса и избранное со стопами и тейками. Есть выбор портфеля, светлая и тёмная тема, состояния загрузки, сбоя и пустой страницы. Данные вымышлены.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -14,14 +14,14 @@
  --ink:#1b2433;--mut:#536176;--dim:#66748a;--line:rgba(24,38,60,.09);--line2:rgba(24,38,60,.16);
  --card:rgba(255,255,255,.55);--edge:rgba(255,255,255,.75);--off:rgba(24,38,60,.035);--hov:rgba(24,38,60,.055);--pop:#fff;
  --btn:#141b26;--btn-ink:#fff;--pos:#0b7443;--neg:#b93a0b;--warn:#96590a;
- --stk:#c9663f;--bnd:#3f73b0;--csh:#94a3b8;--pa:#2f6fe0;--pb:#0e8f63;--pc:#b0740a;--idx:#66748a;
+ --stk:#c9663f;--bnd:#3f73b0;--fut:#97720a;--csh:#94a3b8;--pa:#2f6fe0;--pb:#0e8f63;--pc:#b0740a;--idx:#66748a;
  --shadow:0 16px 40px -20px rgba(24,38,60,.32),inset 0 1px 0 rgba(255,255,255,.8);
  --t:Georgia,'Times New Roman',serif;--u:Inter,-apple-system,'Segoe UI',sans-serif;--n:'JetBrains Mono',ui-monospace,Menlo,monospace}
 :root[data-theme=dark]{color-scheme:dark;
  --ink:#e8eef7;--mut:#a5b2c4;--dim:#8b99ad;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.17);
  --card:rgba(28,39,53,.55);--edge:rgba(255,255,255,.14);--off:rgba(0,0,0,.2);--hov:rgba(255,255,255,.055);--pop:#1d2735;
  --btn:#e8eef7;--btn-ink:#0c1016;--pos:#3ed598;--neg:#ff9466;--warn:#f0b354;
- --stk:#d9744b;--bnd:#5b8fcc;--csh:#7d8ba0;--pa:#5b93f5;--pb:#22a878;--pc:#c98a1e;--idx:#8b99ad;
+ --stk:#d9744b;--bnd:#5b8fcc;--fut:#c98a1e;--csh:#7d8ba0;--pa:#5b93f5;--pb:#22a878;--pc:#c98a1e;--idx:#8b99ad;
  --shadow:0 16px 40px -20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#f1f6fb;color:var(--ink);font:14px/1.45 var(--u);-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -37,12 +37,12 @@ h1,h2,p{margin:0}
 /* ---------- каркас ---------- */
 .dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%}.comp .ft{justify-content:flex-start;gap:22px}.proto hr:last-child,.proto #th{flex:none}
 #appShell,.fly{display:none}
-main{position:relative;z-index:1;padding:20px 32px 90px 24px;max-width:1560px;margin:0 auto}
+main{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column;padding:20px 32px 16px 24px;max-width:1560px;margin:0 auto}
 .h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(min-width:1024px){
  #appShell{display:flex;flex-direction:column;position:fixed;left:0;top:0;width:290px;height:calc(100dvh/.9);zoom:.9;z-index:40}
  #appShell>#sideBar{flex:1;min-height:0}
- .fly{display:block;zoom:.9}.fly #pfActBar{z-index:45}.fly #pfxFab{z-index:46}
+ .fly{display:block;zoom:.9}.fly #pfxFab{z-index:46}
  .app{padding-left:261px}
 }
 .top{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
@@ -63,8 +63,54 @@ main{position:relative;z-index:1;padding:20px 32px 90px 24px;max-width:1560px;ma
 .wd{grid-column:var(--col,span 4);order:var(--ord,0);height:322px}
 [hidden]{display:none!important}
 .wd{display:flex;flex-direction:column}
-.rates{grid-column:1/13;display:flex;align-items:center;padding:13px 20px;gap:10px 34px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
-.rates b{font-weight:600;font-size:14px;color:var(--ink);margin-left:8px}.rates em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--dim)}
+.star{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--dim);margin-right:-8px}.star:hover{background:var(--hov);color:var(--ink)}.star svg{width:18px;height:18px}
+.star[aria-pressed=true]{color:#c78a06}.star[aria-pressed=true] svg{fill:currentColor}.dark-mode .star[aria-pressed=true]{color:#f0b354}
+.hd .star{margin-left:0}
+/* ---------- нижняя панель: ставки и кнопки одной капсулой ---------- */
+.dock{position:sticky;bottom:16px;margin-top:auto;z-index:45;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 0 0 20px;border-radius:999px;background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 24px -10px rgba(24,38,60,.35);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+.dark-mode .dock{background:rgba(26,36,52,.93);border-color:rgba(255,255,255,.1)}
+.dk{display:flex;gap:22px;font-size:12.5px;color:var(--mut);white-space:nowrap;flex:1;overflow:hidden}.dk b{color:var(--ink);font-weight:600;margin-left:6px;font-size:13px}
+.dock.bare{width:max-content;margin-left:auto;padding-left:0}
+@media(min-width:1024px){.dock #pfActBar{position:relative;right:auto;bottom:auto;zoom:.9;background:none;border:0;box-shadow:none;backdrop-filter:none;flex:none}.dock .pfab-go,.dock .pfab-go:hover,.dark-mode .dock .pfab-go{background:linear-gradient(#5b67f2,#4453ef)!important;color:#fff!important}}
+@media(max-width:1023px){.dock{position:static;border-radius:14px;padding:12px 14px}.dock #pfActBar{display:none}.dk{flex-wrap:wrap;gap:6px 20px}.dock.bare{display:none}}
+@media(min-width:1024px) and (max-width:1379px){.dk .x{display:none}}
+/* ---------- график терминала вместо блока ---------- */
+.stage{position:relative}.stage.tvon>:not(#tv){visibility:hidden}
+.tv{position:absolute;inset:0;display:flex;flex-direction:column}
+.th{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.th .nm{line-height:1.25;overflow:hidden}.th .nm b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.th .nm span{font-size:12px;color:var(--dim);white-space:nowrap}
+.th .px{line-height:1.25;margin:0 auto 0 8px;white-space:nowrap}.th .px b{display:block;font-size:16px;font-weight:700;letter-spacing:-.02em}.th .px span{font-size:12px;font-weight:600}
+.ibt{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--mut)}.ibt:hover,.ibt[aria-pressed=true]{background:var(--hov);color:var(--ink)}
+.th .star{margin:0}
+.bs2{flex:none;padding:8px 15px;border-radius:10px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}.bs2.buy{background:#0f7a47}.bs2.sell{background:#b93a0b}.bs2.off{background:var(--hov);color:var(--ink)}.bs2:hover{filter:brightness(1.1)}.bs2:disabled{opacity:.45;cursor:default;filter:none}
+.tb{display:flex;align-items:center;gap:2px;padding:5px 12px;flex:none;position:relative}.tb .seg{margin:0}.tb .r{margin-left:auto;display:flex;gap:2px}
+.tb .mb{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;font-size:12.5px;font-weight:500;color:var(--mut)}.tb .mb svg{width:15px;height:15px}.tb .mb:hover,.tb .mb[aria-expanded=true]{background:var(--hov);color:var(--ink)}
+.tm{position:absolute;right:12px;top:36px;z-index:6;width:400px;max-width:calc(100% - 24px);max-height:236px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;padding:6px;border-radius:12px;background:var(--pop);border:1px solid var(--line2);box-shadow:0 20px 44px -16px rgba(15,23,42,.5)}
+.tm button{padding:7px 9px;border-radius:8px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center}.tm button:hover{background:var(--hov)}.tm button svg{width:14px;height:14px;color:var(--pos)}
+.tbd{flex:1;min-height:0;display:flex}.tvc{flex:1;display:flex;flex-direction:column}#kc{flex:1;min-height:0;margin:0 4px 4px 8px;position:relative}
+.tko{width:262px;flex:none;border-left:1px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:7px;overflow:auto;font-size:12.5px;color:var(--mut)}
+.sd{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:10px;background:var(--off);flex:none}.sd button{padding:6px;text-align:center;border-radius:8px;font-size:13px;font-weight:600}
+.sd [aria-pressed=true][data-v=buy]{background:#0f7a47;color:#fff}.sd [aria-pressed=true][data-v=sell]{background:#b93a0b;color:#fff}
+.tko .seg{margin:0;justify-content:space-between}.tko .seg button{padding:4px 8px}
+.fl{display:flex;align-items:center;height:35px;padding:0 4px 0 11px;border-radius:10px;border:1px solid var(--line2);flex:none}.fl:focus-within{border-color:var(--pa)}
+.fl input,.fl select{flex:1;width:40px;border:0;background:none;color:var(--ink);font:600 13.5px var(--n);text-align:right;outline:0;padding:0 6px;-moz-appearance:textfield}.fl select{font:500 13px var(--u);text-align-last:right;appearance:none}.fl select option{background:var(--pop);color:var(--ink)}
+.fl input::-webkit-inner-spin-button{display:none}.fl button{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:16px;color:var(--mut)}.fl button:hover{background:var(--hov)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:none}.f2 .fl{padding-left:9px}
+.sm{display:flex;justify-content:space-between;gap:10px;flex:none}.sm b{color:var(--ink);font-weight:600}.sm.er{color:var(--neg)}
+.tko .bs2{margin-top:auto;width:100%;text-align:center;padding:10px}.tko .ln{text-align:center;padding:4px}
+.grid.wide .stage{height:747px}.grid.wide .comp{grid-row:1/2}
+/* ---------- избранное ---------- */
+.fch{display:flex;gap:1px;padding:4px 14px 8px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}.fch button{flex:none;padding:5px 7px;border-radius:8px;font-size:12.5px;font-weight:500;color:var(--mut)}.fch button[aria-pressed=true]{background:var(--hov);color:var(--ink);font-weight:600}
+.fr{display:block;width:100%;height:67px;padding:9px 20px 0;border-bottom:1px solid var(--line)}.fr:hover,.fr.hl,.fr.on,.row.on{background:var(--hov)}
+.fr .t{display:flex;align-items:baseline;gap:7px;font-size:13.5px}.fr .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fr .t .tk{font-size:12px;color:var(--dim)}.fr .t .p{margin-left:auto;font-size:13px;font-weight:600}.fr .t .c{font-size:12px;font-weight:600;min-width:46px;text-align:right}
+.fr .t svg{width:13px;height:13px;align-self:center;fill:currentColor;stroke-width:2;flex:none}
+.rl{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mut)}.rl .num{font-size:12px}
+.rl u{flex:1;height:4px;border-radius:2px;position:relative;background:var(--line2)}.rl u i{position:absolute;top:0;height:100%;border-radius:2px}.rl u s{position:absolute;top:-4px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--pop)}
+.rl em{font-style:normal;margin-left:auto}.rl em.nr{color:var(--warn);font-weight:600}
+/* ---------- заявки и секторы ---------- */
+.it.or{grid-template-columns:62px minmax(0,1fr) auto 48px 26px;gap:10px}.or .k{font-size:12px;font-weight:600}.or .p{font-size:12.5px;color:var(--mut);text-align:right}.or .ibt{width:26px;height:26px}.or .ibt svg{width:14px;height:14px}
+.or .a{cursor:pointer}.or .a:hover{text-decoration:underline;text-underline-offset:3px}
+.it.sc{grid-template-columns:104px minmax(0,1fr) 46px;height:36px}.sc .z{position:relative;height:10px;border-radius:3px;background:var(--hov)}.sc .z i{position:absolute;inset:0 auto 0 0;border-radius:0 4px 4px 0;background:var(--stk)}.sc .z u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
 
 /* ---------- сцена ---------- */
 .tabs{display:grid;grid-template-columns:1.3fr 1fr 1fr;background:var(--off)}
@@ -111,11 +157,11 @@ h2{font:400 18px/1.3 var(--t)}
 .mix i{border-radius:3px;min-width:4px;transition:opacity .15s}.mix i:first-child{border-radius:7px 3px 3px 7px}.mix i:last-of-type{border-radius:3px 7px 7px 3px}
 .mix i.dimd{opacity:.28}
 .mix u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:2px;margin-left:-1px}
-.cls{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px;padding:9px 12px 10px}
+.cls{display:flex;justify-content:space-between;gap:2px;padding:9px 12px 10px}
 .cls button{padding:6px 8px;border-radius:10px;font-size:12.5px;color:var(--mut)}
 .cls button:hover{background:var(--hov)}.cls button[aria-pressed=true]{background:var(--hov);box-shadow:inset 0 0 0 1px var(--line2)}
-.cls span{display:flex;align-items:center;gap:7px}.cls span i{width:9px;height:9px;border-radius:3px}
-.cls b{display:block;font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.cls i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.cls b{display:block;font-size:15px;margin-top:1px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
 .goal{display:flex;align-items:center;gap:10px;margin:0 12px 12px;padding:9px 9px 9px 12px;border-radius:11px;background:var(--off);font-size:12.5px;line-height:1.4;color:var(--mut)}.goal b{color:var(--ink);font-weight:600}
 .goal svg{color:var(--pos)}.goal.warn{background:rgba(224,138,16,.13)}.goal.warn svg{color:var(--warn)}.goal .go{padding:7px 12px}.goal .go[data-v=pap]{background:var(--pop);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 .pg{display:flex;align-items:center;gap:8px;padding:9px 20px 3px;font-size:13px;font-weight:600;height:36px}.pg .num{margin-left:auto;font-size:12.5px;color:var(--mut);font-weight:500}.pg .num b{color:var(--ink)}
@@ -159,18 +205,18 @@ h2{font:400 18px/1.3 var(--t)}
 .sk{background:var(--hov);border-radius:8px;animation:sk 1.4s ease-in-out infinite}@keyframes sk{50%{opacity:.45}}
 .msg{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:20px;color:var(--mut);font-size:13.5px}
 .msg b{font:400 18px var(--t);color:var(--ink)}.msg p{max-width:340px}.msg .go{margin:10px 0 0}
-.toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:var(--btn);color:var(--btn-ink);padding:10px 16px;border-radius:11px;font-size:13.5px;z-index:60}.toast[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--btn);color:var(--btn-ink);padding:10px 16px;border-radius:11px;font-size:13.5px;z-index:60}.toast[hidden]{display:none}
 .wp{position:fixed;right:20px;bottom:138px;z-index:47;width:308px;padding:8px;border-radius:16px;background:var(--pop);border:1px solid var(--line2);box-shadow:0 26px 60px -18px rgba(15,23,42,.5)}
 .wp h2{padding:8px 10px 6px}.wp button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border-radius:10px;font-size:13.5px}.wp button:hover{background:var(--hov)}.wp button span{flex:1;font-weight:500}.wp button em{display:block;font-style:normal;font-weight:400;font-size:12px;color:var(--dim)}
 .wp .sw{flex:none;width:34px;height:20px;border-radius:10px;background:var(--line2);position:relative;transition:background .15s}.wp .sw:after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;transition:left .15s}.wp [aria-checked=true] .sw{background:#4453ef}.wp [aria-checked=true] .sw:after{left:16px}
 .wp hr{border:0;border-top:1px solid var(--line);margin:6px 10px}
-.proto{position:fixed;left:285px;bottom:18px;z-index:50;display:flex;align-items:center;gap:4px;padding:5px 8px 5px 14px;border-radius:13px;background:#141b26;color:#c3cddb;font-size:12.5px;box-shadow:0 16px 40px -12px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12);max-width:calc(100vw - 20px);overflow-x:auto;white-space:nowrap}
-@media(min-width:1024px){#th,.proto u:last-of-type{display:none}}@media(max-width:1023px){.proto{left:10px;bottom:10px}}@media(min-width:1024px) and (max-width:1339px){.proto{bottom:66px}}
-.proto button{flex:none;padding:6px 10px;border-radius:8px}.proto button[aria-pressed=true]{background:rgba(255,255,255,.15);color:#fff;font-weight:600}
-.proto u{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 6px;flex:none}
+.proto{display:flex;align-items:center;gap:2px;margin:18px 0 14px;font-size:12.5px;color:var(--dim);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+@media(min-width:1024px){#th,.proto u:last-of-type{display:none}}
+.proto button{flex:none;padding:6px 10px;border-radius:8px}.proto button:hover{color:var(--ink)}.proto button[aria-pressed=true]{background:var(--hov);color:var(--ink);font-weight:600}
+.proto u{width:1px;height:18px;background:var(--line2);margin:0 6px;flex:none}
 
 @media(max-width:1239px){
- .stage,.comp,.wd{grid-column:1/-1;grid-row:auto}.comp{order:1}.wd{order:2}.rates{order:3}.comp>div{position:static}
+ .stage,.comp,.wd{grid-column:1/-1;grid-row:auto}.comp{order:1}.wd{order:2}.comp>div{position:static}
 }
 @media(min-width:700px) and (max-width:1239px){.wd{grid-column:span 6}.wd.last{grid-column:1/13}}
 @media(max-width:699px){
@@ -180,7 +226,7 @@ h2{font:400 18px/1.3 var(--t)}
  .tabs .v{font-size:21px}.tabs button:first-child .v{font-size:29px}
  .bar{padding:10px 14px 0}.bar .seg{margin-left:-8px}.plot{margin:4px 14px 12px}.view{height:380px}.say{padding:12px 14px;flex-wrap:wrap}.say span{flex:1 1 220px}.go{min-height:44px}
  .hd{flex-wrap:wrap;padding-inline:14px}.row,.gr,.pg,.it,.nw,.ft,.lsh,.facts{padding-inline:14px}.mix{margin-inline:14px}.wd{height:auto;min-height:300px}.mon{height:220px}
- .rates{gap:8px 20px;padding:14px}.rates em{margin:0;width:100%}
+ .th{flex-wrap:wrap}.th .px{margin-left:auto}.tbd{position:relative}.tko{position:absolute;inset:0;z-index:7;width:auto;background:var(--pop);border:0}.tko>.bs2{margin-top:8px}.th .bs2{flex:1;text-align:center}.it.or{grid-template-columns:58px minmax(0,1fr) auto 32px}.or .p{display:none}.or .ibt{width:32px;height:44px}.ibt,.star{width:44px;height:44px}.sd button,.tko .bs2,.bs2{min-height:44px}.fl{height:44px}.dk span{flex:1 1 40%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* ---------- колонка, панель и фон: разметка и стили действующего сайта ---------- */
@@ -587,20 +633,21 @@ body.dark-mode{ --sbr-ink: #E9EDF6; --sbr-item: #B3BACB; --sbr-mut: #98A1B6; --s
     <div class="view"><div class="bar" id="bar"></div>
     <div class="plot" id="plot" role="tabpanel"></div></div>
     <div id="say"></div>
+    <div class="tv" id="tv" hidden><div class="th" id="tvh"></div><div class="tbd"><div class="tvc"><div class="tb" id="tvt"></div><div id="kc"></div></div><div class="tko" id="tko" hidden></div></div></div>
    </section>
    <section class="card comp" id="comp" aria-label="Состав"></section>
    <section class="card wd pay" id="pay" aria-label="Выплаты"></section>
    <section class="card wd news" id="news" aria-label="Новости"></section>
-   <div class="card rates" id="rates"></div>
-   <section class="card wd feed" id="mv" aria-label="Кто двигал сегодня"></section>
-   <section class="card wd feed" id="fav" aria-label="Избранное"></section>
+   <section class="card wd" id="ord" aria-label="Заявки"></section>
+   <section class="card wd" id="sec" aria-label="Секторы"></section>
   </div>
+  <div class="proto" id="proto" role="group" aria-label="Управление макетом"></div>
+  <div class="dock" id="dock"><div class="dk" id="dk"></div><div id="pfActBar"><button type="button" class="pfab-btn pfab-go" data-say="На сайте откроется полный терминал"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v4M9 15v3M17 3v2M17 15v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><rect width="4" height="10" x="15" y="5" rx="1"/></svg><span>Терминал</span></button><div class="pf-impwrap"><button class="d3-quick ghost pf-impbtn" data-tip="Бэкап"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><span>Бэкап</span><svg class="pf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button><div class="pf-impmenu" id="pfImp-bkp"><div class="pf-impgrp">Резервная копия</div><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Выгрузить в файл (JSON)</button><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>Загрузить из файла</button><div class="pf-impgrp">Отчёт</div><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M9 10v10"></path><path d="M15 10v10"></path></svg>Выгрузить в Excel (все позиции)</button><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M9 10v10"></path><path d="M15 10v10"></path></svg>Выгрузить сделки (Excel)</button></div><input type="file" id="pfBkpInput" accept="application/json,.json" style="display:none"></div><span class="pfab-hr" aria-hidden="true"></span><button type="button" class="cst-btn" data-tip="Раскладки" aria-label="Раскладки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="14" y2="8"></line><line x1="18" y1="8" x2="20" y2="8"></line><circle cx="16" cy="8" r="2"></circle><line x1="4" y1="16" x2="6" y2="16"></line><line x1="10" y1="16" x2="20" y2="16"></line><circle cx="8" cy="16" r="2"></circle></svg></button><button type="button" class="cst-btn cst-lock" aria-pressed="false" data-tip="Скрыть суммы" aria-label="Скрывать суммы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 7.7-1.5"></path></svg></button><span class="pfab-globals" id="pfabGlobals"><div id="bgFab"><div class="bgfab-rail" role="radiogroup" aria-label="Фон страницы"><div class="bgfab-rail-in"><button type="button" class="bgfab-sw sbgpv-paper" role="radio" data-bg="paper" data-name="Бумага" aria-label="Бумага — ровный тон, как в мастере" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-sage" role="radio" data-bg="sage" data-name="Шалфейный" aria-label="Шалфейный — тихий зелёный" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-gradient" role="radio" data-bg="gradient" data-name="Градиент" aria-label="Градиент — сине-лиловая дымка" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-calm" role="radio" data-bg="calm" data-name="Спокойный" aria-label="Спокойный — нейтральная бумага" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-aurora" role="radio" data-bg="aurora" data-name="Аврора" aria-label="Аврора — холодные всполохи" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-dawn on" role="radio" data-bg="dawn" data-name="Рассвет" aria-label="Рассвет — персик и барвинок" aria-checked="true"></button><button type="button" class="bgfab-sw sbgpv-vitrazh" role="radio" data-bg="vitrazh" data-name="Витраж" aria-label="Витраж — фон мокапа: мята и сирень" aria-checked="false"></button></div></div><span class="bgfab-tip" aria-hidden="true"></span><button type="button" class="bgfab-btn cst-btn" aria-label="Фон страницы" title="Фон страницы"><span class="bgfab-cur sbgpv-dawn" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2.5-2.6 5-2.6 7.5 0S15 10.6 17.5 8 22 5.4 22 8"></path><path d="M2 16c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0 4.5-2.6 4.5 0"></path></svg></button></div><div id="themeFab" class="cst-btn" data-tip="Тема" role="button" aria-label="Сменить тему"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></div></span></div></div>
  </main>
 </div>
-<div class="fly"><div id="pfActBar"><button type="button" class="pfab-btn" data-tip="Портфель" title="Создать новый портфель"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Портфель</span></button><div class="pf-impwrap"><button class="d3-quick ghost pf-impbtn" data-tip="Бэкап"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><span>Бэкап</span><svg class="pf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button><div class="pf-impmenu" id="pfImp-bkp"><div class="pf-impgrp">Резервная копия</div><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Выгрузить в файл (JSON)</button><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>Загрузить из файла</button><div class="pf-impgrp">Отчёт</div><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M9 10v10"></path><path d="M15 10v10"></path></svg>Выгрузить в Excel (все позиции)</button><button class="pf-impitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M9 10v10"></path><path d="M15 10v10"></path></svg>Выгрузить сделки (Excel)</button></div><input type="file" id="pfBkpInput" accept="application/json,.json" style="display:none"></div><span class="pfab-hr" aria-hidden="true"></span><button type="button" class="cst-btn" data-tip="Раскладки" aria-label="Раскладки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="14" y2="8"></line><line x1="18" y1="8" x2="20" y2="8"></line><circle cx="16" cy="8" r="2"></circle><line x1="4" y1="16" x2="6" y2="16"></line><line x1="10" y1="16" x2="20" y2="16"></line><circle cx="8" cy="16" r="2"></circle></svg></button><button type="button" class="cst-btn cst-lock" aria-pressed="false" data-tip="Скрыть суммы" aria-label="Скрывать суммы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 7.7-1.5"></path></svg></button><span class="pfab-globals" id="pfabGlobals"><div id="bgFab"><div class="bgfab-rail" role="radiogroup" aria-label="Фон страницы"><div class="bgfab-rail-in"><button type="button" class="bgfab-sw sbgpv-paper" role="radio" data-bg="paper" data-name="Бумага" aria-label="Бумага — ровный тон, как в мастере" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-sage" role="radio" data-bg="sage" data-name="Шалфейный" aria-label="Шалфейный — тихий зелёный" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-gradient" role="radio" data-bg="gradient" data-name="Градиент" aria-label="Градиент — сине-лиловая дымка" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-calm" role="radio" data-bg="calm" data-name="Спокойный" aria-label="Спокойный — нейтральная бумага" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-aurora" role="radio" data-bg="aurora" data-name="Аврора" aria-label="Аврора — холодные всполохи" aria-checked="false"></button><button type="button" class="bgfab-sw sbgpv-dawn on" role="radio" data-bg="dawn" data-name="Рассвет" aria-label="Рассвет — персик и барвинок" aria-checked="true"></button><button type="button" class="bgfab-sw sbgpv-vitrazh" role="radio" data-bg="vitrazh" data-name="Витраж" aria-label="Витраж — фон мокапа: мята и сирень" aria-checked="false"></button></div></div><span class="bgfab-tip" aria-hidden="true"></span><button type="button" class="bgfab-btn cst-btn" aria-label="Фон страницы" title="Фон страницы"><span class="bgfab-cur sbgpv-dawn" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2.5-2.6 5-2.6 7.5 0S15 10.6 17.5 8 22 5.4 22 8"></path><path d="M2 16c2.5-2.6 5-2.6 7.5 0s5 2.6 7.5 0 4.5-2.6 4.5 0"></path></svg></button></div><div id="themeFab" class="cst-btn" data-tip="Тема" role="button" aria-label="Сменить тему"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></div></span></div><div id="pfxFab"><button type="button" class="pfx-fab" id="cstWidgetBtn" data-tip="Добавить виджет" aria-label="Добавить виджет"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"></rect><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"></rect><line x1="17.25" y1="3.2" x2="17.25" y2="10.3"></line><line x1="13.7" y1="6.75" x2="20.8" y2="6.75"></line></svg></button></div></div>
+<div class="fly"><div id="pfxFab"><button type="button" class="pfx-fab" id="cstWidgetBtn" data-tip="Добавить виджет" aria-label="Добавить виджет"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"></rect><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"></rect><line x1="17.25" y1="3.2" x2="17.25" y2="10.3"></line><line x1="13.7" y1="6.75" x2="20.8" y2="6.75"></line></svg></button></div></div>
 <div class="wp" id="wp" role="dialog" aria-label="Виджеты" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<div class="proto" id="proto" role="group" aria-label="Управление макетом"></div>
 <script>
 {
 /* ==================== ДАННЫЕ (вымышлены) ==================== */
@@ -608,15 +655,20 @@ const DAY=864e5,NOW=Date.UTC(2026,11,30);
 const U={ // тикер: [имя, цена, % за день, вес в индексе]
 SBER:['Сбербанк',305.4,.9,14.2],LKOH:['ЛУКОЙЛ',6480,1.8,13.1],GAZP:['Газпром',128.4,-1.2,9.8],TATN:['Татнефть',612,.4,5.4],T:['Т-Технологии',3120,2.3,5.2],YDEX:['Яндекс',4290,-.6,5],NVTK:['НОВАТЭК',1105,-2.1,4.6],PLZL:['Полюс',2210,1.1,4.1],GMKN:['Норникель',121,-.8,3.9],ROSN:['Роснефть',455,.3,3.1],X5:['ИКС 5',2920,.7,2.9],MGNT:['Магнит',3410,-1.7,2.4],OZON:['Озон',4180,3.1,2.2],SNGS:['Сургутнефтегаз',22.1,.1,2],VTBR:['ВТБ',74,-.4,1.9],MOEX:['Мосбиржа',178,.6,1.8],CHMF:['Северсталь',1010,-.9,1.7],NLMK:['НЛМК',118,-1.4,1.5],MTSS:['МТС',214,.5,1.4],PHOR:['ФосАгро',6720,.2,1.2],IRAO:['Интер РАО',3.2,0,1.1],HEAD:['Хэдхантер',2850,.9,1],ALRS:['АЛРОСА',43,-1.1,1],SIBN:['Газпром нефть',498,-.5,.8],TRNFP:['Транснефть',1290,.8,.8],RTKM:['Ростелеком',62,.3,.7],PIKK:['ПИК',470,-2.6,.6],AFLT:['Аэрофлот',56,-.7,.6]};
 const B={SU26238:['ОФЗ 26238',582,.12],SU26244:['ОФЗ 26244',869,.08],SU26248:['ОФЗ 26248',883,.05],SU26230:['ОФЗ 26230',601,-.06],SU26247:['ОФЗ 26247',879,.1]};
-// бумага: тикер, средняя цена, штук, дней назад
+// фьючерс: имя, цена, % за день, обеспечение за контракт, рублей за пункт, срок
+const FU={GDH7:['Золото, март',2748,.6,24600,81.4,'18 мар'],SiH7:['Доллар, март',82150,-.3,12400,1,'18 мар']};
+// бумага: тикер, средняя цена, штук, дней назад; у фьючерса минус означает шорт
 const PF=[
  {id:'a',n:'Дивидендный',c:'--pa',goal:40,cash:12400,h:[['LKOH',5980,42,290],['SBER',271,640,280],['TATN',640,180,250],['T',2700,30,120],['PHOR',6400,12,90],['SU26238',561,260,280],['SU26244',842,190,200]]},
- {id:'b',n:'Рост',c:'--pb',goal:20,cash:6300,h:[['YDEX',3900,46,270],['OZON',3500,35,220],['PLZL',1980,60,190],['NVTK',1240,55,170],['SU26248',850,120,150]]},
+ {id:'b',n:'Рост',c:'--pb',goal:20,cash:6300,h:[['YDEX',3900,46,270],['OZON',3500,35,220],['PLZL',1980,60,190],['NVTK',1240,55,170],['SU26248',850,120,150],['GDH7',2702,3,40],['SiH7',83900,-4,25]]},
  {id:'c',n:'Облигации',c:'--pc',goal:null,cash:3100,h:[['SU26230',590,300,280],['SU26247',850,210,200]]}];
 const DIV={SBER:['2027-01-18',18.2],TATN:['2027-01-12',21.5],LKOH:['2027-01-15',397],T:['2027-02-08',36],PHOR:['2027-03-22',171],YDEX:['2027-04-20',80],PLZL:['2027-04-14',36],OZON:['2027-06-15',70],SU26238:['2027-06-02',35.4],SU26244:['2027-03-24',56.1],SU26248:['2027-06-02',61.1],SU26230:['2027-04-07',38.4],SU26247:['2027-05-26',61.1]};
 const NEWS={my:[['LKOH','ЛУКОЙЛ назвал дату закрытия реестра на промежуточные дивиденды','12 минут назад',1],['OZON','Озон повысил прогноз по обороту на 2027 год','2 часа назад',1],['NVTK','НОВАТЭК: отгрузки в декабре ниже ноябрьских','4 часа назад',1],['SBER','Сбербанк отчитался о прибыли за 11 месяцев','вчера'],['YDEX','Яндекс объявил дату собрания акционеров','вчера'],['SU26238','Минфин опубликовал график аукционов ОФЗ на первый квартал','вчера']],
 mk:[['','Мосбиржа закрылась ростом шестой день подряд','25 минут назад',1],['','Банки понемногу снижают ставки по вкладам','3 часа назад',1],['X5','ИКС 5 откроет распределительный центр на Урале','5 часов назад'],['GAZP','Газпром сообщил об объёмах поставок за год','вчера']]};
-const FAV=['MOEX','X5','HEAD','GMKN','MTSS'];
+const FAV=[['LKOH','r'],['OZON','a'],['SBER','v'],['NVTK','r'],['GDH7','a'],['MOEX','b'],['X5','b'],['HEAD','a']];
+const MK={b:['Куплю','#3b82f6'],a:['Слежу','#c78a06'],r:['Продам','#dc4b32'],v:['Надолго','#8b5cf6']};
+let ORD=[['LKOH','a','tp','sell',6620,42],['LKOH','a','sl','sell',5900,42],['OZON','b','tp','sell',4300,35],['NVTK','b','sl','sell',1080,55],['SBER','a','sl','sell',288,640],['SBER','a','tp','sell',330,640],['MOEX','a','lim','buy',172,200],['X5','b','lim','buy',2800,20],['GDH7','b','sl','sell',2690,3],['GDH7','b','tp','sell',2810,3]].map(([t,pf,k,s,p,q],i)=>({id:i,t,pf,k,s,p,q}));
+const SEC={'Нефть и газ':['LKOH','GAZP','TATN','NVTK','ROSN','SNGS','SIBN','TRNFP'],'Финансы':['SBER','T','VTBR','MOEX'],'Технологии':['YDEX','OZON','HEAD'],'Металлы':['PLZL','GMKN','CHMF','NLMK','ALRS'],'Торговля':['X5','MGNT'],'Удобрения':['PHOR']};
 
 /* ==================== ПОМОЩНИКИ ==================== */
 const $=i=>document.getElementById(i),M='\u2212',NB='\u00a0';
@@ -627,26 +679,28 @@ const css=v=>`var(${v})`,dt=t=>new Date(t),MS=['янв','фев','мар','ап�
 const dm=t=>dt(t).getUTCDate()+' '+MS[dt(t).getUTCMonth()];
 const plural=(n,a,b,c)=>n%10==1&&n%100!=11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
 const I=(p)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const IC={ov:'<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',deal:'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',reb:'<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',st:'<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',mk:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',calc:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/>',ac:'<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',plus:'<path d="M5 12h14M12 5v14"/>',sl:'<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',lay:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/>',bk:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',img:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'};
+const IC={ov:'<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',deal:'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',reb:'<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',st:'<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',mk:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',calc:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"/>',ac:'<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',plus:'<path d="M5 12h14M12 5v14"/>',sl:'<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',lay:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/>',bk:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',big:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',small:'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',ind:'<path d="M3 17.5 8.5 11l4 3.5L21 5"/><path d="M15.5 5H21v5.5"/>',pen:'<path d="M15.2 4.6a2 2 0 0 1 2.8 0l1.4 1.4a2 2 0 0 1 0 2.8L8.6 19.6 4 20.4l.8-4.6z"/>',tick:'<path d="m5 12.5 4.5 4.5L19 7"/>',img:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'};
 
 /* ==================== РАСЧЁТ ==================== */
-const isB=t=>t in B,info=t=>B[t]||U[t];
-const S={scope:'all',mode:'cap',per:'all',map:'idx',cls:null,chg:'day',pay:'list',news:'my',view:'pap',how:'add',st:'ok',full:false,hide:false,bg:'dawn',w:{pay:1,news:1,rates:1,mv:0,fav:0}};
-try{Object.assign(S,JSON.parse(localStorage.ov4b||'{}'),{st:'ok',full:false,cls:null})}catch(e){}
-const save=()=>{try{localStorage.ov4b=JSON.stringify(S)}catch(e){}};
+const isB=t=>t in B,isF=t=>t in FU,info=t=>B[t]||U[t]||FU[t];
+// у фьючерса в капитал идёт обеспечение, прибыль считается от движения цены
+const cost=(t,a,q)=>isF(t)?FU[t][3]*Math.abs(q)-(FU[t][1]-a)*FU[t][4]*q:a*q;
+const S={scope:'all',mode:'cap',per:'all',map:'idx',fav:'',wide:false,cls:null,chg:'day',pay:'list',news:'my',view:'pap',how:'add',st:'ok',full:false,hide:false,bg:'dawn',w:{pay:1,news:1,ord:1,sec:1,rates:1}};
+try{Object.assign(S,JSON.parse(localStorage.ov4c||'{}'),{st:'ok',full:false,cls:null,wide:false})}catch(e){}
+const save=()=>{try{localStorage.ov4c=JSON.stringify(S)}catch(e){}};
 const pfs=()=>PF.filter(p=>S.scope=='all'||p.id==S.scope);
 function calc(ps){
  const m={};let cash=0;
- ps.forEach(p=>{cash+=p.cash;p.h.forEach(([t,a,q])=>{const x=info(t),v=x[1]*q,r=m[t]??={t,n:x[0],b:isB(t),v:0,inv:0,q:0,day:0,dp:x[2]};r.v+=v;r.inv+=a*q;r.q+=q;r.day+=v-v/(1+x[2]/100)})});
- const L=Object.values(m).sort((a,b)=>b.v-a.v),sum=k=>L.reduce((s,r)=>s+r[k],0),bv=L.filter(r=>r.b).reduce((s,r)=>s+r.v,0),paper=sum('v');
- return{L,cash,paper,val:paper+cash,inv:sum('inv'),day:sum('day'),bond:bv,stock:paper-bv,pnl:paper-sum('inv')};
+ ps.forEach(p=>{cash+=p.cash;p.h.forEach(([t,a,q])=>{const x=info(t),f=isF(t),v=f?x[3]*Math.abs(q):x[1]*q,r=m[t]??={t,n:x[0],b:isB(t),f,v:0,inv:0,q:0,day:0,dp:x[2]};r.v+=v;r.inv+=cost(t,a,q);r.q+=q;r.day+=f?x[1]*x[2]/100*x[4]*q:v-v/(1+x[2]/100)})});
+ const L=Object.values(m).sort((a,b)=>b.v-a.v),sum=(k,g=()=>1)=>L.filter(g).reduce((s,r)=>s+r[k],0),bv=sum('v',r=>r.b),fut=sum('v',r=>r.f),stock=sum('v',r=>!r.b&&!r.f);
+ return{L,cash,paper:stock+bv,fut,val:stock+bv+fut+cash,inv:sum('inv'),day:sum('day'),bond:bv,stock,pnl:sum('v')-sum('inv')};
 }
 const N=300; // точек-дней истории
 const wob=(i,k)=>Math.sin(i/17+k)*.5+Math.sin(i/6.3+k*2.1)*.28+Math.sin(i/2.7+k*3.7)*.13;
 // мост: от 0 к концу r1, шум гаснет на краях
 function path(r1,amp,k,from){const o=[];for(let i=0;i<N;i++){if(i<from){o.push(0);continue}const x=(i-from)/(N-1-from||1);o.push(r1*x+amp*(wob(i,k)-wob(from,k)*(1-x)-wob(N-1,k)*x))}return o}
 const SER={};
-PF.forEach((p,k)=>{const c=calc([p]),inv=Array(N).fill(p.cash);p.h.forEach(([t,a,q,d])=>{for(let i=N-d;i<N;i++)inv[i]+=a*q});
+PF.forEach((p,k)=>{const c=calc([p]),inv=Array(N).fill(p.cash);p.h.forEach(([t,a,q,d])=>{for(let i=N-d;i<N;i++)inv[i]+=cost(t,a,q)});
  const from=N-Math.max(...p.h.map(h=>h[3])),yr=(c.val-c.day)/(c.inv+p.cash)-1,R=path(yr*1.002,.035,k*1.9+1,from);
  const v=inv.map((x,i)=>x*(1+R[i]));v[N-2]=c.val-c.day;v[N-1]=c.val;R[N-1]=c.val/(c.inv+p.cash)-1;SER[p.id]={v,inv,R,from}});
 SER.idx={R:path(.031,.045,5.2,20)};
@@ -659,7 +713,7 @@ function plan(p){
  const c=calc([p]),b=c.bond/c.paper*100,t=p.goal;if(t==null)return{p,b,ops:[],none:1};
  const d=b-t,ops=[];if(Math.abs(d)<=3)return{p,b,d,ops,ok:1};
  const buyB=d<0,add=S.how=='add',need=add?(buyB?c.stock*100/(100-t):c.bond*100/t)-c.paper:Math.abs(c.bond-c.paper*t/100);
- const go=(isBond,sum,k)=>{const L=c.L.filter(r=>r.b==isBond),T=L.reduce((s,r)=>s+r.v,0);L.forEach(r=>{const pr=info(r.t)[1],q=Math.round(sum*r.v/T/pr);if(q)ops.push({t:r.t,n:r.n,q:q*k,s:q*k*pr})})};
+ const go=(isBond,sum,k)=>{const L=c.L.filter(r=>!r.f&&r.b==isBond),T=L.reduce((s,r)=>s+r.v,0);L.forEach(r=>{const pr=info(r.t)[1],q=Math.round(sum*r.v/T/pr);if(q)ops.push({t:r.t,n:r.n,q:q*k,s:q*k*pr})})};
  go(buyB,need,1);if(!add)go(!buyB,need,-1);return{p,b,d,ops};
 }
 function pays(){const o=[];pfs().forEach(p=>p.h.forEach(([t,,q])=>{const d=DIV[t];if(!d)return;const t0=Date.parse(d[0]);
@@ -727,32 +781,47 @@ function squarify(it,W,H){const o=[];let x=0,y=0,w=W,h=H,row=[],T=it.reduce((s,i
  const lay=()=>{const s=row.reduce((a,b)=>a+b.s,0),v=w>=h,l=v?h:w,th=s/l;let q=0;row.forEach(i=>{const e=i.s/th;o.push({...i,x:v?x:x+q,y:v?y+q:y,w:v?th:e,h:v?e:th});q+=e});v?(x+=th,w-=th):(y+=th,h-=th);row=[]};
  it.forEach(i=>{const l=Math.min(w,h);if(row.length&&worst([...row,i],l)>worst(row,l))lay();row.push(i)});if(row.length)lay();return o}
 function tree(){
- const p=$('plot'),W=p.clientWidth,H=p.clientHeight,mine={};calc(pfs()).L.forEach(r=>{if(!r.b)mine[r.t]=r});
+ const p=$('plot'),W=p.clientWidth,H=p.clientHeight,mine={};calc(pfs()).L.forEach(r=>{if(!r.b&&!r.f)mine[r.t]=r});
  const own=S.map=='pf'&&S.st!='empty',src=own?Object.values(mine).map(r=>({t:r.t,s:r.v})):Object.entries(U).map(([t,u])=>({t,s:u[3]})).sort((a,b)=>b.s-a.s);
  p.onpointerleave=null;p.onpointermove=null;
  if(!src.length){p.innerHTML='<div class="msg"><b>В этом портфеле нет акций</b><p>Карта строится по акциям. Посмотрите индекс целиком или выберите другой портфель.</p><button class="go" data-set="map" data-v="idx">Показать индекс</button></div>';return}
  p.innerHTML=squarify(src,W,H).map(t=>{const u=U[t.t],w=t.w-3,h=t.h-3,fs=Math.max(12,Math.min(19,Math.sqrt(w*h)/7.5)),big=w>54&&h>38,mid=w>t.t.length*8+4&&h>18;
-  return`<button class="tile" data-tk="${t.t}" data-say="${u[0]}: на сайте откроется карточка компании" aria-label="${u[0]} ${pct(u[2])}" style="left:${t.x}px;top:${t.y}px;width:${w}px;height:${h}px;background:${tc(u[2])};font-size:${fs}px">${mid?`<b>${t.t}</b>`:''}${big?`<span>${pct(u[2])}</span>`:''}</button>`}).join('')+'<div class="tip" hidden></div>';
+  return`<button class="tile" data-tk="${t.t}" aria-label="${u[0]} ${pct(u[2])}, открыть график" style="left:${t.x}px;top:${t.y}px;width:${w}px;height:${h}px;background:${tc(u[2])};font-size:${fs}px">${mid?`<b>${t.t}</b>`:''}${big?`<span>${pct(u[2])}</span>`:''}</button>`}).join('')+'<div class="tip" hidden></div>';
  const tip=p.lastChild;
  p.onpointermove=e=>{const b=e.target.closest('.tile');if(!b){tip.hidden=true;return}const t=b.dataset.tk,u=U[t],r=mine[t],q=p.getBoundingClientRect();
   tip.innerHTML=`<b>${u[0]}</b><div><span>За день</span><span class="num ${cl(u[2])}">${pct(u[2])}</span></div><div><span>Вес в индексе</span><span class="num">${u[3].toFixed(1).replace('.',',')}%</span></div>${r&&S.st!='empty'?`<div><span>У вас</span><span class="num">${rub(r.v)}</span></div>`:''}`;put(tip,e.clientX-q.left,Math.min(H-96,Math.max(0,e.clientY-q.top-20)),W)};
  p.onpointerleave=()=>tip.hidden=true;
 }
 function say(){$('say').innerHTML=S.st=='empty'?`<div class="say">${I(IC.info)}<span>Рынок виден и без портфеля. Чтобы увидеть свои деньги, добавьте бумаги.</span></div>`:''}
+const starB=on=>`<button class="star" data-set="view" data-v="${on?'pap':'fav'}" aria-pressed="${!!on}" title="${on?'Вернуться к составу':'Избранное'}" aria-label="Избранное">${I(IC.star)}</button>`;
+const fp=(v,t)=>v.toLocaleString('ru-RU',{maximumFractionDigits:v<1000?2:0})+(isF(t)?'':NB+'₽'),KN={sl:'стоп',tp:'тейк'},on1=n=>Math.abs(n).toFixed(1).replace('.',',')+'%';
+// избранное: метка терминала, цена и место цены между стопом и тейком
+function favs(el){
+ const cnt=k=>FAV.filter(f=>f[1]==k).length,L=FAV.filter(f=>!S.fav||f[1]==S.fav);
+ el.innerHTML=`<div><div class="hd"><h2>Избранное</h2><button class="ln" style="margin-left:auto" data-set="view" data-v="pap">К составу</button>${starB(1)}</div>
+ <div class="fch" role="group" aria-label="Метка">${[['','Все'],...Object.entries(MK).map(([k,m])=>[k,m[0]])].filter(([k])=>!k||cnt(k)).map(([k,n])=>`<button data-set="fav" data-v="${k}" aria-pressed="${S.fav==k}">${n}</button>`).join('')}</div>
+ <div class="list">${L.map(([t,m])=>{const u=info(t),p=u[1],O=ORD.filter(o=>o.t==t),g=k=>O.find(o=>o.k==k),sl=g('sl'),tp=g('tp'),bu=g('lim'),D=o=>Math.abs(o.p/p-1)*100,nr=[...O].sort((a,b)=>D(a)-D(b))[0],lab=o=>o.k=='lim'?(o.s=='buy'?'покупки':'продажи'):o.k=='sl'?'стопа':'тейка';
+  let x;if(sl&&tp){const w=v=>Math.max(3,Math.min(97,(v-sl.p)/(tp.p-sl.p)*100)),h=PF.flatMap(q=>q.h).find(q=>q[0]==t),z=h?w(h[1]):w(p),c=w(p);x=`<span class="num neg" title="Стоп">${fp(sl.p,t).replace(NB+'₽','')}</span><u title="Черта: цена сейчас. Полоса: ход от вашей средней цены"><i style="left:${Math.min(z,c)}%;width:${Math.abs(c-z)}%;background:${c>=z?'var(--pos)':'var(--neg)'}"></i><s style="left:${c}%"></s></u><span class="num pos" title="Тейк">${fp(tp.p,t).replace(NB+'₽','')}</span><em class="${D(nr)<3?'nr':''}">до ${lab(nr)} ${on1(D(nr))}</em>`}
+  else if(nr)x=`<span>${nr.k=='lim'?(nr.s=='buy'?'купить по':'продать по'):KN[nr.k]} <span class="num" style="color:var(--ink)">${fp(nr.p,t)}</span></span><em class="${D(nr)<3?'nr':''}">осталось ${on1(D(nr))}</em>`;
+  else x='<span>Заявок нет</span>';
+  return`<button class="fr row0 ${TV==t?'on':''}" data-tk="${t}"><span class="t"><span style="color:${MK[m][1]};display:flex;align-self:center" title="${MK[m][0]}"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></span><b>${u[0]}</b><span class="tk num">${t}</span><span class="p num">${fp(p,t)}</span><span class="c num ${cl(u[2])}">${pct(u[2])}</span></span><span class="rl">${x}</span></button>`}).join('')}</div>
+ <dl class="facts" id="facts" hidden></dl><div class="ft"><button class="ln" id="more" data-full hidden></button><button class="ln" data-say="На сайте откроется поиск бумаги">Добавить бумагу</button></div></div>`;fit();
+}
 function comp(){
  const el=$('comp');el.classList.toggle('full',S.full);
  if(S.st=='load'){el.innerHTML=`<div><div class="hd"><h2>Состав</h2></div><div class="sk" style="height:14px;margin:12px 20px 22px"></div>${'<div class="sk" style="height:28px;margin:8px 20px"></div>'.repeat(12)}</div>`;return}
  if(S.st=='empty'){el.innerHTML=`<div><div class="hd"><h2>Состав</h2></div><div class="msg" style="min-height:260px"><b>Бумаг пока нет</b><p>Сверху будут доли акций, облигаций и денег, под ними сами бумаги.</p><button class="go" data-say="На сайте откроется создание портфеля">Добавить портфель</button></div></div>`;return}
- const c=calc(pfs()),K=[['stk','Акции',c.stock],['bnd','Облигации',c.bond],['csh','Деньги',c.cash]].filter(k=>k[2]>0),pc=v=>v/c.val*100,one=S.scope!='all'&&PF.find(p=>p.id==S.scope);
+ if(S.view=='fav')return favs(el);
+ const c=calc(pfs()),K=[['stk','Акции',c.stock],['bnd','Облигации',c.bond],['fut','Фьючерсы',c.fut],['csh','Деньги',c.cash]].filter(k=>k[2]>0),pc=v=>v/c.val*100,one=S.scope!='all'&&PF.find(p=>p.id==S.scope);
  const mark=one&&one.goal!=null?pc(c.paper*(1-one.goal/100)):null,PL=pfs().map(plan),off=PL.filter(x=>x.ops.length),reb=S.view=='reb';
- const grp=[['stk','Акции',c.L.filter(r=>!r.b),c.stock],['bnd','Облигации',c.L.filter(r=>r.b),c.bond]].filter(x=>x[2].length&&(!S.cls||S.cls==x[0]));
+ const grp=[['stk','Акции',c.L.filter(r=>!r.b&&!r.f),c.stock],['bnd','Облигации',c.L.filter(r=>r.b),c.bond],['fut','Фьючерсы, обеспечение',c.L.filter(r=>r.f),c.fut]].filter(x=>x[2].length&&(!S.cls||S.cls==x[0]));
  const none=PL.every(x=>x.none),txt=off.length?(one?`Облигаций <b>${Math.round(off[0].b)}%</b>, цель <b>${one.goal}%</b>`:`<b>${off.length} ${plural(off.length,'портфель','портфеля','портфелей')}</b> ${off.length==1?'ушёл':'ушли'} от цели`):none?'Целевая доля не задана':'Доли близки к цели';
- const list=reb?PL.map(x=>`<div class="pg"><i class="dot" style="background:${css(x.p.c)}"></i>${x.p.n}<span class="num">${x.none?'цель не задана':`${Math.round(x.b)}% → <b>${x.p.goal}%</b> облиг.`}</span></div>`+(x.ops.length?x.ops.map(o=>`<button class="row" data-tk="${o.t}" data-say="${o.n}: на сайте откроется заявка"><span class="a"><b>${o.n}</b><span class="bs ${cl(o.q)}">${o.q<0?'продать':'купить'}</span></span><span class="w num">${f0(o.q)} шт</span><span class="r num">${rub(Math.abs(o.s))}</span></button>`).join(''):`<div class="pn">${x.none?'Подсказать нечего, пока нет цели':'В балансе, менять нечего'}</div>`)).join('')
- :grp.map(([k,n,L,s])=>`<div class="gr"><span>${n}</span><span class="num">${rub(s)}</span></div>`+L.map(r=>{const d=S.chg=='day'?r.dp:(r.v/r.inv-1)*100;return`<button class="row" data-tk="${r.t}" data-say="${r.n}: на сайте откроется карточка бумаги"><span class="a"><b>${r.n}</b><span class="num">${r.t}</span></span><span class="w num">${pc(r.v).toFixed(1).replace('.',',')}%</span><span class="r num">${rub(r.v)}<span class="${cl(d)}">${pct(d,S.chg=='day'&&Math.abs(d)<.1?2:1)}</span></span></button>`}).join('')).join('');
+ const list=reb?PL.map(x=>`<div class="pg"><i class="dot" style="background:${css(x.p.c)}"></i>${x.p.n}<span class="num">${x.none?'цель не задана':`${Math.round(x.b)}% → <b>${x.p.goal}%</b> облиг.`}</span></div>`+(x.ops.length?x.ops.map(o=>`<button class="row" data-tk="${o.t}" data-q="${o.q}"><span class="a"><b>${o.n}</b><span class="bs ${cl(o.q)}">${o.q<0?'продать':'купить'}</span></span><span class="w num">${f0(o.q)} шт</span><span class="r num">${rub(Math.abs(o.s))}</span></button>`).join(''):`<div class="pn">${x.none?'Подсказать нечего, пока нет цели':'В балансе, менять нечего'}</div>`)).join('')
+ :grp.map(([k,n,L,s])=>`<div class="gr"><span>${n}</span><span class="num">${rub(s)}</span></div>`+L.map(r=>{const d=r.f?(S.chg=='day'?r.day:r.v-r.inv):S.chg=='day'?r.dp:(r.v/r.inv-1)*100;return`<button class="row ${TV==r.t?'on':''}" data-tk="${r.t}"><span class="a"><b>${r.n}</b><span ${r.f?'':'class="num"'}>${r.f?`<span class="num">${r.t}</span> · ${r.q<0?'шорт':'лонг'} ${Math.abs(r.q)}`:r.t}</span></span><span class="w num">${pc(r.v).toFixed(1).replace('.',',')}%</span><span class="r num">${rub(r.v)}<span class="${cl(d)}">${r.f?sg(d):pct(d,S.chg=='day'&&Math.abs(d)<.1?2:1)}</span></span></button>`}).join('')).join('');
  const buy=off.flatMap(x=>x.ops).filter(o=>o.q>0).reduce((s,o)=>s+o.s,0),ob=off.flatMap(x=>x.ops),aft=((c.bond+ob.filter(o=>isB(o.t)).reduce((s,o)=>s+o.s,0))/(c.paper+ob.reduce((s,o)=>s+o.s,0))*100).toFixed(1).replace('.',',');
- el.innerHTML=`<div><div class="hd"><h2>Состав</h2>${seg('view',[['pap','Бумаги'],['reb','Ребаланс']],'Что показать в составе')}</div>
+ el.innerHTML=`<div><div class="hd"><h2>Состав</h2>${seg('view',[['pap','Бумаги'],['reb','Ребаланс']],'Что показать в составе')}${starB(0)}</div>
  <div class="mix" role="img" aria-label="${K.map(k=>k[1]+' '+pc(k[2]).toFixed(0)+'%').join(', ')}">${K.map(k=>`<i class="${!reb&&S.cls&&S.cls!=k[0]?'dimd':''}" style="flex:${k[2]} 0 0;background:var(--${k[0]})"></i>`).join('')}${mark!=null?`<u style="left:${mark}%" title="Цель: ${one.goal}% облигаций"></u>`:''}</div>
- <div class="cls">${K.map(k=>`<button ${k[0]=='csh'?'data-say="Свободные деньги: '+rub(c.cash)+'"':`data-cls="${k[0]}" aria-pressed="${!reb&&S.cls==k[0]}"`}><span><i style="background:var(--${k[0]})"></i>${k[1]}</span><b class="num">${pc(k[2]).toFixed(1).replace('.',',')}%</b></button>`).join('')}</div>
+ <div class="cls">${K.map(k=>`<button ${k[0]=='csh'?'data-say="Свободные деньги: '+rub(c.cash)+'"':`data-cls="${k[0]}" aria-pressed="${!reb&&S.cls==k[0]}"`}>${k[1]}<b class="num"><i style="background:var(--${k[0]})"></i>${pc(k[2]).toFixed(1).replace('.',',')}%</b></button>`).join('')}</div>
  ${reb?`<div class="goal ${off.length?'warn':''}">${I(off.length||none?IC.reb:IC.ok)}<span>${off.length?`${S.how=='add'?'Докупить на':'Обменять на'} <b class="num">${rub(buy)}</b>`:none?'Сначала задайте целевую долю':'Менять ничего не нужно'}</span>${off.length?'<button class="go" data-say="На сайте откроется мастер ребаланса с этим планом">Выполнить</button>':none?'<button class="go" data-say="На сайте откроется выбор цели">Задать цель</button>':''}</div>`:`<div class="goal ${off.length?'warn':''}">${I(off.length||none?IC.reb:IC.ok)}<span>${txt}</span>${off.length?'<button class="go" data-set="view" data-v="reb">Ребаланс</button>':none?'<button class="go" data-say="На сайте откроется выбор цели">Задать цель</button>':''}</div>`}
  <div class="lsh">${reb?'Как выровнять':'Изменение'} ${reb?seg('how',[['add','Докупить'],['swap','Обменять']],'Способ ребаланса'):seg('chg',[['day','за день'],['all','за всё время']],'Изменение бумаг')}</div>
  <div class="list">${list}</div>
@@ -766,6 +835,12 @@ function fit(){
  k.forEach(x=>x.style.display='');$('facts').hidden=true;let hid=0;m.hidden=false;m.textContent='Ещё 10 бумаг';
  if(!S.full){
   let used=0,room=desk?l.clientHeight:560,cut=false;
+  // без фильтра места хватает каждому классу: сначала по две бумаги, остаток крупным
+  const G=[];if(S.view=='pap')k.forEach(x=>x.className=='gr'?G.push([x]):G.at(-1).push(x));
+  if(G.length>1){let left=Math.floor((room-G.length*32)/44),al=G.map(g=>Math.min(2,g.length-1));left-=al.reduce((a,b)=>a+b,0);
+   while(left>0){let b=-1,m=0;G.forEach((g,i)=>{const d=g.length-1-al[i];if(d>m){m=d;b=i}});if(b<0)break;al[b]++;left--}
+   G.forEach((g,i)=>g.forEach((x,j)=>{if(j>al[i]){x.style.display='none';hid++}else used+=x.offsetHeight}));
+  }else
   k.forEach((x,i)=>{const h=x.offsetHeight,need=h+(/^(gr|pg)$/.test(x.className)?(k[i+1]?.offsetHeight||0):0);if(cut||used+need>room+1){cut=true;x.style.display='none';if(/row/.test(x.className))hid++}else used+=h});
   if(desk&&room-used>125&&S.view=='pap')$('facts').hidden=false;
  }
@@ -788,16 +863,17 @@ function news(){
  $('news').innerHTML=hdr('Новости',e?'':seg('news',[['my','Мои бумаги'],['mk','Рынок']],'Какие новости показать'))+(S.st=='load'?skel:`<div class="body">${L.length?L.map(([t,h,w,un])=>{const u=t&&info(t),ch=u&&(isB(t)?u[2]:u[2]);return`<button class="nw ${un?'':'rd'}" data-say="На сайте новость откроется целиком"><i>${t?u[0][0]:I(IC.mk)}</i><span style="margin:0;white-space:normal;color:inherit;font-size:inherit"><b>${h}</b><span>${un?'<u></u>':''}${t?`${u[0]} <span class="num ${cl(ch)}">${pct(ch,Math.abs(ch)<.1?2:1)}</span> · `:''}${w}</span></span></button>`}).join(''):'<div class="msg"><p>По бумагам этого портфеля свежих новостей нет.</p><button class="ln" data-set="news" data-v="mk">Показать новости рынка</button></div>'}</div>`);
 }
 function extra(){
- const c=calc(pfs()),L=[...c.L].sort((a,b)=>Math.abs(b.day)-Math.abs(a.day)).slice(0,5),mx=Math.max(...L.map(r=>Math.abs(r.day)));
- $('mv').innerHTML=hdr('Кто двигал капитал')+(S.st=='load'?skel:S.st=='empty'?'<div class="msg"><p>Появится после первой покупки.</p></div>':`<div class="body">${L.map(r=>`<div class="it mv"><span class="tk num">${r.t.replace('SU','')}</span><span class="z"><i class="${r.day<0?'m':''}" style="width:${Math.max(2,Math.abs(r.day)/mx*48)}%"></i></span><span class="r num ${cl(r.day)}">${sg(r.day)}</span><span class="p num">${pct(r.dp,Math.abs(r.dp)<.1?2:1)}</span></div>`).join('')}</div><div class="ft"><span>Все бумаги за день</span><b class="num ${cl(c.day)}" style="font-weight:600">${sg(c.day)}</b></div>`);
- $('fav').innerHTML=hdr('Избранное')+`<div class="body">${FAV.map(t=>`<div class="it mv" style="grid-template-columns:56px minmax(0,1fr) 92px 60px"><span class="tk num">${t}</span><span class="a">${U[t][0]}</span><span class="r num">${U[t][1].toLocaleString('ru-RU')+NB}₽</span><span class="p num ${cl(U[t][2])}">${pct(U[t][2])}</span></div>`).join('')}</div>`;
+ const c=calc(pfs()),e=S.st=='empty',ids=new Set(pfs().map(p=>p.id)),O=e?[]:ORD.filter(o=>ids.has(o.pf)).map(o=>({...o,d:(o.p/info(o.t)[1]-1)*100})).sort((a,b)=>(b.nw||0)-(a.nw||0)||Math.abs(a.d)-Math.abs(b.d)),shown=O.slice(0,6);
+ $('ord').innerHTML=hdr('Заявки')+(S.st=='load'?skel:O.length?`<div class="body">${shown.map(o=>`<div class="it or"><span class="k ${o.k=='sl'||o.k=='lim'&&o.s=='sell'?'neg':'pos'}">${o.k=='lim'?(o.s=='buy'?'Покупка':'Продажа'):o.k=='sl'?'Стоп':'Тейк'}</span><span class="a" role="button" tabindex="0" data-tk="${o.t}">${info(o.t)[0]}<span>${f0(o.q)} ${isF(o.t)?'контр.':'шт'}</span></span><span class="r num">${fp(o.p,o.t)}</span><span class="p num" title="Осталось до цены заявки">${pct(o.d)}</span><button class="ibt" data-x="${o.id}" aria-label="Снять заявку: ${info(o.t)[0]}" title="Снять заявку">${I(IC.x)}</button></div>`).join('')}</div><div class="ft"><span>${O.length>6?`Ближайшие 6 из ${O.length}`:'Сверху те, что ближе к исполнению'}</span><button class="ln" data-say="На сайте откроется список всех заявок">Все заявки</button></div>`:'<div class="msg"><p>Активных заявок нет. Откройте любую бумагу и поставьте покупку, стоп или тейк.</p></div>');
+ const st=c.L.filter(r=>!r.b&&!r.f),T=st.reduce((s,r)=>s+r.v,0),IT=Object.values(U).reduce((s,u)=>s+u[3],0),R=Object.entries(SEC).map(([n,t])=>({n,v:st.filter(r=>t.includes(r.t)).reduce((s,r)=>s+r.v,0)/T*100,i:t.reduce((s,k)=>s+U[k][3],0)/IT*100})).sort((a,b)=>b.v-a.v),mx=Math.max(...R.flatMap(r=>[r.v,r.i]));
+ $('sec').innerHTML=hdr('Секторы')+(S.st=='load'?skel:e||!T?`<div class="msg"><p>${e?'Появятся после первой покупки.':'В этом портфеле нет акций, делить по секторам нечего.'}</p></div>`:`<div class="body">${R.map(r=>`<div class="it sc" title="${r.n}: у вас ${on1(r.v)}, в индексе ${on1(r.i)}"><span class="a">${r.n}</span><span class="z"><i style="width:${r.v/mx*98}%"></i><u style="left:${r.i/mx*98}%"></u></span><span class="r num">${Math.round(r.v)}%</span></div>`).join('')}</div><div class="ft"><div class="leg"><span><i class="sq" style="background:var(--stk)"></i>Доля в ваших акциях</span><span><i style="width:2px;height:12px;background:var(--ink)"></i>В индексе</span></div></div>`);
 }
-const WL=[['pay','Выплаты','Купоны и дивиденды'],['news','Новости','По вашим бумагам и рынку'],['rates','Ставки','Ключевая, вклады, инфляция, ОФЗ'],['mv','Кто двигал капитал','Вклад бумаг за день'],['fav','Избранное','Бумаги со звёздочкой']];
+const WL=[['pay','Выплаты','Купоны и дивиденды'],['news','Новости','По вашим бумагам и рынку'],['ord','Заявки','Покупки, стопы и тейки'],['sec','Секторы','Ваши акции рядом с индексом'],['rates','Ставки','Слева на нижней панели']];
 function widgets(){
- const on=['pay','news','mv','fav'].filter(k=>S.w[k]),x=on.slice(2),desk=matchMedia('(min-width:1240px)').matches;WL.forEach(([k])=>$(k).hidden=!S.w[k]);
- // первые два включённых встают рядом с «Составом», остальные ниже ставок
- on.forEach((k,i)=>{const st=$(k).style;st.setProperty('--col',i<2?(on.length==1?'1/9':i?'5/9':'1/5'):x.length==1?'1/13':'span 6');st.setProperty('--ord',i<2?0:2);$(k).classList.toggle('last',i==on.length-1&&on.length%2==1)});
- $('rates').style.order=desk?1:'';$('comp').style.gridRow=desk&&!on.length?'1/2':'';
+ const wide=S.wide&&TV,on=['pay','news','ord','sec'].filter(k=>S.w[k]),x=on.slice(2),desk=matchMedia('(min-width:1240px)').matches;WL.forEach(([k])=>{if(k!='rates')$(k).hidden=!S.w[k]});$('dk').hidden=!S.w.rates;$('dock').classList.toggle('bare',!S.w.rates);document.querySelector('.grid').classList.toggle('wide',!!wide);
+ // первые два включённых встают рядом с «Составом», остальные ниже
+ on.forEach((k,i)=>{const st=$(k).style;st.setProperty('--col',wide?(i==on.length-1&&on.length%2?'1/13':'span 6'):i<2?(on.length==1?'1/9':i?'5/9':'1/5'):x.length==1?'1/13':'span 6');st.setProperty('--ord',i<2?0:2);$(k).classList.toggle('last',i==on.length-1&&on.length%2==1)});
+ $('comp').style.gridRow=desk&&(!on.length||wide)?'1/2':'';
  $('wp').innerHTML='<h2>Виджеты «Обзора»</h2>'+WL.map(([k,n,d])=>`<button role="switch" aria-checked="${!!S.w[k]}" data-w="${k}"><span>${n}<em>${d}</em></span><i class="sw"></i></button>`).join('')+'<hr><button data-say="На сайте откроется полный каталог виджетов"><span>Весь каталог</span></button>';
 }
 // подлинные колонка и панель: меняем только числа, фон, тему и замок
@@ -812,10 +888,96 @@ function shell(){
  const l=document.querySelector('.cst-lock');l.classList.toggle('on',S.hide);l.setAttribute('aria-pressed',S.hide);l.querySelector('path').setAttribute('d',S.hide?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.7-1.5');l.dataset.tip=S.hide?'Показать суммы':'Скрыть суммы';
 }
 function fixed(){
- $('rates').innerHTML=[['Ключевая ставка','16%'],['Вклады','14,2%'],['Инфляция за год','6,6%'],['ОФЗ на 10 лет','14,6%']].map(([a,b])=>`<span>${a}<b class="num">${b}</b></span>`).join('')+'<em>Данные в макете вымышлены</em>';
- $('proto').innerHTML='Макет'+'<u></u>'+[['ok','Обычный день'],['load','Загрузка'],['off','Биржа молчит'],['empty','Нет портфелей']].map(([v,t])=>`<button data-set="st" data-v="${v}" aria-pressed="${S.st==v}">${t}</button>`).join('')+`<u></u><button id="th">${document.documentElement.dataset.theme=='dark'?'Светлая тема':'Тёмная тема'}</button>`;
+ $('dk').innerHTML=[['Ключевая','16%'],['Вклады','14,2%',1],['Инфляция','6,6%',1],['ОФЗ 10 лет','14,6%']].map(([a,b,x])=>`<span class="${x?'x':''}">${a}<b class="num">${b}</b></span>`).join('');
+ $('proto').innerHTML='Макет'+'<u></u>'+[['ok','Обычный день'],['load','Загрузка'],['off','Биржа молчит'],['empty','Нет портфелей']].map(([v,t])=>`<button data-set="st" data-v="${v}" aria-pressed="${S.st==v}">${t}</button>`).join('')+`<u></u><span>Данные вымышлены</span><button id="th">${document.documentElement.dataset.theme=='dark'?'Светлая тема':'Тёмная тема'}</button>`;
 }
-const all=()=>{shell();widgets();fixed();top();tabs();stage();say();comp();pay();news();extra()};
+/* ==================== ГРАФИК ТЕРМИНАЛА ==================== */
+// движок сайта: KLineChart. Грузим, только когда график впервые открыли
+let TV='',KC=null,kp=null,TFK='1d',INDS=['VOL'],MENU='',T0=null;
+const lib=()=>kp??=['klinecharts.min.js','../../public/js/vendor/klinecharts.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=()=>window.klinecharts?ok():no();e.onerror=no;document.head.append(e)})),Promise.reject()).catch(e=>{kp=null;throw 0});
+const TF=[['1h','1ч','hour',36e5,.35],['1d','Д','day',DAY,1],['1w','Н','week',7*DAY,2.3],['1M','М','month',30*DAY,4.6]];
+const OV=[['MA','Скользящие средние'],['EMA','Экспоненциальные'],['BOLL','Полосы Боллинджера'],['SAR','Параболик SAR']],PN=[['VOL','Объём'],['MACD','MACD'],['RSI','RSI'],['KDJ','Стохастик'],['CCI','CCI'],['OBV','Балансовый объём']];
+const DR=[['horizontalStraightLine','Уровень'],['segment','Трендовая линия'],['rayLine','Луч'],['parallelStraightLine','Параллельные линии'],['priceChannelLine','Ценовой канал'],['fibonacciLine','Уровни Фибоначчи']];
+const dec=t=>{const p=info(t)[1];return p<10?3:p<1000?2:p%1?1:0};
+// свечи вымышлены: блуждание назад от сегодняшней цены, у каждой бумаги своё
+function bars(t){
+ const [,,,step,mul]=TF.find(x=>x[0]==TFK),u=info(t),vol=(isB(t)?.0028:isF(t)?.008:.014)*mul,k=10**dec(t),o=[];let h=2166136261;for(const c of t+TFK)h=Math.imul(h^c.charCodeAt(0),16777619);
+ const rnd=()=>{h=Math.imul(h^h>>>15,1597334677)+0x9e3779b9|0;return((h^h>>>13)>>>0)/4294967296},R=x=>Math.round(x*k)/k;
+ let c=u[1],ts=NOW;for(let i=0;i<420;i++){while(TFK=='1d'&&[0,6].includes(dt(ts).getUTCDay()))ts-=DAY;
+  const d=i||TFK!='1d'?(rnd()+rnd()+rnd()-1.47)*vol*1.15:u[2]/100,op=c/(1+d),w=vol*op*.55;o.unshift({timestamp:ts,open:R(op),close:R(c),high:R(Math.max(op,c)+rnd()*w),low:R(Math.min(op,c)-rnd()*w),volume:Math.round((40+rnd()*90)*(1+Math.abs(d)/vol)*1e3)});c=op;ts-=step}
+ return o}
+function kcStyle(){const d=document.documentElement.dataset.theme=='dark',x=d?'#94a3b8':'#5d6b80',g=d?'rgba(255,255,255,.06)':'rgba(15,23,42,.06)',l=d?'rgba(255,255,255,.12)':'rgba(15,23,42,.1)',u='#16a34a',n='#dc2626',f={family:'JetBrains Mono, monospace',size:11},xb={line:{color:x},text:{backgroundColor:d?'#334155':'#1b2433',...f}};
+ return{grid:{horizontal:{color:g},vertical:{color:g}},candle:{bar:{upColor:u,downColor:n,noChangeColor:x,upBorderColor:u,downBorderColor:n,noChangeBorderColor:x,upWickColor:u,downWickColor:n,noChangeWickColor:x},priceMark:{high:{color:x},low:{color:x},last:{upColor:u,downColor:n,noChangeColor:x,text:{color:'#fff',...f}}},tooltip:{showRule:'follow_cross',title:{show:false},legend:{color:x,...f}}},indicator:{tooltip:{showRule:'follow_cross',title:{color:x,...f},legend:{color:x,...f}},bars:[{upColor:'rgba(22,163,74,.45)',downColor:'rgba(220,38,38,.45)',noChangeColor:x}]},xAxis:{axisLine:{color:l},tickLine:{color:l},tickText:{color:x,...f}},yAxis:{axisLine:{color:l},tickLine:{color:l},tickText:{color:x,...f}},separator:{color:l},crosshair:{horizontal:xb,vertical:xb}}}
+function chart(){
+ const h=$('kc');if(S.st=='off'&&!KC)h.dataset.off=1;
+ lib().then(()=>{if(!TV)return;const K=window.klinecharts;
+  if(!KC){h.innerHTML='';K.registerLocale('ru-RU',{time:'Время: ',open:'Откр: ',high:'Макс: ',low:'Мин: ',close:'Закр: ',volume:'Объём: ',turnover:'Оборот: ',change:'Изм: ',second:'с',minute:'',hour:'ч',day:'Д',week:'Н',month:'М',year:'Г'});
+   K.registerOverlay({name:'lvl',totalStep:2,needDefaultPointFigure:false,needDefaultXAxisFigure:false,needDefaultYAxisFigure:false,createPointFigures:({overlay:o,coordinates:[c],bounding:b})=>{const e=o.extendData,ty=Math.max(11,Math.min(b.height-11,c.y));if(c.y<0||c.y>b.height)return[];return[{type:'line',ignoreEvent:true,attrs:{coordinates:[{x:0,y:c.y},{x:b.width,y:c.y}]},styles:{style:e.solid?'solid':'dashed',color:e.c,size:1}},{type:'text',ignoreEvent:true,attrs:{x:e.solid?b.width-6:6,y:ty,text:e.t,baseline:'middle',align:e.solid?'right':'left'},styles:{color:'#fff',backgroundColor:e.c,size:11,family:'Inter, sans-serif',paddingLeft:6,paddingRight:6,paddingTop:3,paddingBottom:3,borderRadius:4}}]}});
+   KC=K.init(h,{locale:'ru-RU',timezone:'Europe/Moscow',styles:kcStyle()});
+   // свои уровни не дальше 15% от цены всегда в кадре
+   KC.overrideYAxis({paneId:'candle_pane',createRange:({defaultRange:d})=>{const c=info(TV)[1],V=ORD.filter(o=>o.t==TV&&(S.scope=='all'||o.pf==S.scope)&&Math.abs(o.p/c-1)<.15).map(o=>o.p);if(!V.length)return d;const f=Math.min(d.realFrom,...V),t=Math.max(d.realTo,...V);return{from:f,to:t,range:t-f,realFrom:f,realTo:t,realRange:t-f,displayFrom:f,displayTo:t,displayRange:t-f}}});
+   KC.setThousandsSeparator({sign:NB});KC.setFormatter({formatDate:({timestamp:x,type:y})=>y=='xAxis'?(TFK=='1h'?dm(x)+' '+dt(x).getUTCHours()+':00':TFK=='1M'?MN[dt(x).getUTCMonth()]+' '+dt(x).getUTCFullYear():dm(x)):dm(x)+' '+dt(x).getUTCFullYear()+(TFK=='1h'?', '+dt(x).getUTCHours()+':00':'')});
+   KC.setDataLoader({getBars:p=>{p.type=='init'?(p.callback(bars(TV),false),lines()):p.callback([],false)}});
+   KC.subscribeAction('onCandleBarClick',d=>{const v=d?.close??d?.data?.current?.close;if(v&&T0&&T0.k!='mkt'){T0.p=v;ticket()}});
+   new ResizeObserver(relay).observe(h)}
+  KC.setPeriod({type:TF.find(x=>x[0]==TFK)[2],span:1});KC.setSymbol({ticker:TV,pricePrecision:dec(TV),volumePrecision:0});inds();
+ }).catch(()=>{h.innerHTML='<div class="msg"><b>График не загрузился</b><p>Проверьте соединение и попробуйте ещё раз.</p><button class="go" data-tv="retry">Повторить</button></div>'})}
+// высоты панелей только целые: на дробных движок перестаёт перерисовывать ось
+function relay(){if(!KC)return;KC.resize();panes()}
+function inds(){const have=KC.getIndicators()||[];have.forEach(i=>{if(!INDS.includes(i.name))KC.removeIndicator({paneId:i.paneId,name:i.name})});INDS.forEach(n=>{if(have.some(i=>i.name==n))return;const m={name:n};if(n=='VOL')m.calcParams=[];if(/RSI|KDJ|CCI/.test(n))m.precision=0;if(OV.some(x=>x[0]==n))m.paneId='candle_pane';KC.createIndicator(m,true)});panes()}
+function panes(){const P=(KC.getPaneOptions()||[]).filter(p=>!/candle_pane|x_axis_pane/.test(p.id)),h=$('kc').clientHeight;P.forEach(p=>KC.setPaneOptions({id:p.id,height:Math.round(Math.max(34,Math.min(h*.18,h*.45/P.length))),minHeight:28}))}
+const held=()=>{let q=0,s=0;pfs().forEach(p=>p.h.forEach(x=>{if(x[0]==TV){q+=x[2];s+=x[1]*x[2]}}));return q?{q,a:s/q}:null};
+function lines(){if(!KC)return;KC.removeOverlay({name:'lvl'});const h=held(),L=ORD.filter(o=>o.t==TV&&(S.scope=='all'||o.pf==S.scope)).map(o=>({v:o.p,t:(o.k=='lim'?(o.s=='buy'?'покупка':'продажа'):KN[o.k])+' '+f0(o.q),c:o.k=='sl'||o.s=='sell'&&o.k=='lim'?'#c2410c':'#0f7a47'}));
+ if(h)L.push({v:h.a,t:'ваша средняя',c:'#4453ef',solid:1});L.forEach(l=>KC.createOverlay({name:'lvl',lock:true,points:[{value:l.v}],extendData:l}))}
+function tvHead(){
+ const u=info(TV),h=held(),e=S.st=='empty';
+ $('tvh').innerHTML=`<button class="ibt" data-tv="close" title="Вернуться к обзору, Esc" aria-label="Вернуться к обзору">${I(IC.back)}</button><div class="nm"><b>${u[0]}</b><span><span class="num">${TV}</span>${h&&!e?` · у вас ${h.q<0?'шорт ':''}${f0(h.q)} ${isF(TV)?'контр.':'шт'}`:isF(TV)?' · до '+u[5]:''}</span></div><div class="px"><b class="num">${fp(u[1],TV)}</b><span class="num ${cl(u[2])}">${pct(u[2],Math.abs(u[2])<.1?2:1)}</span></div><button class="star" data-tv="star" aria-pressed="${FAV.some(f=>f[0]==TV)}" title="Избранное" aria-label="В избранное">${I(IC.star)}</button><button class="ibt big" data-tv="wide" title="${S.wide?'Свернуть':'Развернуть'}" aria-label="${S.wide?'Свернуть график':'Развернуть график'}">${I(S.wide?IC.small:IC.big)}</button>${T0?'<button class="bs2 off" data-tv="noT">Закрыть заявку</button>':'<button class="bs2 buy" data-tv="buy">Купить</button><button class="bs2 sell" data-tv="sell">Продать</button>'}`;
+ $('tvt').innerHTML=`<div class="seg" role="group" aria-label="Интервал свечи">${TF.map(t=>`<button data-tf="${t[0]}" aria-pressed="${TFK==t[0]}">${t[1]}</button>`).join('')}</div><div class="r"><button class="mb" data-tv="ind" aria-expanded="${MENU=='ind'}">${I(IC.ind)}Индикаторы</button><button class="mb" data-tv="draw" aria-expanded="${MENU=='draw'}">${I(IC.pen)}Рисовать</button></div>${MENU=='ind'?`<div class="tm">${[...OV,...PN].map(([k,n])=>`<button data-ind="${k}" aria-pressed="${INDS.includes(k)}">${n}${INDS.includes(k)?I(IC.tick):''}</button>`).join('')}</div>`:MENU=='draw'?`<div class="tm">${DR.map(([k,n])=>`<button data-draw="${k}">${n}</button>`).join('')}<button data-draw="">Убрать построения</button></div>`:''}`;
+}
+function openTv(t,q){
+ const first=!TV;TV=t;MENU='';T0=null;$('tv').hidden=false;document.querySelector('.stage').classList.add('tvon');
+ if(q)newT(q<0?'sell':'buy',Math.abs(q));
+ tvHead();ticket();widgets();mark();chart();if(first)document.querySelector('[data-tv=close]').focus({preventScroll:true});
+ if(innerWidth<1240)document.querySelector('.stage').scrollIntoView({block:'start',behavior:'smooth'})}
+function closeTv(){const t=TV;TV='';T0=null;S.wide=false;$('tv').hidden=true;document.querySelector('.stage').classList.remove('tvon');widgets();stage();fit();mark();document.querySelector(`#comp [data-tk="${t}"]`)?.focus({preventScroll:true})}
+const mark=()=>document.querySelectorAll('#comp [data-tk]').forEach(x=>x.classList.toggle('on',x.dataset.tk==TV));
+/* ---------- заявка ---------- */
+function newT(s,q){const o=PF.find(p=>(S.scope=='all'||p.id==S.scope)&&p.h.some(h=>h[0]==TV))||pfs()[0];T0={s,k:'lim',p:info(TV)[1],q:q||1,pf:o.id,sl:'',tp:'',step:0}}
+const KT={lim:'Лимит',mkt:'Рынок',sl:'Стоп',tp:'Тейк'};
+function chk(){const u=info(TV),t=T0,p=t.k=='mkt'?u[1]:+t.p,h=(PF.find(x=>x.id==t.pf).h.find(x=>x[0]==TV)||[])[2]||0,b=t.s=='buy';
+ const sum=isF(TV)?u[3]*t.q:p*t.q;let er='';
+ if(S.st=='off')er='Биржа молчит, заявку отправить нельзя';else if(S.st=='empty')er='Сначала добавьте портфель';
+ else if(!(p>0))er='Укажите цену';else if(!(t.q>=1)||t.q%1)er='Укажите целое количество';
+ else if(!b&&!isF(TV)&&t.q>h)er=h?`В этом портфеле только ${f0(h)} шт`:'В этом портфеле такой бумаги нет';
+ else if((t.k=='sl')&&(b?p<=u[1]:p>=u[1])||(t.k=='tp')&&(b?p>=u[1]:p<=u[1]))er='Сработает сразу: цена уже за этим уровнем';
+ else if((t.k=='lim'||t.k=='mkt')&&(t.sl&&(b?+t.sl>=p:+t.sl<=p)||t.tp&&(b?+t.tp<=p:+t.tp>=p)))er=b?'Стоп ставят ниже цены входа, тейк выше':'Стоп ставят выше цены входа, тейк ниже';
+ return{p,sum,er}}
+function ticket(){
+ const el=$('tko');el.hidden=!T0;tvHead();if(!T0)return;const t=T0,b=t.s=='buy',c=chk(),un=isF(TV)?'контр.':'шт',main=t.k=='lim'||t.k=='mkt',verb=b?'Купить':'Продать';
+ if(t.step){el.innerHTML=`<h2 style="color:var(--ink)">Проверьте заявку</h2>${[['Бумага',info(TV)[0]],['Действие',`${verb} ${f0(t.q)} ${un}`],['Тип',main?(t.k=='lim'?'По цене '+fp(+t.p,TV):'По рынку'):`${KT[t.k]} на ${fp(+t.p,TV)}`],...(main&&t.sl?[['Стоп после сделки',fp(+t.sl,TV)]]:[]),...(main&&t.tp?[['Тейк после сделки',fp(+t.tp,TV)]]:[]),['Портфель',PF.find(p=>p.id==t.pf).n],[isF(TV)?'Обеспечение':'Сумма',rub(c.sum)]].map(([a,v])=>`<div class="sm"><span>${a}</span><b>${v}</b></div>`).join('')}<button class="bs2 ${t.s}" data-tv="send">Отправить заявку</button><button class="ln" data-tv="edit">Изменить</button>`;return}
+ el.innerHTML=`<div class="sd" role="group" aria-label="Действие"><button data-ts="s" data-v="buy" aria-pressed="${b}">Купить</button><button data-ts="s" data-v="sell" aria-pressed="${!b}">Продать</button></div>
+ <div class="seg" role="group" aria-label="Тип заявки">${Object.entries(KT).map(([k,n])=>`<button data-ts="k" data-v="${k}" aria-pressed="${t.k==k}">${n}</button>`).join('')}</div>
+ ${t.k=='mkt'?`<div class="fl"><span>Цена</span><span class="num" style="margin-left:auto;padding-right:8px">≈ ${fp(info(TV)[1],TV)}</span></div>`:`<label class="fl"><span>Цена</span><input data-f="p" type="number" min="0" step="any" value="${t.p}"></label>`}
+ <div class="fl"><label for="tq">Количество</label><input id="tq" data-f="q" type="number" min="1" step="1" value="${t.q}"><button data-tv="less" aria-label="Меньше">${M}</button><button data-tv="more" aria-label="Больше">+</button></div>
+ ${main?`<div class="f2"><label class="fl"><span>Стоп</span><input data-f="sl" type="number" min="0" step="any" placeholder="нет" value="${t.sl}"></label><label class="fl"><span>Тейк</span><input data-f="tp" type="number" min="0" step="any" placeholder="нет" value="${t.tp}"></label></div>`:''}
+ <label class="fl"><span>Портфель</span><select data-f="pf">${PF.map(p=>`<option value="${p.id}" ${p.id==t.pf?'selected':''}>${p.n}</option>`).join('')}</select></label>
+ <div id="tsum"></div><button class="bs2 ${t.s}" data-tv="ask" id="task"></button>`;tsum()}
+function tsum(){const c=chk(),t=T0;$('tsum').innerHTML=c.er?`<div class="sm er" role="status">${c.er}</div>`:`<div class="sm"><span>${isF(TV)?'Обеспечение':'Сумма'}</span><b class="num">${rub(c.sum)}</b></div>`;$('task').disabled=!!c.er;$('task').textContent=`${t.s=='buy'?'Купить':'Продать'} ${f0(t.q)} ${isF(TV)?'контр.':'шт'}`}
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||!T0)return;T0[f]=f=='pf'?e.target.value:e.target.value===''?'':+e.target.value;tsum()});
+function tvAct(a){
+ if(a=='close')return closeTv();if(a=='retry')return chart();
+ if(a=='wide'){S.wide=!S.wide;widgets();fit();return tvHead()}
+ if(a=='star'){const i=FAV.findIndex(f=>f[0]==TV);i<0?FAV.unshift([TV,'a']):FAV.splice(i,1);toast(i<0?'Добавили в избранное с меткой «Слежу»':'Убрали из избранного');tvHead();return comp()}
+ if(a=='ind'||a=='draw'){MENU=MENU==a?'':a;return tvHead()}
+ if(a=='buy'||a=='sell'){T0&&!T0.step?T0.s=a:newT(a);return ticket()}
+ if(a=='noT'){T0=null;return ticket()}
+ if(a=='less'||a=='more'){T0.q=Math.max(1,(+T0.q||0)+(a=='more'?1:-1));$('tq').value=T0.q;return tsum()}
+ if(a=='ask'){T0.step=1;ticket();return document.querySelector('[data-tv=send]').focus()}
+ if(a=='edit'){T0.step=0;return ticket()}
+ if(a=='send'){const t=T0,m=t.k=='mkt';if(!m)ORD.push({id:Date.now(),nw:Date.now(),t:TV,pf:t.pf,k:t.k,s:t.s,p:+t.p,q:t.q});T0=null;ticket();lines();relay();extra();if(S.view=='fav')comp();toast(m?'На сайте сделка пройдёт по рынку. В макете состав не меняется':'Заявка стоит: она на графике и в блоке «Заявки»')}
+}
+
+const all=()=>{shell();widgets();fixed();top();tabs();stage();say();comp();pay();news();extra();if(TV){tvHead();ticket();lines()}};
 
 /* ==================== СОБЫТИЯ ==================== */
 let tm;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,2200)};
@@ -825,23 +987,33 @@ document.addEventListener('click',e=>{
  if(b&&b.id=='cstWidgetBtn'){wp.hidden=!wp.hidden;im.classList.remove('open');return}
  if(b&&b.dataset.w){S.w[b.dataset.w]=S.w[b.dataset.w]?0:1;widgets();fit();stage();save();document.querySelector(`[data-w=${b.dataset.w}]`).focus();return}
  if(!e.target.closest('#wp'))wp.hidden=true;
+ if(MENU&&!e.target.closest('#tvt')){MENU='';tvHead()}
+ const tk=e.target.closest('[data-tk]');if(tk&&!tk.dataset.x){im.classList.remove('open');openTv(tk.dataset.tk,+tk.dataset.q||0);return}
  if(b&&b.classList.contains('pf-impbtn')){im.classList.toggle('open');return}im.classList.remove('open');
  if(!b)return;const d=b.dataset;
+ if(d.tv)return tvAct(d.tv);
+ if(d.tf){TFK=d.tf;tvHead();if(KC){KC.setPeriod({type:TF.find(x=>x[0]==TFK)[2],span:1});relay()}return}
+ if(d.ind){INDS=INDS.includes(d.ind)?INDS.filter(x=>x!=d.ind):[...INDS,d.ind];tvHead();if(KC){inds();relay()}return}
+ if('draw' in d){MENU='';tvHead();if(KC){if(d.draw){KC.createOverlay({name:d.draw,mode:'weak_magnet'});toast('Отметьте точки на графике')}else{KC.removeOverlay();lines()}}return}
+ if(d.ts){T0[d.ts]=d.v;if(d.ts=='k'&&d.v!='mkt')T0.p=info(TV)[1];ticket();document.querySelector(`[data-ts=${d.ts}][data-v=${d.v}]`).focus();return}
+ if(d.x){const o=ORD.find(q=>q.id==d.x);ORD=ORD.filter(q=>q!=o);extra();lines();if(S.view=='fav')comp();toast('Сняли заявку: '+info(o.t)[0]);return}
  if(b.id=='themeFab'){$('th').click();return}
  if(b.classList.contains('cst-lock')){S.hide=!S.hide;all();save();return}
  if(d.bg){S.bg=d.bg;shell();save();return}
  if(b.classList.contains('bgfab-btn')){$('bgFab').classList.toggle('open');return}
  if(b.closest('#sideBar,#pfActBar')&&!d.say){if(!b.classList.contains('on'))toast('В макете работает только «Обзор»: на сайте кнопка действует как раньше');return}
- if(b.id=='th'){const r=document.documentElement;r.dataset.theme=r.dataset.theme=='dark'?'light':'dark';all();return}
+ if(b.id=='th'){const r=document.documentElement;r.dataset.theme=r.dataset.theme=='dark'?'light':'dark';all();KC&&KC.setStyles(kcStyle());return}
  if(d.say){toast(d.say);return}
  if('full' in d){S.full=!S.full;comp();return}
  if(d.cls){S.view='pap';S.cls=S.cls==d.cls?null:d.cls;S.full=false;comp();document.querySelector(`[data-cls=${d.cls}]`).focus({preventScroll:true});return}
- if(d.set){S[d.set]=d.v;const k=d.set;if(k=='scope'||k=='view'){S.cls=null;S.full=false}if(k=='st'&&d.v=='empty')S.mode='map';
-  k=='scope'||k=='st'?all():k=='mode'?(tabs(),stage()):k=='per'||k=='map'?stage():/^(chg|view|how)$/.test(k)?comp():k=='pay'?pay():news();
+ if(d.set){S[d.set]=d.v;const k=d.set;if(k=='scope'||k=='view'||k=='fav'){S.cls=null;S.full=false}if(k=='st'){if(TV)closeTv();if(d.v=='empty')S.mode='map'}
+  k=='scope'||k=='st'?all():k=='mode'?(tabs(),stage()):k=='per'||k=='map'?stage():/^(chg|view|how|fav)$/.test(k)?comp():k=='pay'?pay():news();
   const f=document.querySelector(`[data-set=${k}][data-v="${d.v}"]`);f&&f.focus({preventScroll:true});save()}
 });
 document.addEventListener('keydown',e=>{
  if(e.key=='Escape'&&!$('wp').hidden){$('wp').hidden=true;$('cstWidgetBtn').focus()}
+ else if(e.key=='Escape'&&TV){MENU?(MENU='',tvHead()):T0?(T0=null,ticket()):closeTv()}
+ if((e.key=='Enter'||e.key==' ')&&e.target.matches?.('span[data-tk]')){e.preventDefault();openTv(e.target.dataset.tk)}
  if(e.target.getAttribute?.('role')=='tab'&&/Arrow(Left|Right)/.test(e.key)){const m=['cap','map','ret'],i=(m.indexOf(S.mode)+(e.key=='ArrowRight'?1:2))%3;$('t-'+m[i]).click()}
 });
 // бумага в составе и её плитка на карте подсвечиваются вместе
@@ -849,8 +1021,8 @@ const hl=t=>document.querySelectorAll('[data-tk]').forEach(x=>x.classList.toggle
 document.addEventListener('pointerover',e=>hl(e.target.closest?.('[data-tk]')?.dataset.tk));
 if(!document.documentElement.dataset.theme)document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
 all();
-let lw=0;const ro=new ResizeObserver(()=>{const w=$('plot').clientWidth;if(w!=lw){lw=w;widgets();stage();fit()}});ro.observe($('plot'));
-document.fonts?.ready.then(()=>{stage();fit()});
+let lw=0;const ro=new ResizeObserver(()=>{const w=$('plot').clientWidth;if(w!=lw){lw=w;widgets();TV||stage();fit()}});ro.observe($('plot'));
+document.fonts?.ready.then(()=>{TV||stage();fit()});
 }
 </script>
 </body>
