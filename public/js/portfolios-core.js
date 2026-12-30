@@ -28,7 +28,7 @@
     // номинала — рубли = % × FACEVALUE/100, номиналы забираем из блока securities тем же
     // запросом (у ОФЗ 1000 ₽, у корпоративных бывает другой).
     var BONDS_URL = ISS + 'engines/stock/markets/bonds/securities.json' +
-        '?iss.meta=off&iss.only=marketdata,securities&marketdata.columns=SECID,LAST&securities.columns=SECID,FACEVALUE';
+        '?iss.meta=off&iss.only=marketdata,securities&marketdata.columns=SECID,LAST,LASTTOPREVPRICE&securities.columns=SECID,FACEVALUE';
     var QUOTE_TTL = 60000;   // 60с — кэш котировок акций
     // тултип для цен облигаций: котировки MOEX — «чистые» (без НКД), НКД учитываем отдельной колонкой
     var BOND_PRICE_TIP = 'Чистая цена облигации — без НКД (НКД в отдельной колонке)';
@@ -313,6 +313,7 @@
 
     // Батч-запрос цен всех нужных облигаций ОДНИМ обращением к MOEX; для не найденных в
     // батче — откат на поштучный fetchBondData (он же даёт НКД и детали купонов).
+    PF.bondChg = {};        // тикер, как его спросили -> изменение за день, %
     function fetchBondQuotesBatch(isins) {
         return fetchRetry(BONDS_URL, { cache: 'no-store' }, 2, 500).then(function (r) { return r.json(); }).then(function (j) {
             var md = j.marketdata, found = {}; if (!md || !md.data) return found;
@@ -326,14 +327,17 @@
                     if (t && f > 0) bondFaceMap[t] = f;
                 });
             }
-            var c = md.columns, si = c.indexOf('SECID'), li = c.indexOf('LAST');
+            var c = md.columns, si = c.indexOf('SECID'), li = c.indexOf('LAST'), pi = c.indexOf('LASTTOPREVPRICE');
             // MOEX отдаёт цену под ПОЛНЫМ SECID; портфель просит короткий ISIN — сопоставляем по
             // полному (fullBondId), а результат кладём под исходным ключом, который читает карточка.
             var want = {}; isins.forEach(function (x) { want[fullBondId(x)] = x; });
             md.data.forEach(function (row) {
                 var t = row[si], last = row[li], key = want[t];
-                if (key && found[key] == null && last != null && last !== '' && +last > 0)
+                if (key && found[key] == null && last != null && last !== '' && +last > 0) {
                     found[key] = +last * (bondFaceMap[t] > 0 ? bondFaceMap[t] : 1000) / 100;
+                    // изменение за день, % — «Состав» на «Обзоре» показывает его и у облигаций
+                    if (pi >= 0 && row[pi] != null && row[pi] !== '') PF.bondChg[key] = +row[pi];
+                }
             });
             if (Object.keys(found).length) PF.quotesFresh();
             return found;
@@ -342,7 +346,11 @@
     function ensureBondQuotes(isins) {
         var need = isins.filter(function (x) { return x && bondQuotes[x] == null && !bondPending[x]; });
         if (!need.length) return;
-        if (need.length === 1) { fetchBondQuote(need[0]); return; }   // одна бумага — без батча
+        if (need.length === 1) {   // одна бумага — без батча; батч спросим только ради изменения за день
+            fetchBondQuote(need[0]);
+            fetchBondQuotesBatch(need).then(function () { if (PF.bondChg[need[0]] != null) PF.softRerender(); }, function () {});
+            return;
+        }
         need.forEach(function (x) { bondPending[x] = true; });
         fetchBondQuotesBatch(need).then(function (found) {
             need.forEach(function (x) {
@@ -1116,6 +1124,7 @@
         PF.paintPfChartMini(pid);
         drawPfChart(pid, dq('pfcvChart-' + pid), null, dq('pfcvLeg-' + pid), pid + 'p');
         PF.pfdCapMaybeRepaint();
+        if (PF.ovxLive) PF.ovxLive();   // график капитала на «Обзоре» ждёт ту же историю
     }
     // Есть ли в портфеле облигации. Если нет — колонки НКД показывать незачем:
     // они дают тринадцатую и десятую колонку с прочерком в каждой строке, из-за
@@ -1471,7 +1480,7 @@
     PF.snapFreq = snapFreq; PF.snapSetFreq = snapSetFreq; PF.snapWrite = snapWrite; PF.snapDelete = snapDelete;
     PF.pfAllBoughtToday = pfAllBoughtToday; PF.quoteMissing = quoteMissing;
     // — котировки —
-    PF.quotes = quotes; PF.ensureQuotes = ensureQuotes; PF.liveBond = liveBond; PF.bondFace = bondFace; PF.bondQuotes = bondQuotes;
+    PF.quotes = quotes; PF.ensureQuotes = ensureQuotes; PF.ensureBondQuotes = ensureBondQuotes; PF.liveBond = liveBond; PF.bondFace = bondFace; PF.bondQuotes = bondQuotes;
     PF.curNkdOf = curNkdOf;   // колонка «НКД» в «Составах»
     PF.bondNkdNow = bondNkdNow; PF.pfQuotesWarming = pfQuotesWarming; PF.pfCardWarming = pfCardWarming; PF.skelHtml = skelHtml; PF.noQuoteCell = noQuoteCell;
     // — точечные обновления живых чисел (роадмап №6) —

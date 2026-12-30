@@ -133,6 +133,7 @@
     // pf:<id> удалённых портфелей и note:<id> удалённых заметок; всё прочее
     // конфиг сохраняет как есть (несуществующий id просто не рендерится).
     function pfdDeadId(id) {
+        if (id === 'pf:*') return false;          // «карточки портфелей скрыты» — см. pfdIsHidden
         if (/^pf:#\d+$/.test(id)) return false;   // позиционный токен пресета — не трогаем
         if (id.indexOf('pf:') === 0) return !findPf(id.slice(3));
         if (id.indexOf('note:') === 0) {
@@ -638,6 +639,7 @@
             fav: { l: 'Избранное', h: 3 }, cal: { l: 'Календарь', h: 3 }, sum: { l: 'Сводка', h: 2 },
             panel: { l: 'Панель', h: 1 }, rates: { l: 'Ставки', h: 1 }, trades: { l: 'Сделки', h: 2 },
             'kpi:cap': { l: 'Капитал', h: 1 }, 'kpi:day': { l: 'За день', h: 1 }, 'kpi:next': { l: 'Выплата', h: 1 },
+            'ov:stage': { l: 'Капитал', h: 3.4 }, 'ov:comp': { l: 'Состав', h: 5.4 }, 'ov:pay': { l: 'Выплаты', h: 2 },
             cap: { l: 'График', h: 2 }, cap2: { l: 'График', h: 2 }, heat: { l: 'Карта', h: 2.4 },
             news: { l: 'Новости', h: 2 }, alloc: { l: 'Активы', h: 2 },
             divs: { l: 'Дивиденды', h: 2 }, calm: { l: 'Месяц', h: 2.4 }, assets: { l: 'Активы', h: 2.4 },
@@ -649,6 +651,7 @@
             'set:bg': { l: 'Фон', h: 2 }
         };
         var DEFSPAN = { fav: 4, cal: 8, sum: 4, panel: 12, rates: 12, trades: 12,
+            'ov:stage': 8, 'ov:comp': 4, 'ov:pay': 3,
             'kpi:cap': 4, 'kpi:day': 4, 'kpi:next': 4, cap: 6, cap2: 6, heat: 6, news: 6, alloc: 4,
             divs: 4, calm: 4, assets: 4, ops: 4, yield: 4, snaps: 6, movers: 4, idx: 4, passive: 4, conc: 4,
             plist: 12, pstruct: 6, psum: 6, pdetail: 12, reports: 6,
@@ -910,7 +913,7 @@
     var PFD_OWN_CHROME = { plist: 1, pdetail: 1, heat: 1, idx: 1, fav: 1, news: 1, rates: 1, calm: 1,
         // 2026-08-04: график капитала (обе версии) — правый угол занят пилюлями
         // периода и кнопкой «Сравнить», угловой оверлей ложился прямо на них
-        cap: 1, cap2: 1,
+        cap: 1, cap2: 1, 'ov:comp': 1, 'ov:pay': 1,
         'trade:ob': 1, 'trade:ticket': 1, 'trade:orders': 1, 'trade:chart': 1, 'trade:pos': 1 };
     // слоты бумаг (trade:ob:2, trade:ticket:3…) — те же карточки терминала, только
     // с номером: свой хром в шапке им нужен ровно так же, как первому слоту
@@ -1024,6 +1027,13 @@
         // из kpi:day и списка портфелей из тёмной «Сводки», поэтому те уходят
         // в опт-ин: капитал, напечатанный трижды, — и была главная «каша».
         blocks.push({ id: 'hero', name: 'Капитал — герой', htmlFn: PF.pfxHeroBlockHtml, span: 12 });
+        // новый «Обзор» (portfolios-overview.js): большой блок с вкладками и графиком
+        // бумаги, единый «Состав» и короткие «Выплаты»
+        if (PF.ovxBlock) {
+            blocks.push({ id: 'ov:stage', name: 'Капитал, рынок, доходность', htmlFn: function () { return PF.ovxBlock('stage'); }, span: 8, defHidden: true });
+            blocks.push({ id: 'ov:comp', name: 'Состав', htmlFn: function () { return PF.ovxBlock('comp'); }, span: 4, defHidden: true });
+            blocks.push({ id: 'ov:pay', name: 'Выплаты', htmlFn: function () { return PF.ovxBlock('pay'); }, span: 3, defHidden: true });
+        }
         blocks.push({ id: 'kpi:cap', name: 'KPI · Капитал', htmlFn: function () { return PF.pfdKpiHtml('cap'); }, span: 4, defHidden: true });
         blocks.push({ id: 'kpi:day', name: 'KPI · За сегодня', htmlFn: function () { return PF.pfdKpiHtml('day'); }, span: 4, defHidden: true });
         blocks.push({ id: 'kpi:next', name: 'KPI · Ближайшая выплата', htmlFn: function () { return PF.pfdKpiHtml('next'); }, span: 4, defHidden: true });
@@ -1103,8 +1113,17 @@
     // скрыт ли блок: явный выбор пользователя (cfg.hidden) главнее дефолта блока
     function pfdIsHidden(b) {
         var m = PF.dashCfg.hidden || {};
-        return Object.prototype.hasOwnProperty.call(m, b.id) ? !!m[b.id] : !!b.defHidden;
+        if (Object.prototype.hasOwnProperty.call(m, b.id)) return !!m[b.id];
+        // В новом «Обзоре» карточек портфелей нет, и портфель, созданный позже, не должен
+        // приводить свою. Поимённого hidden тут мало: id будущих портфелей неизвестны.
+        if (b.id.indexOf('pf:') === 0 && m['pf:*']) return true;
+        return !!b.defHidden;
     }
+    // у текущего «Обзора» карточки портфелей убраны целиком (новый вид)
+    PF.pfdNoCards = function () {
+        var c = PF.dashTab === 'overview' ? PF.dashCfg : PF.dashCfgFor('overview');
+        return !!(c && c.on && c.hidden && c.hidden['pf:*']);
+    };
     var PFD_PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
     // Порог перехода «Панели управления» полоса → герой-колонка (px). Совпадает с натуральной
     // высотой колонки (идентити+KPI+кнопки+отступы) — тогда переход бесшовный: ниже порога
@@ -1667,7 +1686,8 @@
         // колонки в независимые цепочки. Ряды держит сам CSS-grid, pfdPack при этом
         // выходит по первому же гарду и остаётся только для полноэкранного режима.
         var fsCls = (PF.pftFsOn && PF.pftFsOn()) ? ' pfd-masonry pfd-fs' : '';
-        return panel + '<div class="pfd-grid pfd-live' + fsCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>';
+        var ov = PF.ovxFrame ? PF.ovxFrame(shown.map(function (b) { return b.id; })) : { top: '', end: '' };
+        return ov.top + panel + '<div class="pfd-grid pfd-live' + fsCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>' + ov.end;
     }
     // ---- сохранённая раскладка: снимок + сравнение (для «Сохранено» и «Вернуть сохранённую») ----
     // Каждая правка автосохраняется в pf_dash_v1 (рабочее состояние переживает перезагрузку),
@@ -2018,57 +2038,61 @@
     // а глаз-скрытие у «Сводки»/«Календаря» на месте (в классике on:false их бы не было, и
     // дашборд «замирал» до первого добавления виджета). Карточку закрываем, чтобы виден был
     // результат; заметки (текст) храним. Обратимо: снимок кладём ПЕРЕД сбросом (Cmd/Ctrl+Z).
-    // Явная «классическая» раскладка в живой сетке: карточки портфелей в верхнем ряду,
-    // «Избранное» — крайним справа, «Сводка» под ним, календарь широкой полосой слева
-    // под карточками, «Ставки»/«История сделок» — во всю ширину внизу. Считаем ЯВНЫЕ
-    // col/span (а не жадную упаковку) — тогда вид предсказуем и совпадает с классикой
-    // «4 карточки в ряд, избранное справа», а не со случайной масонри-стопкой.
+    // Стандартный «Обзор» (раунд 5, 2026-12-30): большой блок с вкладками, справа на два
+    // ряда «Состав», снизу новости и короткие выплаты, под сеткой панель со ставками.
+    // Карточек портфелей, «Истории сделок», календаря и прочих прежних блоков в нём нет:
+    // решение владельца — оставить их в каталоге виджетов. Собранные людьми раскладки
+    // сид не трогает (pfxSeedLayout работает только на пустом order).
     function pfdStandardCfg() {
-        var order = [], col = {}, span = {}, hidden = {};
-        var pfIds = visibleItems().map(function (p) { return 'pf:' + p.id; });
-        var n = pfIds.length;
-        function put(id, c, s) { order.push(id); col[id] = c; span[id] = s; }
-        function show(id) { hidden[id] = 0; }   // опт-ин виджеты (defHidden) включаем явно
-        // 0 или 5+ портфелей — генерика: карточки по 2 в ряд слева, «Избранное» справа
-        if (!n || n > 4) {
-            pfIds.forEach(function (id, i) { put(id, 1 + (i % 2) * 4, 4); });
-            put('fav', 9, 4);
-            if (PF.store.items.length >= 2) put('sum', 9, 4);
-            put('cal', 1, 8);
-            put('rates', 1, 12);
-            put('trades', 1, 12);
-            return { order: order, col: col, span: span, hidden: hidden };
-        }
-        // 1–4 портфеля → раскладка ЧЕТЫРЬМЯ ЗОНАМИ сверху вниз (просьба 2026-07-14):
-        //   1. «Как я сегодня» — один взгляд, и понятно состояние: три KPI-плитки
-        //      (капитал · за сегодня · ближайшая выплата) + график капитала со сводкой;
-        //   2. «Что я держу» — карточки портфелей, распределение активов, избранное;
-        //   3. «Что делать» — календарь выплат (что ждать/докупать) и ставки рынка;
-        //   4. «Что было» — история сделок во всю ширину.
-        // ---- зона 1 «Как я сегодня» ----
-        put('kpi:cap', 1, 4); put('kpi:day', 5, 4); put('kpi:next', 9, 4);
-        put('cap', 1, 8);
-        ['kpi:cap', 'kpi:day', 'kpi:next', 'cap'].forEach(show);
-        if (n >= 2) { put('sum', 9, 4); }
-        else { put('divs', 9, 4); show('divs'); }   // 1 портфель: сводки нет — дивиденды и купоны
-        // ---- зона 2 «Что я держу» ----
-        show('alloc');
-        if (n === 1) {
-            put(pfIds[0], 1, 4); put('alloc', 5, 4); put('fav', 9, 4);
-        } else if (n === 2) {
-            put(pfIds[0], 1, 4); put(pfIds[1], 5, 4); put('alloc', 9, 4);
-        } else {
-            pfIds.slice(0, 3).forEach(function (id, i) { put(id, 1 + i * 4, 4); });
-            if (n === 3) { put('alloc', 1, 4); put('fav', 5, 4); put('assets', 9, 4); show('assets'); }
-            else { put(pfIds[3], 1, 4); put('alloc', 5, 4); put('fav', 9, 4); }
-        }
-        // ---- зона 3 «Что делать» ----
-        if (n === 2) { put('cal', 1, 4); put('fav', 5, 4); put('rates', 9, 4); }
-        else { put('cal', 1, 8); put('rates', 9, 4); }
-        // ---- зона 4 «Что было» ----
-        put('trades', 1, 12);
-        return { order: order, col: col, span: span, hidden: hidden };
+        var hidden = { hero: 1, cal: 1, fav: 1, rates: 1, trades: 1, sum: 1, 'pf:*': 1 };
+        ['ov:stage', 'ov:comp', 'news', 'ov:pay'].forEach(function (id) { hidden[id] = 0; });
+        return { order: ['ov:stage', 'ov:comp', 'news', 'ov:pay'], col: {},
+            span: { 'ov:stage': 8, 'ov:comp': 4, news: 5, 'ov:pay': 3 }, hidden: hidden };
     }
+    function pfdSysSnap() {
+        var s = pfdStandardCfg();
+        return { order: s.order, span: s.span, h: {}, hidden: s.hidden, col: s.col, allocPf: 'all' };
+    }
+    // ---- переход на новый «Обзор» и обратно ----
+    // Прежний вид кладём в СВОЙ ключ, а не в dashCfg.saved: там личная контрольная точка
+    // пользователя, и затирать её переходом нельзя.
+    var PREV_KEY = 'pf_dash_prev_v1';
+    PF.pfdPrevLook = function () {
+        try { var c = JSON.parse(localStorage.getItem(PREV_KEY)); return c && Array.isArray(c.order) ? c : null; } catch (e) { return null; }
+    };
+    function pfdPutLook(c, msg) {
+        pfdPushUndo();
+        PF.dashCfg.on = true;
+        delete PF.dashCfg.cleared;
+        PF.dashCfg.order = c.order || [];
+        ['span', 'h', 'hm', 'sz', 'hidden', 'col'].forEach(function (k) { PF.dashCfg[k] = c[k] || {}; });
+        if (c.allocPf) PF.dashCfg.allocPf = c.allocPf;
+        // заметки личные: они не часть вида и переживают переход в обе стороны
+        (PF.dashCfg.notes || []).forEach(function (n) {
+            var id = 'note:' + n.id;
+            if (PF.dashCfg.order.indexOf(id) < 0) PF.dashCfg.order.push(id);
+        });
+        PF.dashEdit = false;
+        saveDashCfg();
+        pfdRerender();
+        updateLayoutBtn();
+        toast(msg);
+    }
+    window.pfdNewLook = function () {
+        PF.pfdFlushNotes();
+        var c = PF.dashCfg;
+        try {
+            localStorage.setItem(PREV_KEY, JSON.stringify({ order: c.order, span: c.span, h: c.h, hm: c.hm, sz: c.sz,
+                hidden: c.hidden, col: c.col, allocPf: c.allocPf }));
+        } catch (e) { toast('Не получилось запомнить прежний вид, поэтому ничего не меняю', true); return; }
+        pfdPutLook(pfdSysSnap(), 'Новый «Обзор» включён. Прежний вид — в «Раскладках»');
+    };
+    window.pfdOldLook = function () {
+        var c = PF.pfdPrevLook();
+        if (!c) { toast('Прежней раскладки не нашлось', true); return; }
+        PF.pfdFlushNotes();
+        pfdPutLook(c, 'Прежний вид вернулся');
+    };
     // «Базовая» = для ТЕКУЩЕГО числа портфелей: если владелец/админ задал свою базовую для
     // этого числа (pfBaseMap) — берём её (шаблон → реальные портфели), иначе системную pfdStandardCfg.
     window.pfLayoutReset = function () {
@@ -3352,6 +3376,10 @@
     ];
     function pfl2Catalog() {
         var list = [
+            { id: 'ov:stage', name: 'Капитал, рынок, доходность', desc: 'Большой блок с тремя вкладками; по нажатию на бумагу — её график и заявка', cats: ['pop', 'over', 'charts', 'market'] },
+            { id: 'ov:comp', name: 'Состав', desc: 'Доли и все бумаги одним списком, ребаланс и избранное', cats: ['pop', 'over', 'assets'] },
+            { id: 'ov:pay', name: 'Выплаты', desc: 'Четыре ближайшие выплаты и сумма за год', cats: ['divs', 'cal'] },
+            { id: 'trades', name: 'История сделок', desc: 'Все покупки и продажи по портфелям', cats: ['assets', 'other'] },
             { id: 'cap', name: 'График капитала', desc: 'Динамика стоимости портфеля за выбранный период', cats: ['pop', 'over', 'charts'], chart: true },
             { id: 'alloc', name: 'Распределение активов', desc: 'Структура портфеля по классам активов', cats: ['pop', 'over', 'charts'] },
             { id: 'kpi:cap', name: 'Суммарный капитал и прибыль', desc: 'Общая стоимость и прибыль по всем портфелям', cats: ['pop', 'over', 'profit'] },
@@ -3488,7 +3516,7 @@
         if (id === 'cap') return m.cap === 0 || m.cap2 === 0;
         // карточки портфелей на «Обзоре» видимы по умолчанию — «нет на дашборде»
         // только при явном скрытии (hidden=1)
-        if (id.indexOf('pf:') === 0 && PF.dashTab === 'overview') return m[id] !== 1;
+        if (id.indexOf('pf:') === 0 && PF.dashTab === 'overview') return m['pf:*'] ? m[id] === 0 : m[id] !== 1;
         var defOn = PF.dashTab === 'overview' ? { fav: 1, cal: 1, rates: 1, trades: 1, sum: 1 } : {};
         if (defOn[id]) return !m[id];
         return m[id] === 0;
@@ -3515,6 +3543,13 @@
     function pfl2DemoHtml(id, o) {
         // o — опции живого превью (только у ВЫБРАННОЙ карточки): вид графика и период
         // меняют само демо; тема и высота — классами контейнера (см. pfl2MainHtml)
+        if (id === 'ov:stage') return '<div class="dm-cap">' + PFL2_DEMO_LINE + '</div>';
+        if (id === 'ov:comp') return pfl2DemoHtml('alloc');
+        if (id === 'ov:pay') return pfl2DemoHtml('kpi:next');
+        if (id === 'trades') {
+            return '<div class="dm-rows"><span class="dm-row"><em>LKOH</em><b>Покупка</b><b>−32 400 ₽</b></span>' +
+                '<span class="dm-row"><em>SBER</em><b>Продажа</b><b class="pos">+15 270 ₽</b></span></div>';
+        }
         if (id === 'cap') {
             var chart = (o && o.view === 'bars') ? PFL2_DEMO_BARS : PFL2_DEMO_LINE;
             var per = o ? '<i class="dm-per">' + (PFL2_PERIOD_LBL[o.period] || '30 дней') + '</i>' : '';
@@ -4055,6 +4090,20 @@
             sub: hasBase ? 'задана администратором' : 'системный вид по умолчанию',
             snap: pfBaseSnapNow(), portable: false, active: act.k === 'base'
         }];
+        // Новый «Обзор» (portfolios-overview.js). Отдельной строкой он нужен там, где
+        // базовую задал администратор: тогда «Базовая» ведёт на его вид, не на этот.
+        if (PF.dashTab === 'overview') {
+            var sys = pfdSysSnap(), sig = pfStructSig(PF.dashCfg);
+            if (hasBase) opts.push({
+                key: 'new', kind: 'new', name: 'Новый «Обзор»', sub: 'график, состав и избранное вместе',
+                snap: sys, portable: false, active: pfStructSig(sys) === sig
+            });
+            var prev = PF.pfdPrevLook();
+            if (prev) opts.push({
+                key: 'prev', kind: 'prev', name: 'Прежняя раскладка', sub: 'какой страница была до нового «Обзора»',
+                snap: prev, portable: false, active: pfStructSig(prev) === sig
+            });
+        }
         if (PF.dashCfg.saved) opts.push({
             key: 'saved', kind: 'saved', name: 'Ваша сохранённая', sub: 'личная контрольная точка',
             snap: PF.dashCfg.saved, portable: false, active: act.k === 'saved'
@@ -4093,6 +4142,8 @@
     // действие «применить» выбранного варианта — одно на превью и на подвал
     function pfl3ApplyCall(o) {
         return o.kind === 'base' ? 'pfLayoutReset()'
+            : o.kind === 'new' ? 'pfdNewLook()'
+            : o.kind === 'prev' ? 'pfdOldLook()'
             : o.kind === 'saved' ? 'pfLayoutRestoreSaved()'
             : 'pfApplyPreset(\'' + jsArg(o.preset.id) + '\')';
     }

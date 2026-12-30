@@ -136,6 +136,9 @@
         // activeElement, а НЕ :focus — псевдокласс не матчится без фокуса окна ОС.
         var ae = document.activeElement;
         if (!PF.pfdWantRender && ae && ae.classList && ae.classList.contains('pfnt-tx') && host.contains(ae)) return;
+        // то же с формой заявки на «Обзоре»: пока в ней печатают, страницу не пересобираем,
+        // а числа вокруг обновляем на месте
+        if (!PF.pfdWantRender && PF.ovxTyping && PF.ovxTyping()) { PF.ovxLive(); return; }
         PF.pfdWantRender = false;
         // favHtml() синхронно дёргает stkEnsureLoaded(): если таблица акций уже
         // загружена, та сразу вызывает onStkCompaniesLoaded()→renderPortfolios(),
@@ -221,6 +224,10 @@
                 // Конструктор: пользовательская раскладка — единая 12-колоночная
                 // сетка, порядок и размеры блоков из pf_dash_v1 (см. секцию выше)
                 body = wrapPanel(pfdBodyHtml(favStr, noBonds));
+            } else if (n && PF.ovxMobileHtml && PF.pfdNoCards()) {
+                // телефон с новым «Обзором»: те же блоки в столбик. Карточки портфелей
+                // остаются ниже — на узком экране портфель правят только через них
+                body = PF.ovxMobileHtml(gridHtml(''));
             } else {
             var gridPart = gridHtml(needCell ? cellCard : '');
             // Календарь/ставки — ВНУТРИ левой колонки (не отдельным блоком во всю ширину
@@ -266,7 +273,10 @@
             PF.pfNoScrollKeep = false;
             var pinH = keepPage ? host.offsetHeight : 0;
             if (pinH) host.style.minHeight = pinH + 'px';
+            // живые узлы «Обзора» (график, форма заявки, панель в доке) выносим до свопа
+            if (body !== null && PF.ovxBeforeSwap) PF.ovxBeforeSwap();
             if (body !== null) host.innerHTML = body;
+            if (PF.ovxPlace) PF.ovxPlace();
             if (pinH) requestAnimationFrame(function () { host.style.minHeight = ''; });
             Array.prototype.forEach.call(host.querySelectorAll('[data-skey]'), function (el) {
                 var k = el.getAttribute('data-skey');
@@ -295,6 +305,7 @@
             pfPlistSparksSoon();   // спарклайны «Моих портфелей» без снимков — дорисовать из истории
             pfxDrawerSync();       // R9.1: шторка настроек портфеля обновляется вместе со страницей
             pfxFabSync();          // парящие узлы: слот столбика #cornerStack + панель действий #pfActBar
+            if (PF.ovxAfterRender) PF.ovxAfterRender();   // «Обзор»: числа в живых узлах, панель — в док
             if (PF.openMenu) {
                 var m = dq('pfMenu-' + PF.openMenu); if (m) m.scrollTop = 0;
                 // пустой портфель → сразу ставим фокус на ввод тикера (интуитивнее)

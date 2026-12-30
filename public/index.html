@@ -271,6 +271,7 @@
     <link rel="stylesheet" href="css/broker.css?v=67">
     <link rel="stylesheet" href="css/trading-scene.css?v=99">
     <link rel="stylesheet" href="css/rebalance-wizard.css?v=21">
+    <link rel="stylesheet" href="css/portfolios-overview.css?v=1">
     <link rel="stylesheet" href="css/desktop-zoom.css?v=5">
     <!-- Сайдбар десктопа: колонка, рейка, вкладки страниц. Идёт ПОСЛЕ
          site-layout.css (перебивает его базовые правила), но ДО mobile.css -->
@@ -2752,7 +2753,7 @@
 <!-- «Портфели» грузятся ЛЕНИВО при первом входе на вкладку или импорте из расчёта —
      ensurePortfoliosJs в webapp-tabs.js. src — ЦЕПОЧКА файлов (исполняются по
      порядку, последним ВСЕГДА portfolios.js с интеграцией); актуальные ?v живут здесь -->
-<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=22","js/portfolios-dash.js?v=58","js/portfolios-widgets.js?v=63","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=50","js/portfolios-cards.js?v=33","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=141","js/portfolios-broker-pf.js?v=3","js/portfolios-chart.js?v=15","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=33","js/portfolios.js?v=200"]}</script>
+<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=23","js/portfolios-dash.js?v=59","js/portfolios-widgets.js?v=64","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=51","js/portfolios-cards.js?v=34","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=142","js/portfolios-broker-pf.js?v=4","js/portfolios-chart.js?v=16","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=33","js/portfolios-overview.js?v=1","js/portfolios.js?v=201"]}</script>
 <!-- Стеклянный столбик правого нижнего угла: обязан идти ДО site-bg.js и
      profile-menu.js — их кнопки аппендятся в его капсулу #cornerStack -->
 <script src="js/corner-stack.js?v=2" defer></script>

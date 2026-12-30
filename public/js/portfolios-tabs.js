@@ -157,6 +157,12 @@
         // R9.2: СКРЫТЫЙ портфель на широком экране открывается своей вкладкой —
         // на «Обзоре» его карточки нет; «Обзором» живут одиночка и узкий экран
         if (!pfxWide() || (!p.hidden && visibleItems().length < 2)) {
+            // новый «Обзор» карточек портфелей не держит — у одиночки открываем шторку
+            if (pfxWide() && PF.pfdNoCards()) {
+                if (pfxEffTab() !== 'overview') window.pfxGoTab('overview');
+                window.pfxPortSettings(pid);
+                return;
+            }
             var jumped = pfxGoOverviewFor(pid);
             if (jumped) { PF.renderNoAnim(); toast('Портфель показан на «Обзоре»'); }
             pfdScrollToBlock('pf:' + pid);
@@ -824,6 +830,9 @@
         if (host && host.__cstHtml !== '') { host.innerHTML = ''; host.__cstHtml = ''; }
         var bar = document.getElementById('pfActBar');
         if (!bar) { bar = document.createElement('div'); bar.id = 'pfActBar'; document.body.appendChild(bar); }
+        // На новом «Обзоре» панель стоит в потоке страницы, одной капсулой со ставками, и
+        // главная кнопка в ней — «Терминал». «Портфель» туда не ставим: он в колонке слева.
+        var inDock = !!(PF.ovxDocked && PF.ovxDocked()) && !empty;
         // ВХОД В ТЕРМИНАЛ — из панели, то есть с ЛЮБОЙ подвкладки, включая «Обзор».
         // Показываем только тем, кто реально может торговать (canTrade в
         // broker-api.js): вести остальных в гейт кнопкой из угла нечестно.
@@ -832,9 +841,10 @@
         // подписи свёрнуты (медиа-правило в portfolios-r7.css); кластер за волоском —
         // те же кружки .cst-btn, что были в столбике, ярлычки у них всплывают сверху
         var barHtml =
+            (inDock ? '<button type="button" class="pfab-btn pfab-go" onclick="' + (canTrade ? 'pftEnterTerminal()' : 'pfxGoTab(\'trading\')') + '" title="' + (canTrade ? 'Открыть терминал: стакан, заявка и график во весь экран' : 'Терминал: подключите брокера, чтобы торговать отсюда') + '">' + PFX_TERM_SVG + '<span>Терминал</span></button>' :
             (canTrade && !empty ? '<button type="button" class="pfab-btn pfab-term" onclick="pftEnterTerminal()" title="Полноэкранный терминал: стакан, заявка и график во весь экран">' + PFX_TERM_SVG + '<span>Терминал</span></button><span class="pfab-hr" aria-hidden="true"></span>' : '') +
             // у гостя «Портфель» — единственное осмысленное действие: подсвечен синим
-            '<button type="button" class="pfab-btn' + (empty ? ' primary' : '') + '" onclick="pfAddPortfolio()" data-tip="Портфель" title="Создать новый портфель">' + PF.PLUS_SVG + '<span>Портфель</span></button>' +
+            '<button type="button" class="pfab-btn' + (empty ? ' primary' : '') + '" onclick="pfAddPortfolio()" data-tip="Портфель" title="Создать новый портфель">' + PF.PLUS_SVG + '<span>Портфель</span></button>') +
             // «ВИДИМОСТЬ» ИЗ ПАНЕЛИ УБРАНА (2026-08-04): глаз стоит на самой строке
             // портфеля в колонке сайдбара (js/sidebar-ctx.js, act 'eye') —
             // там, где портфель и живёт. Меню в углу было вторым входом в то же

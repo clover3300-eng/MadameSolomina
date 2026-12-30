@@ -1257,4 +1257,8 @@
         });
     };
     PF.pfcZoomFix = fixZoomPointer;
+    // «Обзор» (portfolios-overview.js) рисует такой же график на месте карточки капитала:
+    // свой экземпляр, но источники свечей, стили и списки инструментов — отсюда
+    PF.pfcKit = { styles: styles, loadBack: loadBack, moexCandles: moexCandles, tiCandles: tiCandles, tfBy: tfBy,
+        IND_OVER: IND_OVER, IND_PANE: IND_PANE, DRAW: DRAW, IC_IND: IC_IND, IC_DRAW: IC_DRAW, IC_CHECK: IC_CHECK };
 })();

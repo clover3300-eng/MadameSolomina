@@ -2221,7 +2221,7 @@
     // bg=true — такт из фона: те же данные, но без перерисовок (рисовать
     // некому) и без дорезолва тикеров пачкой запросов
     function pollOrders(bg) {
-        if (bg ? !alive() : !awake()) return;
+        if (bg ? !alive() : !awake()) { ovKick(); return; }   // терминал закрыт, но график на «Обзоре» может ждать
         if (!conn()) return;
         pollAcc(accId(), bg);
         dutyAccs().forEach(function (acc) { pollAcc(acc, bg); });
@@ -2274,11 +2274,13 @@
             // стопов: без него живая пара выглядит сработавшей
             if (stopsOk) reconcileBrackets(at, acc, stops);
             if (stopsOk && cur) scnFlowStops();
+            if (cur) ovTold();
             if (bg || !cur) return;       // вкладка или счёт не на экране — рисовать нечего
             repaintOrders();
             repaintObAll();   // метки своих заявок — сразу, не ждя тика стакана
         }).catch(function () {
             if (accId() === acc && !T.ordTs) { T.ordErr = 1; scnDockPaint(); }
+            if (accId() === acc) { OV.err = 1; ovTold(); }
         });
     }
     // Цена для алертов в фоне берётся ОДНИМ запросом GetLastPrices на все
@@ -10555,6 +10557,189 @@
     loadBrackets();   // пары «стоп + тейк» переживают перезагрузку страницы
     loadFavs();
     loadAlerts();
+
+
+    // ================= МОСТ ДЛЯ «ОБЗОРА» (portfolios-overview.js) =================
+    // На «Обзоре» бумага открывается графиком на месте, и заявку можно выставить прямо
+    // там. Вся работа с деньгами остаётся ЗДЕСЬ: тот же счёт, те же защита, слежка за
+    // судьбой заявки и ограничение частоты, что у терминала. Наружу — только данные и
+    // обещания, никаких ссылок на внутреннее состояние.
+    // Опрос терминала живёт, пока его сцена на экране (stillHere). «Обзору» нужен свой
+    // такт: без него стоп с тейком, заказанные отсюда, не встали бы после исполнения.
+    var OV = { on: 0, next: 0, hot: 0, err: 0, cb: null, ask: {}, meta: {}, px: {}, pos: null };
+    function ovDuty() {
+        return Object.keys(ownSent).length || Object.keys(pendingProt).length || BRACKETS.length;
+    }
+    function ovTold() { if (OV.on && !sceneLive()) ovNames(); if (OV.cb && !sceneLive()) try { OV.cb(); } catch (e) {} }
+    function ovKick() { if (!sceneLive() && (OV.on || ovDuty())) { OV.next = 0; setTimeout(ovTick, 0); } }
+    function ovTick() {
+        var now = Date.now();
+        if (now < OV.next || sceneLive() || !tradeReady() || !conn()) return;
+        if (!OV.on && !ovDuty()) return;
+        // сразу после отправки спрашиваем чаще: рыночная исполняется за секунду
+        OV.next = now + (document.hidden ? 20000 : now < OV.hot ? 2500 : OV.on ? 8000 : 20000);
+        OV.err = 0;
+        pollAcc(accId(), true);
+        dutyAccs().forEach(function (acc) { pollAcc(acc, true); });
+        ovNames();
+    }
+    // Пакетный режим паспортов не спрашивает, а без паспорта заявка безымянна. Берём
+    // недостающие тихо и сразу пачкой: пока их нет, «Избранное» пишет «загружаем»
+    function ovNames() {
+        var seen = {};
+        T.orders.concat(T.stops).forEach(function (o) {
+            var u = o.instrumentUid;
+            if (!u || instrMem[u] || seen[u] || OV.ask[u] > Date.now() || Object.keys(seen).length > 7) return;
+            seen[u] = 1; OV.ask[u] = Date.now() + 30000;
+            fetchMeta(u, true).then(ovTold, function () {});
+        });
+    }
+    setInterval(ovTick, 1000);
+    // почему торговать отсюда нельзя: '' — можно
+    function ovWhy() {
+        var c = A() && A().getConn();
+        if (!c) return 'none';
+        if (tradeReady()) return '';
+        return c.scope !== 'trade' ? 'read' : A().isLocked() ? 'lock' : 'off';
+    }
+    // Паспорт бумаги. Совпадение тикера обязано быть ТОЧНЫМ: на «похожую» бумагу
+    // заявку ставить нельзя, поэтому findByTicker (он отдаёт лучшую из похожих) не годится
+    function ovMeta(tk) {
+        if (OV.meta[tk]) return OV.meta[tk];
+        var up = String(tk).toUpperCase();
+        var p = A().call('FindInstrument', { query: tk }, { interactive: false }).then(function (d) {
+            var list = rankInstruments(d.instruments || [], tk).filter(function (i) {
+                return i.uid && i.apiTradeAvailableFlag !== false &&
+                    (String(i.ticker || '').toUpperCase() === up || String(i.isin || '').toUpperCase() === up);
+            });
+            if (!list.length) throw new Error('У брокера нет такой бумаги');
+            return fetchMeta(list[0].uid, true);
+        });
+        OV.meta[tk] = p;
+        p.catch(function () { delete OV.meta[tk]; });   // сеть моргнула — спросим в следующий раз
+        return p;
+    }
+    // цена за штуку в рублях; fresh — «не старше стольких мс»
+    function ovPx(uid, fresh) {
+        var h = OV.px[uid];
+        if (h && Date.now() - h.ts < (fresh || 5000)) return Promise.resolve(h);
+        return A().call('GetLastPrices', { instrumentId: [uid] }, { interactive: false }).then(function (d) {
+            var lp = (d.lastPrices || [])[0], v = lp ? A().q2n(lp.price) * bondKUid(uid) : 0;
+            if (!(v > 0)) throw new Error('Брокер не прислал цену');
+            return (OV.px[uid] = { v: v, ts: Date.now() });
+        });
+    }
+    function ovPos(fresh) {
+        var acc = accId(), h = OV.pos;
+        if (h && h.acc === acc && Date.now() - h.ts < (fresh || 10000)) return Promise.resolve(h);
+        return A().call('GetPositions', { accountId: acc }, { interactive: false }).then(function (d) {
+            var secs = {};
+            (d.securities || []).forEach(function (s) { if (s.instrumentUid) secs[s.instrumentUid] = +s.balance || 0; });
+            return (OV.pos = { acc: acc, ts: Date.now(), money: freeRub(d), secs: secs });
+        });
+    }
+    function ovOrders() {
+        if (!tradeReady() || !T.ordTs) return null;   // null — ещё не знаем, [] — заявок нет
+        var out = [];
+        // part — у части заявок ещё нет названия: «заявок нет» говорить рано
+        out.part = T.orders.concat(T.stops).some(function (o) { return !instrMem[o.instrumentUid]; });
+        T.orders.forEach(function (o) {
+            var m = instrMem[o.instrumentUid];
+            if (!m || o.orderType === 'ORDER_TYPE_MARKET') return;
+            var px = ordPx(o, { meta: m }), l = Math.max(0, (+o.lotsRequested || 0) - (+o.lotsExecuted || 0));
+            if (px > 0) out.push({ id: o.orderId, uid: m.uid, tk: m.ticker, k: 'lim', buy: o.direction === 'ORDER_DIRECTION_BUY', px: px, q: l * (m.lot || 1) });
+        });
+        T.stops.forEach(function (o) {
+            var m = instrMem[o.instrumentUid];
+            if (!m) return;
+            var px = A().q2n(o.stopPrice) * bondKOf(m);
+            if (px > 0) out.push({ id: o.stopOrderId, stop: 1, uid: m.uid, tk: m.ticker,
+                k: o.stopOrderType === 'STOP_ORDER_TYPE_TAKE_PROFIT' ? 'tp' : 'sl',
+                buy: o.direction === 'STOP_ORDER_DIRECTION_BUY', px: px, q: (+o.lotsRequested || 0) * (m.lot || 1) });
+        });
+        return out;
+    }
+    // Отправка. По шагам повторяет submitOrder; отличия — без слота и тикета сцены.
+    // o: {uid, acc, buy, kind:'lim'|'mkt'|'sl'|'tp', lots, px, sl, tp, key}
+    function ovSend(o) {
+        var c = conn(), m = instrMem[o.uid];
+        function no(t) { return Promise.reject(new Error(t)); }
+        if (!c || !tradeReady()) return no('Торговля сейчас недоступна');
+        if (!m || !o.key) return no('Бумага ещё не загрузилась, попробуйте ещё раз');
+        // счёт могли сменить в терминале, пока форма была открыта
+        if (o.acc !== accId()) return no('Счёт сменился. Проверьте заявку заново');
+        var lots = Math.floor(+o.lots || 0), isStop = o.kind === 'sl' || o.kind === 'tp';
+        if (!(lots >= 1)) return no('Укажите количество');
+        if (o.kind !== 'mkt' && !(+o.px > 0)) return no('Укажите цену');
+        var vel = velLeft();
+        if (vel > 0) return no('Слишком часто. Подождите ' + Math.ceil(vel / 1000) + ' с');
+        var bk = bondKOf(m), inc = m.minInc || 0.01, ck = o.key, acc = accId();
+        function snap(v) { return +(Math.round(v / inc) * inc).toFixed(6); }
+        var body = { accountId: acc, instrumentId: o.uid, quantity: String(lots), orderId: ck };
+        if (isStop) {
+            body.direction = o.buy ? 'STOP_ORDER_DIRECTION_BUY' : 'STOP_ORDER_DIRECTION_SELL';
+            body.stopPrice = A().n2q(snap(+o.px) / bk);
+            body.stopOrderType = o.kind === 'tp' ? 'STOP_ORDER_TYPE_TAKE_PROFIT' : 'STOP_ORDER_TYPE_STOP_LOSS';
+            body.expirationType = 'STOP_ORDER_EXPIRATION_TYPE_GOOD_TILL_CANCEL';
+        } else {
+            body.direction = o.buy ? 'ORDER_DIRECTION_BUY' : 'ORDER_DIRECTION_SELL';
+            body.orderType = o.kind === 'lim' ? 'ORDER_TYPE_LIMIT' : 'ORDER_TYPE_MARKET';
+            if (o.kind === 'lim') body.price = A().n2q(snap(+o.px) / bk);
+        }
+        var req;
+        try { req = A().call(isStop ? 'PostStopOrder' : 'PostOrder', body); }
+        catch (e) { return Promise.reject(e); }
+        // защиту заказываем до ответа брокера, пока под своим ключом (см. submitOrder)
+        var prot = !isStop && (+o.sl > 0 || +o.tp > 0);
+        if (prot) {
+            pendingProt[ck] = { uid: o.uid, side: o.buy ? 'buy' : 'sell', sl: +o.sl > 0 ? snap(+o.sl) : 0, tp: +o.tp > 0 ? snap(+o.tp) : 0, acc: acc, q: 1 };
+            savePend();
+        }
+        var own = { uid: o.uid, acc: acc, lots: lots, buy: !!o.buy, at: Date.now(), px: isStop ? 0 : (+o.px || (OV.px[o.uid] || {}).v || 0) };
+        var txt = (o.buy ? 'покупка ' : 'продажа ') + m.ticker + ' · ' + lots + ' лот · с «Обзора»';
+        return req.then(function (r) {
+            r = r || {};
+            T.sent.push(Date.now());
+            var oid = String((isStop ? r.stopOrderId : r.orderId) || ''), st = r.executionReportStatus;
+            A().logEvent('order_submit', txt + accLog(acc));
+            if (!isStop && oid) {
+                delete ownSent[ck];   // ключ прошлой попытки больше не ищем: номер биржи известен
+                protRekey(ck, oid);
+                trackOwn(oid, own);
+                if (st === FILL_ST || st === REJ_ST || st === OFF_ST) settleFate(oid, null, r, acc);
+            }
+            OV.pos = null; OV.hot = Date.now() + 20000;
+            ovKick();
+            return { id: oid, filled: st === FILL_ST, rejected: st === REJ_ST };
+        }, function (e) {
+            A().logEvent('order_error', m.ticker + ' · ' + ((e && e.message) || '').slice(0, 120) + accLog(acc));
+            // обрыв связи — не отказ: заявка могла дойти (см. submitOrder). Ключ остаётся
+            // у формы, повтор с ним дубля не даст, а судьбу ищем по нему же
+            var lost = !!e && (e.status === 0 || e.status >= 500);
+            if (!lost) { protDrop(ck); delete ownSent[ck]; }
+            else if (!isStop) { own.q = 1; trackOwn(ck, own); }
+            OV.hot = Date.now() + 20000;
+            ovKick();
+            var err = new Error(humanErr((e && e.message) || '') || 'Заявка не прошла');
+            err.lost = lost;
+            throw err;
+        });
+    }
+    PF.pftOv = {
+        why: ovWhy, meta: ovMeta, px: ovPx, pos: ovPos, orders: ovOrders, send: ovSend, key: genOrderId,
+        acc: accId, accName: function () { return accShort(conn()); }, sandbox: function () { var c = conn(); return !!(c && c.sandbox); },
+        limit: sumLimit, stale: function () { return !!OV.err; },
+        cancel: function (o) { if (o.stop) window.pftCancelStop(o.id); else window.pftCancel(o.id); },
+        // on — график или «Избранное» на экране; cb — «список заявок обновился»
+        watch: function (on, cb) { on = on ? 1 : 0; OV.cb = cb || null; if (on && !OV.on) OV.next = 0; OV.on = on; if (on) ovTick(); },
+        marks: { list: wlList, mark: fvMark, name: fvName, kinds: FV_MK,
+            toggle: function (t) {
+                var a = wlList(), i = a.indexOf(t);
+                if (i < 0) { if (!fvTkOk(t)) return false; a.push(t); } else a.splice(i, 1);
+                fvSetAll(a);
+                return i < 0;
+            } }
+    };
 
     PF.pftTerminalHtml = pftTerminalHtml;
     PF.pftAfterRender = pftAfterRender;
