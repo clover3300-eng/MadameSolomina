@@ -146,29 +146,29 @@ body.dark-mode .rb5-steps-or svg { color: #f0c674; }
 
 /* цвета колонок: --rbc-* задаются на колонке и наследуются контролами внутри */
 .rb5-col--bond {
-    --rbc: #56789c; --rbc-deep: #3d5c7d;
-    --rbc-soft: rgba(123, 155, 191, 0.10);
-    --rbc-border: rgba(123, 155, 191, 0.30);
-    --rbc-ring: rgba(123, 155, 191, 0.20);
-    --rbc-shadow: rgba(61, 92, 125, 0.45);
+    --rbc: #0a7d8d; --rbc-deep: #08616e;
+    --rbc-soft: color-mix(in srgb, var(--cls-bnd) 10%, transparent);
+    --rbc-border: color-mix(in srgb, var(--cls-bnd) 28%, transparent);
+    --rbc-ring: color-mix(in srgb, var(--cls-bnd) 18%, transparent);
+    --rbc-shadow: rgba(8, 97, 110, 0.45);
 }
 .rb5-col--stock {
-    --rbc: #c2603e; --rbc-deep: #a8492a;
-    --rbc-soft: rgba(217, 119, 87, 0.10);
-    --rbc-border: rgba(217, 119, 87, 0.28);
-    --rbc-ring: rgba(217, 119, 87, 0.18);
-    --rbc-shadow: rgba(168, 73, 42, 0.45);
+    --rbc: #4f5bef; --rbc-deep: #3a45cf;
+    --rbc-soft: color-mix(in srgb, var(--cls-stk) 10%, transparent);
+    --rbc-border: color-mix(in srgb, var(--cls-stk) 28%, transparent);
+    --rbc-ring: color-mix(in srgb, var(--cls-stk) 18%, transparent);
+    --rbc-shadow: rgba(58, 69, 207, 0.45);
 }
-body.dark-mode .rb5-col--bond { --rbc: #7da3cc; --rbc-deep: #56789c; }
-body.dark-mode .rb5-col--stock { --rbc: #e08a64; --rbc-deep: #c2603e; }
+body.dark-mode .rb5-col--bond { --rbc: #54bfcd; --rbc-deep: #0a7d8d; }
+body.dark-mode .rb5-col--stock { --rbc: #97a0ff; --rbc-deep: #4f5bef; }
 .rb5-col {
     display: flex; flex-direction: column; gap: 14px; min-width: 0;
     padding: 20px; border-radius: 24px;
 }
-.rb5-col--bond { background: #F2F5F9; }
-.rb5-col--stock { background: #FBF4E8; }
-body.dark-mode .rb5-col--bond { background: rgba(123, 155, 191, 0.10); }
-body.dark-mode .rb5-col--stock { background: rgba(217, 119, 87, 0.09); }
+.rb5-col--bond { background: #EFF7F8; }
+.rb5-col--stock { background: #F2F3FD; }
+body.dark-mode .rb5-col--bond { background: rgba(42, 160, 176, 0.10); }
+body.dark-mode .rb5-col--stock { background: rgba(124, 134, 255, 0.09); }
 
 /* ---- шапка колонки: стат-хедер (иконка-бейдж + крупный заголовок + стоимость) ---- */
 .rb5-colhead {
@@ -196,8 +196,8 @@ body.dark-mode .rb5-chead-v b { color: #e2e8f0; }
 
 /* цветная точка + счётчик — используются в панели «История сделок» */
 .rb5-cdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.rb5-cdot.bond { background: #7B9BBF; }
-.rb5-cdot.stock { background: #D97757; }
+.rb5-cdot.bond { background: var(--cls-bnd); }
+.rb5-cdot.stock { background: var(--cls-stk); }
 .rb5-ccount { font-size: 11.5px; font-weight: 700; color: #9aa6b8; }
 
 /* ---- пара списков «продать | купить» (без контейнеров — белые карточки на тонировке) ---- */

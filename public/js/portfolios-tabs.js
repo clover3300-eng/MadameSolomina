@@ -1222,7 +1222,7 @@
     // классовый цвет полоски (акции/облигации — те же, что в проекте всюду)
     function pfzShare(share, isBond) {
         return '<span class="pfz-shr"><b>' + Math.round(share) + '%</b>' +
-            '<u><i style="width:' + clamp(share, 2, 100).toFixed(0) + '%;background:' + (isBond ? '#7B9BBF' : '#D97757') + '"></i></u></span>';
+            '<u><i style="width:' + clamp(share, 2, 100).toFixed(0) + '%;background:' + (isBond ? 'var(--cls-bnd)' : 'var(--cls-stk)') + '"></i></u></span>';
     }
     // Значка класса у тикера НЕТ (правка 2026-08-05): бумаги и так разложены по
     // группам «Акции»/«Облигации», а полоска доли несёт классовый цвет — метка
@@ -1368,9 +1368,9 @@
         var CIRC = 2 * Math.PI * 26, sLen = CIRC * (sSum / tot);
         var ring = '<svg class="pfz-donut" viewBox="0 0 68 68" aria-hidden="true">' +
             '<circle class="trk" cx="34" cy="34" r="26" fill="none" stroke-width="9"/>' +
-            (sSum > 0 ? '<circle cx="34" cy="34" r="26" fill="none" stroke="#D97757" stroke-width="9" transform="rotate(-90 34 34)" ' +
+            (sSum > 0 ? '<circle cx="34" cy="34" r="26" fill="none" style="stroke:var(--cls-stk)" stroke-width="9" transform="rotate(-90 34 34)" ' +
                 'stroke-dasharray="' + sLen.toFixed(1) + ' ' + (CIRC - sLen).toFixed(1) + '"/>' : '') +
-            (bSum > 0 ? '<circle cx="34" cy="34" r="26" fill="none" stroke="#7B9BBF" stroke-width="9" transform="rotate(-90 34 34)" ' +
+            (bSum > 0 ? '<circle cx="34" cy="34" r="26" fill="none" style="stroke:var(--cls-bnd)" stroke-width="9" transform="rotate(-90 34 34)" ' +
                 'stroke-dasharray="' + (CIRC - sLen).toFixed(1) + ' ' + sLen.toFixed(1) + '" stroke-dashoffset="' + (-sLen).toFixed(1) + '"/>' : '') +
         '</svg>';
         function leg(col, name, pct, sum) {
@@ -1380,8 +1380,8 @@
         }
         return '<div class="pfz-tile pfz-alloc"><i>Распределение</i>' +
             '<div class="pfz-allocb">' + ring + '<div class="pfz-legs">' +
-                (sSum > 0 ? leg('#D97757', 'Акции', stockP, sSum) : '') +
-                (bSum > 0 ? leg('#7B9BBF', 'Облигации', bondP, bSum) : '') +
+                (sSum > 0 ? leg('var(--cls-stk)', 'Акции', stockP, sSum) : '') +
+                (bSum > 0 ? leg('var(--cls-bnd)', 'Облигации', bondP, bSum) : '') +
             '</div></div></div>';
     }
     function pfzMoveCard(p, c) {

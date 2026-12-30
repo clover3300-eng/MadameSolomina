@@ -227,7 +227,7 @@
          Новый шрифт сюда не добавлять, он снова расслоит интерфейс (см. typography-tokens.css). -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/fonts.css?v=1">
-    <link rel="stylesheet" href="css/base.css?v=1">
+    <link rel="stylesheet" href="css/base.css?v=2">
     <link rel="stylesheet" href="css/dashboard.css?v=2">
     <link rel="stylesheet" href="css/calculator.css?v=1">
     <link rel="stylesheet" href="css/company.css?v=2">
@@ -244,8 +244,8 @@
     <link rel="stylesheet" href="css/backtest.css?v=17">
     <link rel="stylesheet" href="css/rebalance-r4.css?v=10">
     <link rel="stylesheet" href="css/dashboard-panel.css?v=5">
-    <link rel="stylesheet" href="css/portfolios.css?v=197">
-    <link rel="stylesheet" href="css/rebal-r5.css?v=11">
+    <link rel="stylesheet" href="css/portfolios.css?v=198">
+    <link rel="stylesheet" href="css/rebal-r5.css?v=12">
     <link rel="stylesheet" href="css/monthly-panel.css?v=1">
     <link rel="stylesheet" href="css/monthly-r5.css?v=14">
     <link rel="stylesheet" href="css/stock-terminal.css?v=13">
@@ -267,11 +267,11 @@
     <link rel="stylesheet" href="css/admin.css?v=14">
     <link rel="stylesheet" href="css/rebalance-r6.css?v=23">
     <link rel="stylesheet" href="css/typography-tokens.css?v=16">
-    <link rel="stylesheet" href="css/portfolios-r7.css?v=117">
+    <link rel="stylesheet" href="css/portfolios-r7.css?v=118">
     <link rel="stylesheet" href="css/broker.css?v=67">
     <link rel="stylesheet" href="css/trading-scene.css?v=99">
-    <link rel="stylesheet" href="css/rebalance-wizard.css?v=21">
-    <link rel="stylesheet" href="css/portfolios-overview.css?v=1">
+    <link rel="stylesheet" href="css/rebalance-wizard.css?v=22">
+    <link rel="stylesheet" href="css/portfolios-overview.css?v=2">
     <link rel="stylesheet" href="css/desktop-zoom.css?v=5">
     <!-- Сайдбар десктопа: колонка, рейка, вкладки страниц. Идёт ПОСЛЕ
          site-layout.css (перебивает его базовые правила), но ДО mobile.css -->
@@ -2753,7 +2753,7 @@
 <!-- «Портфели» грузятся ЛЕНИВО при первом входе на вкладку или импорте из расчёта —
      ensurePortfoliosJs в webapp-tabs.js. src — ЦЕПОЧКА файлов (исполняются по
      порядку, последним ВСЕГДА portfolios.js с интеграцией); актуальные ?v живут здесь -->
-<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=23","js/portfolios-dash.js?v=59","js/portfolios-widgets.js?v=64","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=51","js/portfolios-cards.js?v=34","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=142","js/portfolios-broker-pf.js?v=4","js/portfolios-chart.js?v=16","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=33","js/portfolios-overview.js?v=1","js/portfolios.js?v=201"]}</script>
+<script id="pfLazySrc" type="application/json">{"src":["js/portfolios-core.js?v=23","js/portfolios-dash.js?v=60","js/portfolios-widgets.js?v=65","js/portfolios-payouts.js?v=13","js/portfolios-tabs.js?v=52","js/portfolios-cards.js?v=34","js/portfolios-trades.js?v=8","js/portfolios-trading.js?v=142","js/portfolios-broker-pf.js?v=4","js/portfolios-chart.js?v=16","js/portfolios-screens.js?v=14","js/rebalance-wizard.js?v=33","js/portfolios-overview.js?v=2","js/portfolios.js?v=201"]}</script>
 <!-- Стеклянный столбик правого нижнего угла: обязан идти ДО site-bg.js и
      profile-menu.js — их кнопки аппендятся в его капсулу #cornerStack -->
 <script src="js/corner-stack.js?v=2" defer></script>

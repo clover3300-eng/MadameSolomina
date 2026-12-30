@@ -1380,13 +1380,13 @@
     }
     function pfdAllocDonut(d) {
         var C = 238.76, segs = [
-            { v: d.stock, c: '#D97757' }, { v: d.bond, c: '#7B9BBF' }, { v: d.cash, c: '#94a3b8' }
+            { v: d.stock, c: 'var(--cls-stk)' }, { v: d.bond, c: 'var(--cls-bnd)' }, { v: d.cash, c: 'var(--cls-csh)' }
         ].filter(function (s) { return s.v > 0; });
         var acc = 0;
         var arcs = segs.map(function (s) {
             var f = s.v / d.total, dash = (f * C).toFixed(2), off = (-acc * C).toFixed(2);
             acc += f;
-            return '<circle cx="50" cy="50" r="38" fill="none" stroke="' + s.c + '" stroke-width="15" ' +
+            return '<circle cx="50" cy="50" r="38" fill="none" style="stroke:' + s.c + '" stroke-width="15" ' +
                 'stroke-dasharray="' + dash + ' ' + (C - f * C).toFixed(2) + '" stroke-dashoffset="' + off + '"/>';
         }).join('');
         // R7: центр кольца ПУСТОЙ (проценты читаются в легенде рядом — референс)
@@ -2033,7 +2033,29 @@
         var tmp = document.createElement('div'); tmp.innerHTML = pfdNewsHtml();
         card.parentNode.replaceChild(tmp.firstChild, card);
         renderPosNews(); pfdRepackSoon();
+        if (PF.ovxNews) PF.ovxNews();
     }
+    // Для карточки «Новости и выплаты» на «Обзоре» (portfolios-overview.js): те же новости и та
+    // же прочитанность, что у виджета. ids — выбранные портфели, all — выбраны все: тогда в ленту
+    // идут и тикеры, добавленные вручную
+    PF.nwItems = function (ids, all) {
+        var now = Date.now(), rs = nwReadSet(), L = [], wait = false, by = {};
+        pfdNewsList().forEach(function (x) {
+            if (!(all || x.pfs.some(function (p) { return ids.indexOf(p.id) >= 0; }))) return;
+            var e = newsHtmlCache[x.tk];
+            if (!e) { wait = true; return; }
+            (e.items || []).forEach(function (it) {
+                if (!it.link) return;
+                // одна заметка про две бумаги идёт одной строкой
+                if (by[it.link]) { by[it.link].tks.push(x.tk); return; }
+                L.push(by[it.link] = { tks: [x.tk], t: it.t, link: it.link, rel: it.rel || '', date: it.date, un: !rs[it.link] && !!it.date && now - it.date < NW_FRESH_MS });
+            });
+        });
+        L.sort(function (a, b) { return b.date - a.date; });
+        return { L: L, wait: wait };
+    };
+    PF.nwRead = function (links) { if (links.filter(nwMarkRead).length) pfdNewsRepaint(); };
+    PF.nwOpen = function (link) { window.pfdNewsOpenLink(link); PF.nwRead([link]); };
     window.pfdNewsOpenLink = function (link) { if (typeof openExternalLink === 'function') openExternalLink(link); else window.open(link, '_blank'); };
     // Новость по тикеру доехала (общий пайплайн «Избранного» зовёт нас из fillNewsSlot):
     // строки ленты живут в группах дней, поэтому точечного слота нет — дебаунсим полный

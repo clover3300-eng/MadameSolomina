@@ -28,6 +28,10 @@
             --bg-gradient-end: #F9FAFC;
             --bonds-color: #5B7C99;
             --stocks-color: #94A8B8;
+            /* Классы бумаг: «Обзор», «Портфели», «Ребаланс». Один класс везде одного цвета.
+               -t — тот же цвет для мелкого текста (контраст от 4.5) */
+            --cls-stk: #4f5bef; --cls-bnd: #0c94a8; --cls-fut: #bf7a1f; --cls-csh: #94a3b8;
+            --cls-stk-t: #4453ef; --cls-bnd-t: #08727f;
             /* === Claude AI Glassmorphism Variables === */
             --claude-bg-base: #F7F5F3;
             --claude-glass: rgba(255, 255, 255, 0.65);
@@ -76,6 +80,8 @@
     
 
         body.dark-mode {
+            --cls-stk: #7c86ff; --cls-bnd: #2aa0b0; --cls-fut: #c98a2e; --cls-csh: #7d8ba0;
+            --cls-stk-t: #97a0ff; --cls-bnd-t: #54bfcd;
             --bg-color: #0f172a;
             background: #0f172a; /* solid fallback so no white strip under tabbar */
             --card-bg: #1e293b;

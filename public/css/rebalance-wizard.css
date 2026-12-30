@@ -46,7 +46,7 @@ body:has(#rbwBar) #siteBgTiles { display: none !important; }
      --fT:var(--font-title); --fU:var(--font-ui); --fN:var(--font-num);
      --ink:#101828; --mut:#5c6a7d; --dim:#8d9aad; --line:#e6eaf1; --hair:rgba(16,24,40,.06);
      --card:#fff; --acc:#4453ef; --grn:#16a34a; --red:#dc2626; --amb:#b45309;
-     --st:#c9683f; --st-s:#fbf1ea; --bd:#5f7fa8; --bd-s:#eef3f9;
+     --st:var(--cls-stk); --st-s:#eef0fe; --bd:var(--cls-bnd); --bd-s:#e6f5f7; --st-t:var(--cls-stk-t); --bd-t:var(--cls-bnd-t);
      position:relative;width:1440px;height:880px;flex:none;overflow:hidden;
      background:#f4f6fa;color:var(--ink);font-family:var(--fU);line-height:normal;
      border-radius:16px;border:1px solid rgba(15,23,42,.09);
@@ -138,15 +138,15 @@ body:has(#rbwBar) #siteBgTiles { display: none !important; }
 #rbwBar .r5-inst {display:flex;align-items:center;gap:13px;min-width:0}
 #rbwBar .r5-leg.buy .r5-inst {flex-direction:row-reverse}
 #rbwBar .r5-mn {flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
-     font-family:var(--fN);font-size:11.5px;font-weight:700;background:var(--st-s);color:var(--st)}
-#rbwBar .r5-mn.bd {background:var(--bd-s);color:var(--bd)}
+     font-family:var(--fN);font-size:11.5px;font-weight:700;background:var(--st-s);color:var(--st-t)}
+#rbwBar .r5-mn.bd {background:var(--bd-s);color:var(--bd-t)}
 #rbwBar .r5-inst .t b {display:block;font-size:18px;font-weight:700;white-space:nowrap}
 #rbwBar .r5-inst .t span {display:block;font-size:12.5px;color:var(--mut);margin-top:3px;white-space:nowrap}
 /* line-height ≥1.06 обязателен: при .96 глифы срезаются снизу и карта читается «обрезанной» */
 #rbwBar .r5-q {font-family:var(--fN);font-size:72px;font-weight:700;letter-spacing:-.045em;line-height:1.16;white-space:nowrap}
 #rbwBar .r5-q span {font-size:29%;font-weight:600;letter-spacing:0;color:var(--mut)}
 #rbwBar .r5-q.sell {color:var(--red)}
-#rbwBar .r5-q.buy {color:var(--bd)}
+#rbwBar .r5-q.buy {color:var(--bd-t)}
 #rbwBar .r5-money {font-size:15px;font-weight:700}
 #rbwBar .r5-money em {font-style:normal;font-weight:600;color:var(--mut)}
 #rbwBar .r5-mid {flex:none;width:112px;display:grid;place-items:center;position:relative;z-index:1}
@@ -217,8 +217,8 @@ body:has(#rbwBar) #siteBgTiles { display: none !important; }
 #rbwBar .r5-rows {margin-top:32px;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;text-align:left}
 #rbwBar .r5-rr {display:grid;grid-template-columns:42px minmax(0,1fr) 96px 118px;gap:16px;align-items:center;padding:17px 26px;border-bottom:1px solid var(--hair)}
 #rbwBar .r5-rr:last-child {border-bottom:0}
-#rbwBar .r5-rr .mn {width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-family:var(--fN);font-size:10.5px;font-weight:700;background:var(--st-s);color:var(--st)}
-#rbwBar .r5-rr .mn.bd {background:var(--bd-s);color:var(--bd)}
+#rbwBar .r5-rr .mn {width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-family:var(--fN);font-size:10.5px;font-weight:700;background:var(--st-s);color:var(--st-t)}
+#rbwBar .r5-rr .mn.bd {background:var(--bd-s);color:var(--bd-t)}
 #rbwBar .r5-rr .t b {display:block;font-size:15px;font-weight:700}
 #rbwBar .r5-rr .t span {display:block;font-size:12.5px;color:var(--mut);margin-top:2px}
 #rbwBar .r5-rr .q {text-align:right;font-family:var(--fN);font-size:15px;font-weight:700}
@@ -240,8 +240,8 @@ body:has(#rbwBar) #siteBgTiles { display: none !important; }
 #rbwBar .r5-hb-hd .s {min-width:0}
 #rbwBar .r5-hb-hd .s.r {margin-left:auto;text-align:right}
 #rbwBar .r5-hb-hd b {display:block;font-family:var(--fN);font-size:30px;font-weight:700;letter-spacing:-.022em}
-#rbwBar .r5-hb-hd b.st {color:var(--st)}
-#rbwBar .r5-hb-hd b.bd {color:var(--bd)}
+#rbwBar .r5-hb-hd b.st {color:var(--st-t)}
+#rbwBar .r5-hb-hd b.bd {color:var(--bd-t)}
 #rbwBar .r5-hb-hd span {display:block;font-size:12.5px;color:var(--mut);margin-top:5px}
 #rbwBar .r5-bar {position:relative;height:38px;border-radius:12px;display:flex;overflow:visible;background:var(--hair)}
 #rbwBar .r5-bar i {height:100%}
@@ -282,8 +282,8 @@ body:has(#rbwBar) #siteBgTiles { display: none !important; }
 #rbwBar .r5-lr.on .rd {border-color:var(--ink);border-width:6px}
 #rbwBar .r5-lr.on {background:color-mix(in srgb,var(--acc) 5%,transparent)}
 #rbwBar .r5-lr .mn {width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-family:var(--fN);font-size:11px;font-weight:700;
-     background:var(--bd-s);color:var(--bd)}
-#rbwBar .r5-lr .mn.st {background:var(--st-s);color:var(--st)}
+     background:var(--bd-s);color:var(--bd-t)}
+#rbwBar .r5-lr .mn.st {background:var(--st-s);color:var(--st-t)}
 #rbwBar .r5-lr .t b {display:block;font-size:16px;font-weight:700}
 #rbwBar .r5-lr .t span {display:block;font-size:12.5px;color:var(--mut);margin-top:3px}
 #rbwBar .r5-lr .g {font-size:14.5px;font-weight:700;color:var(--grn)}
@@ -357,7 +357,7 @@ body.dark-mode #rbwBar {
     --ink: #e7ebf2; --mut: #98a4b6; --dim: #5c6879;
     --line: #242b37; --hair: rgba(255, 255, 255, .06);
     --card: #161a21; --acc: #7c88ff; --grn: #4ade80; --red: #f87171; --amb: #fbbf24;
-    --st: #d98a63; --st-s: rgba(217, 138, 99, .16); --bd: #7b98bd; --bd-s: rgba(123, 152, 189, .16);
+    --st-s: rgba(124, 134, 255, .16); --bd-s: rgba(42, 160, 176, .16);
     background: #0f1216;
 }
 /* «чернильные» элементы инвертируются: на светлом фоне текст обязан быть тёмным */

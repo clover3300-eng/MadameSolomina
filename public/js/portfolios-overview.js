@@ -1,11 +1,12 @@
 // ======================================================================
-// portfolios-overview.js — новый «Обзор» (образец: dev/mockups/overview4-mockups.html)
+// portfolios-overview.js — новый «Обзор» (образцы: dev/mockups/overview5-mockups.html
+// для полной версии от 1240px, overview4-mockups.html для узких экранов)
 // ----------------------------------------------------------------------
 // Три блока конструктора и обвязка вокруг сетки:
 //   ov:stage — «Капитал / Карта рынка / Доходность»; по нажатию на бумагу на том же
 //              месте открывается её график (движок терминала) с формой заявки;
 //   ov:comp  — «Состав»: доли и бумаги, «Ребаланс», «Избранное»;
-//   ov:pay   — четыре ближайшие выплаты;
+//   ov:pay   — выплаты; от 1240px одна карточка с новостями: «Новости и выплаты»;
 //   PF.ovxFrame — полоса выбора портфеля над сеткой и панель со ставками под ней.
 //
 // ЖИВЫЕ УЗЛЫ. renderPortfolios пересобирает вкладку через innerHTML на каждое
@@ -23,6 +24,7 @@
     var DAY = 864e5, M = '\u2212', NB = '\u00a0';
     var MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     var MN = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    var MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
     // ---------- иконки (Lucide, как во всём терминале) ----------
     function I(p) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
@@ -35,6 +37,8 @@
         ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
         back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
         x: '<path d="M18 6 6 18M6 6l12 12"/>',
+        chev: '<path d="m9 18 6-6-6-6"/>',
+        tick: '<path d="m5 12.5 4.5 4.5L19 7"/>',
         big: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
         small: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
         key: '<path d="M3 10h18L12 4 3 10ZM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>',
@@ -316,7 +320,7 @@
         var a = document.activeElement, scr = [];
         Object.keys(N).forEach(function (k) {
             if (a && N[k].contains(a)) keep = { a: a, sel: selOf(a), k: k };
-            Array.prototype.forEach.call(N[k].querySelectorAll('.tko,.scope,.tm,.ol'), function (e) { if (e.scrollTop || e.scrollLeft) scr.push([e, e.scrollTop, e.scrollLeft]); });
+            Array.prototype.forEach.call(N[k].querySelectorAll('.tko,.scope,.tm,.ol,.x-c,.x-ns,.x-pl'), function (e) { if (e.scrollTop || e.scrollLeft) scr.push([e, e.scrollTop, e.scrollLeft]); });
         });
         PF.ovxBeforeSwap.scr = scr;
     };
@@ -600,10 +604,10 @@
     // их весу. Черновик для глаз; точный план с лотами и комиссией собирает мастер «Ребаланс»
     function plan(p) {
         var c = calc([p]), t = p.targetBond != null && isFinite(+p.targetBond) ? +p.targetBond : null, b = c.val > 0 ? c.bond / c.val * 100 : 0, ops = [];
-        if (t == null) return { p: p, b: b, ops: ops, none: 1 };
-        if (!(c.stock > 0 && c.bond > 0)) return { p: p, b: b, goal: t, ops: ops, one: 1 };
+        if (t == null) return { p: p, b: b, v: c.val, ops: ops, none: 1 };
+        if (!(c.stock > 0 && c.bond > 0)) return { p: p, b: b, v: c.val, goal: t, ops: ops, one: 1 };
         var d = b - t;
-        if (Math.abs(d) < PF.DRIFT_THR) return { p: p, b: b, goal: t, ops: ops, ok: 1 };
+        if (Math.abs(d) < PF.DRIFT_THR) return { p: p, b: b, v: c.val, goal: t, ops: ops, ok: 1 };
         var buyB = d < 0, add = S.how === 'add' && t > 0 && t < 100;
         var need = add ? (buyB ? c.stock * 100 / (100 - t) : c.bond * 100 / t) - c.val : Math.abs(c.bond - c.val * t / 100);
         function go(isB, sum, k) {
@@ -611,12 +615,13 @@
             L.forEach(function (r) { var pr = r.v / r.q, q = Math.round(sum * r.v / T / pr); if (q) ops.push({ t: r.t, n: r.n, b: r.b, q: q * k, s: q * k * pr }); });
         }
         go(buyB, need, 1); if (!add) go(!buyB, need, -1);
-        return { p: p, b: b, goal: t, ops: ops };
+        return { p: p, b: b, v: c.val, goal: t, ops: ops };
     }
     function paintComp() {
         var el = N.comp, item = el.closest('.pfd-item');
-        el.classList.toggle('full', full);
-        if (item) item.classList.toggle('ovx-full', full);
+        el.classList.toggle('full', full && !wide());
+        if (item) item.classList.toggle('ovx-full', full && !wide());
+        if (wide()) return wideComp(el);
         if (S.view === 'fav' && marks()) paintFav(el); else paintPap(el);
         fit();
     }
@@ -691,6 +696,7 @@
     }
     // бумаги, которые не влезли целиком, прячем и считаем
     function fit() {
+        if (wide()) { cuts(N.comp); return markOn(); }
         var l = N.comp.querySelector('.list'), m = N.comp.querySelector('.more'), fx = N.comp.querySelector('.facts');
         if (!l || !m) return;
         var k = Array.prototype.slice.call(l.children), hidN = 0;
@@ -712,7 +718,9 @@
     function markOn() { Array.prototype.forEach.call(N.comp.querySelectorAll('[data-tk]'), function (x) { x.classList.toggle('on', x.getAttribute('data-tk') === G.t); }); }
 
     // ---------- «Выплаты» ----------
-    function paintPay() {
+    var KN = { coupon: 'купон', div: 'дивиденды', redeem: 'погашение' };
+    // будущие выплаты выбранных портфелей; одинаковые из разных портфелей сложены
+    function payList() {
         var ids = {}, need = false, m = {}, L = [];
         scoped().forEach(function (p) {
             ids[p.id] = 1;
@@ -724,20 +732,253 @@
             if (m[k]) m[k].s += e.amount; else L.push(m[k] = { d: d, t: e.ticker, n: e.name, k: e.kind, s: e.amount });
         });
         L.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : b.s - a.s; });
+        return { L: L, wait: need && Date.now() - born < 20000 };
+    }
+    function paintPay() {
+        if (wide()) return wideEv(N.pay);
+        var Q = payList(), L = Q.L;
         // погашение возвращает свои же деньги, в доход за год его не считаем
-        var y = L.reduce(function (s, x) { return s + (x.k === 'redeem' ? 0 : x.s); }, 0), KN = { coupon: 'купон', div: 'дивиденды', redeem: 'погашение' };
+        var y = L.reduce(function (s, x) { return s + (x.k === 'redeem' ? 0 : x.s); }, 0);
         set(N.pay, '<div class="hd"><h2>Выплаты</h2>' + (PF.pfdLive() ? PF.pfdInChromeHtml('ov:pay') : '') + '</div>' + (L.length ? '<div class="body">' + L.slice(0, 4).map(function (x, i) {
             var t = Date.parse(x.d);
             return '<div class="pv ' + (i ? '' : 'now') + '" title="' + esc(x.n + ', ' + dm(t)) + '"><i><b>' + new Date(t).getUTCDate() + '</b>' + MN[new Date(t).getUTCMonth()] + '</i><span><b>' + esc(short(x.t)) + '</b><small>' + KN[x.k] + '</small></span>' + mon(rub(x.s)) + '</div>';
         }).join('') + '</div><div class="ft"><span>За год ' + mon(rub(y)) + '</span></div>'
-            : need && Date.now() - born < 20000 ? '<div class="body">' + new Array(5).join('<div class="sk" style="height:40px;margin:13px 20px"></div>') + '</div>'
+            : Q.wait ? '<div class="body">' + new Array(5).join('<div class="sk" style="height:40px;margin:13px 20px"></div>') + '</div>'
             : '<div class="msg"><p>Ближайших выплат не нашлось. Купоны и дивиденды появятся здесь с точными датами.</p></div>'));
     }
 
+    // ================= ПОЛНАЯ ВЕРСИЯ (от 1240px): «Состав», «Новости и выплаты» =================
+    // Правая карточка оформлена как «Заявка» терминала и имеет ту же ширину. Внутри нет рамок,
+    // только отступы и тонкие линии; выбранное в переключателях тёмное. Узкие экраны рисуют
+    // функции выше, у них своя разметка.
+    //
+    // Доли в «Составе» считаются от всего, что лежит в портфеле, то есть бумаги + деньги (так же
+    // считает полоса на карточке портфеля). «Капитал» на вкладке остаётся стоимостью бумаг.
+    // Фьючерсы брокер отдаёт штуками: рублёвой стоимости у них нет, поэтому и доли нет.
+
+    // как set(), но список не теряет прокрутку, а нажатая кнопка — фокус: цены обновляются
+    // каждые несколько секунд. key — «что показано»: сменилось — начинаем список сверху
+    function setK(el, html, key) {
+        if (el.__h === html) return;
+        var a = document.activeElement, s = a && el.contains(a) ? selOf(a) : '', pos = {};
+        if (el.__k === key) Array.prototype.forEach.call(el.querySelectorAll('.x-c,.x-ns,.x-pl'), function (e) { pos[e.classList[0]] = e.scrollTop; });
+        set(el, html); el.__k = key;
+        Object.keys(pos).forEach(function (k) { var e = el.querySelector('.' + k); if (e) e.scrollTop = pos[k]; });
+        if (s) { var f = el.querySelector(s); if (f) f.focus({ preventScroll: true }); }
+    }
+    // список, который продолжается ниже, тает у нижнего края
+    function cuts(el) {
+        Array.prototype.forEach.call(el.querySelectorAll('.x-c,.x-ns,.x-pl'), function (c) {
+            function f() { c.classList.toggle('cut', c.scrollHeight - c.scrollTop - c.clientHeight > 6); }
+            c.onscroll = f; f();
+        });
+    }
+    function xSk(h, n, gap) { return new Array(n + 1).join('<div class="sk" style="height:' + h + 'px;margin:' + gap + 'px 0;flex:none"></div>'); }
+    // шапка правой карточки: название и три значка
+    function xHead(t, off) {
+        return '<div class="x-h"><h2>' + t + '</h2>' + (PF.pfdLive() ? PF.pfdInChromeHtml('ov:comp') : '') + '<div class="x-t x-ic" role="group" aria-label="Что показать">' +
+            [['pap', 'Состав', IC.lst], ['reb', 'Ребаланс' + (off ? ', ушли от цели: ' + off : ''), IC.reb], ['fav', 'Избранное', IC.star]].map(function (x) {
+                return '<button type="button" data-set="view" data-v="' + x[0] + '" aria-pressed="' + (S.view === x[0]) + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + I(x[2]) + (x[0] === 'reb' && off ? '<i></i>' : '') + '</button>';
+            }).join('') + '</div></div>';
+    }
+    function offGoal(ps) { return ps.map(plan).filter(function (x) { return x.ops.length; }).length; }
+    function pctX(d) { return d == null || !isFinite(d) ? '—' : pct(d, d && Math.abs(d) < .1 ? 2 : 1); }
+    function clX(d) { return d == null || !isFinite(d) ? '' : cl(d); }
+    function wideComp(el) {
+        setK(el, '<div class="xk">' + (S.view === 'fav' && marks() ? xFav() : S.view === 'reb' ? xReb() : xPap()) + '</div>', [S.view, S.scope, cls, S.fav].join());
+        cuts(el); markOn();
+    }
+
+    // ---------- «Состав»: группы и бумаги ----------
+    function xPap() {
+        var ps = scoped(), c = calc(ps), one = ps.length === 1 ? ps[0] : null, H0 = hid(), day = S.chg === 'day';
+        if (c.wait) return xHead('Состав', 0) + '<div class="sk" style="height:38px;margin:14px 0;flex:none"></div>' + xSk(24, 15, 7);
+        if (!c.L.length && !c.futs.length) return xHead('Состав', 0) + msg('Бумаг пока нет', 'Здесь будут доли акций и облигаций, а под ними сами бумаги.') + '<button type="button" class="x-go" data-act="fill">Добавить бумаги</button>';
+        function sum(L) {
+            var v = 0, i = 0, d = 0, any = false, wait = false;
+            L.forEach(function (r) { v += r.v; i += r.inv; d += r.day; if (r.dp != null) any = true; if (r.wait) wait = true; });
+            return { v: v, i: i, day: any && v - d > 0 ? d / (v - d) * 100 : null, all: i > 0 && !wait ? (v / i - 1) * 100 : null };
+        }
+        var K = [['stk', 'Акции', c.L.filter(function (r) { return !r.b; })], ['bnd', 'Облигации', c.L.filter(function (r) { return r.b; })]].filter(function (k) { return k[2].length; });
+        K.forEach(function (k) { k[3] = sum(k[2]); });
+        var purses = ps.filter(function (p) { return +p.cash > 0; }), cash = purses.reduce(function (s, p) { return s + +p.cash; }, 0), tot = c.val + cash;
+        var GR = K.map(function (k) { return [k[0], k[1], k[3].v]; });
+        if (c.futs.length) GR.push(['fut', 'Фьючерсы', 0]);
+        if (cash > 0) GR.push(['csh', 'Деньги', cash]);
+        if (cls && !GR.some(function (g) { return g[0] === cls; })) cls = '';
+        var G1 = K.filter(function (k) { return k[0] === cls; })[0], csh = cls === 'csh', fut = cls === 'fut', base = G1 ? G1[3].v : csh ? cash : tot;
+        function sh(v) { return pc1(base > 0 ? v / base * 100 : 0); }
+        function mv(v) { return '<span data-money>' + f0(v) + '</span>'; }
+        // полоса: в общем виде группы, внутри группы её бумаги оттенками одного цвета
+        function seg(at, tt, v, bg) { return '<i ' + at + ' title="' + esc(tt) + '" style="flex:' + v.toFixed(2) + ' 0 0;background:' + bg + '"></i>'; }
+        var bar = G1 ? G1[2].map(function (r, i, L) { return seg('data-tk="' + esc(r.t) + '"', r.n + ': ' + sh(r.v), r.v, 'color-mix(in srgb,var(--' + G1[0] + ') ' + Math.round(100 - (L.length > 1 ? i / (L.length - 1) : 0) * 68) + '%,transparent)'); })
+            : csh ? purses.map(function (p) { return seg('class="no"', p.name + ': ' + sh(+p.cash), +p.cash, esc(PF.colorVal(p.color))); })
+            : GR.filter(function (g) { return g[2] > 0; }).map(function (g) { return seg('data-cls="' + g[0] + '"', g[1] + ': ' + sh(g[2]), g[2], 'var(--' + g[0] + ')'); });
+        var goal = !cls && one && one.targetBond != null && isFinite(+one.targetBond) && tot > 0 ? +one.targetBond : null;
+        function row(r) {
+            var d = r.wait ? null : day ? r.dp : r.inv > 0 ? (r.v / r.inv - 1) * 100 : null;
+            return '<button type="button" class="x-g" data-tk="' + esc(r.t) + '" title="' + esc(r.n + (H0 ? '' : ': ' + f0(r.q) + ' шт, вложено ' + rub(r.inv))) + '"><span>' + tkr(r.t, r.n) + '</span>' + mv(r.v) + '<span class="m">' + sh(r.v) + '</span><span class="' + clX(d) + '">' + pctX(d) + '</span></button>';
+        }
+        function futRow(f) {
+            return '<button type="button" class="x-g" data-tk="' + esc(f.t) + '" title="' + esc(f.n) + '"><span>' + tkr(f.t, f.n) + (f.q < 0 ? 'шорт' : 'лонг') + '</span><span class="q2">' + f0(f.q) + ' контр.</span></button>';
+        }
+        // строка группы: в общем списке это кнопка «показать только её»
+        function top(k, n, rest) {
+            var x = '<span>' + n + (cls ? '' : I(IC.chev)) + '</span>' + rest;
+            return cls ? '<div class="x-g x-d ' + (csh ? 'x-5' : '') + '">' + x + '</div>' : '<button type="button" class="x-g x-d" data-cls="' + k + '" title="' + n + ': показать только эту группу">' + x + '</button>';
+        }
+        function part(k) {
+            if (k === 'csh') return top(k, 'Деньги', mv(cash) + '<span>' + sh(cash) + '</span>') + (csh ? '<div class="x-l">' + purses.map(function (p) {
+                return '<div class="x-g x-5"><span><i class="q o" style="background:' + esc(PF.colorVal(p.color)) + '"></i>' + esc(p.name) + '</span>' + mv(+p.cash) + '<span class="m">' + sh(+p.cash) + '</span></div>';
+            }).join('') + '</div>' : '');
+            if (k === 'fut') return (fut ? '' : top(k, 'Фьючерсы', '')) + '<div class="x-l">' + c.futs.map(futRow).join('') + '</div>';
+            var g = K.filter(function (x) { return x[0] === k; })[0], d = day ? g[3].day : g[3].all;
+            return top(k, g[1], mv(g[3].v) + '<span>' + sh(g[3].v) + '</span><span class="' + clX(d) + '">' + pctX(d) + '</span>') + '<div class="x-l">' + g[2].map(row).join('') + '</div>';
+        }
+        var T = G1 && G1[3];
+        return xHead('Состав', offGoal(ps)) +
+            (GR.length > 1 ? '<div class="x-y" role="group" aria-label="Какую группу показать">' + [['', 'Все']].concat(GR).map(function (g) {
+                return '<button type="button" data-cls="' + g[0] + '" aria-pressed="' + (cls === g[0]) + '">' + (g[0] ? '<i style="--c:var(--' + g[0] + ')"></i>' : '') + g[1] + '</button>';
+            }).join('') + '</div>' : '<div class="x-sp"></div>') +
+            (bar.length && !fut ? '<div class="x-m" role="img" aria-label="' + esc((G1 ? G1[2].map(function (r) { return r.n + ' ' + sh(r.v); }) : csh ? purses.map(function (p) { return p.name + ' ' + sh(+p.cash); }) : GR.filter(function (g) { return g[2] > 0; }).map(function (g) { return g[1] + ' ' + sh(g[2]); })).join(', ')) + '">' + bar.join('') +
+                (goal != null ? '<u style="left:' + (c.val * (1 - goal / 100) / tot * 100).toFixed(2) + '%" title="Цель: ' + goal + '% облигаций"></u>' : '') + '</div>' : '') +
+            '<div class="x-g x-cap ' + (csh ? 'x-5' : '') + '"><span>' + (csh ? 'Портфель' : 'Бумага') + '</span>' + (fut ? '<span class="q2">Количество</span>' : '<span>Стоимость, ₽</span><span>Доля</span>' +
+                (csh ? '' : '<button type="button" class="x-pr" data-set="chg" data-v="' + (day ? 'all' : 'day') + '" title="' + (day ? 'Показать за всё время' : 'Показать за день') + '">' + (day ? 'За день' : 'Всё время') + I(IC.ud) + '</button>')) + '</div>' +
+            '<div class="x-c">' + (cls ? [cls] : GR.map(function (g) { return g[0]; })).map(function (k) { return '<section class="x-z">' + part(k) + '</section>'; }).join('') + '</div>' +
+            (fut ? '<p class="x-n">В стоимость портфеля фьючерсы не входят</p>'
+                : cls ? '<div class="x-ft"><span>Доля от всего<b>' + pc1(tot > 0 ? base / tot * 100 : 0) + '</b></span>' + (T ? '<span>Вложено<b data-money>' + rub(T.i) + '</b></span><span>Прибыль<b class="' + cl(T.v - T.i) + '" data-money>' + sg(T.v - T.i) + '</b></span>' : '') + '</div>' : '');
+    }
+
+    // ---------- «Ребаланс»: у каждого портфеля шкала с целью и что докупить ----------
+    function xReb() {
+        var ps = scoped(), c = calc(ps);
+        if (c.wait || !c.L.length) return xPap().replace('<h2>Состав</h2>', '<h2>Ребаланс</h2>');
+        var P = ps.map(plan), off = P.filter(function (x) { return x.ops.length; }), none = P.every(function (x) { return x.none; }), add = S.how === 'add';
+        var ob = off.reduce(function (a, x) { return a.concat(x.ops); }, []);
+        function total(f) { return ob.reduce(function (s, o) { return s + (f(o) ? o.s : 0); }, 0); }
+        var buy = total(function (o) { return o.q > 0; }), b0 = c.val > 0 ? c.bond / c.val * 100 : 0, b1 = (c.bond + total(function (o) { return o.b; })) / (c.val + total(function () { return true; })) * 100;
+        return xHead('Ребаланс', off.length) +
+            (off.length ? '<div class="x-s" role="group" aria-label="Как вернуть доли к цели">' + [['add', 'Докупить'], ['swap', 'Обменять']].map(function (k) {
+                return '<button type="button" data-set="how" data-v="' + k[0] + '" aria-pressed="' + (S.how === k[0]) + '">' + k[1] + '</button>';
+            }).join('') + '</div>' : '') +
+            '<div class="x-c ' + (off.length ? '' : 'x-top') + '">' + P.map(function (x) {
+                var b = Math.round(x.b);
+                return '<section class="x-z"><div class="x-d x-2"><span><i class="o" style="background:' + esc(PF.colorVal(x.p.color)) + '"></i>' + esc(x.p.name) + '</span><span>' +
+                    (!(x.v > 0) ? 'бумаг пока нет' : x.none ? 'цель не задана' : x.ops.length ? 'ушёл от цели' : x.one ? 'один класс бумаг' : 'в балансе') + '</span></div>' +
+                    (x.none ? '<div class="x-b x-no"><span>Облигации <b class="num">' + b + '%</b></span>' + (none ? '' : '<button type="button" data-act="goal" data-v="' + esc(x.p.id) + '">Задать цель</button>') + '</div>'
+                        : '<div class="x-b"><p><span>Облигации <b class="num">' + b + '%</b></span><span>цель <b class="num">' + x.goal + '%</b></span></p><div class="x-sl" role="img" aria-label="Сейчас облигаций ' + b + '%, цель ' + x.goal + '%"><i style="width:' + x.b.toFixed(1) + '%"></i><u style="left:' + x.goal + '%" title="Цель: ' + x.goal + '%"></u></div></div>') +
+                    (x.ops.length ? '<div class="x-l">' + x.ops.map(function (o) {
+                        return '<button type="button" class="x-g x-3" data-tk="' + esc(o.t) + '" data-q="' + o.q + '" title="' + esc(o.n) + ': открыть заявку"><span>' + tkr(o.t, o.n) + '<span class="' + cl(o.q) + '">' + (o.q < 0 ? 'продать' : 'купить') + '</span></span><span class="m" data-money>' + f0(o.q) + ' шт</span><span data-money>' + rub(Math.abs(o.s)) + '</span></button>';
+                    }).join('') + '</div>' : '') + '</section>';
+            }).join('') + '</div>' +
+            (off.length ? '<section class="x-z"><div class="x-g x-3 x-d"><span>' + (ps.length > 1 ? 'Доли во всех портфелях' : 'Доли в портфеле') + '</span><span>сейчас</span><span>станет</span></div><div class="x-l">' +
+                [['stk', 'Акции', 100 - b0, 100 - b1], ['bnd', 'Облигации', b0, b1]].map(function (k) { return '<div class="x-g x-3"><span><i class="q" style="background:var(--' + k[0] + ')"></i>' + k[1] + '</span><span class="m">' + pc1(k[2]) + '</span><span>' + pc1(k[3]) + '</span></div>'; }).join('') +
+                '</div></section><button type="button" class="x-go" data-act="rebal" data-v="' + esc(off[0].p.id) + '" title="Открыть мастер ребаланса: он посчитает лоты и комиссию">' + (add ? 'Докупить на ' : 'Обменять на ') + '<span class="num" data-money>' + rub(buy) + '</span></button>'
+                : none ? '<button type="button" class="x-go" data-act="goal">Задать цель</button>' : '');
+    }
+
+    // ---------- «Избранное»: цена, стоп и тейк ----------
+    function xFav() {
+        var m = marks(), ov = PF.pftOv, why = ov.why(), ord = why ? null : ov.orders(), F = m.list(), cnt = {};
+        F.forEach(function (t) { var k = m.mark(t); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+        if (S.fav && !cnt[S.fav]) S.fav = '';
+        var B = F.filter(isBond); if (B.length && PF.ensureBondQuotes) PF.ensureBondQuotes(B);
+        var R = F.filter(function (t) { return !S.fav || m.mark(t) === S.fav; }).map(function (t, i) {
+            var q = quote(t), o = (ord || []).filter(function (x) { return same(x.tk, t); }).map(function (x) { return { o: x, d: q.p > 0 ? (x.px / q.p - 1) * 100 : 999 }; }).sort(function (a, b) { return Math.abs(a.d) - Math.abs(b.d); });
+            return { t: t, q: q, o: o, n: o[0] ? Math.abs(o[0].d) : 9999, i: i };
+        });
+        // сверху те, у кого ближе всего до заявки; остальные в порядке списка
+        R.sort(function (a, b) { return a.n - b.n || a.i - b.i; });
+        function P(v) { return v.toLocaleString('ru-RU', { minimumFractionDigits: v >= 1 && v < 1000 ? 2 : 0, maximumFractionDigits: v < 1 ? 5 : v < 1000 ? 2 : 0 }); }
+        function near(d) { return Math.abs(d) < 3 ? 'nr' : ''; }
+        function lvl(x, n) { return x ? '<span>' + P(x.o.px) + '<small class="' + near(x.d) + '" title="Столько осталось до ' + n + '">' + (x.d === 999 ? '' : pct(x.d)) + '</small></span>' : '<span class="no" title="Не стоит">нет</span>'; }
+        var hint = R.some(function (r) { return r.o.some(function (x) { return x.o.k !== 'lim'; }); });
+        return xHead('Избранное', offGoal(PF.visibleItems())) +
+            (Object.keys(cnt).length ? '<div class="x-y x-yf" role="group" aria-label="Метка"><button type="button" data-set="fav" data-v="" aria-pressed="' + !S.fav + '">Все</button>' + m.kinds.filter(function (k) { return cnt[k]; }).map(function (k) {
+                return '<button type="button" data-set="fav" data-v="' + k + '" aria-pressed="' + (S.fav === k) + '"><i style="--c:' + MC[k] + '"></i>' + esc(m.name(k)) + '</button>';
+            }).join('') + '</div>' : '<div class="x-sp"></div>') +
+            (!F.length ? msg('Избранного пока нет', 'Нажмите звезду на графике бумаги, и она появится здесь вместе со стопом и тейком.')
+                : '<div class="x-g x-4 x-cap"><span>Бумага</span><span>Цена</span><span>Стоп</span><span>Тейк</span></div><div class="x-c" data-money="off"><section class="x-z"><div class="x-l">' + R.map(function (r) {
+                    function g(k) { return r.o.filter(function (x) { return x.o.k === k; })[0]; }
+                    var b = g('lim');
+                    return '<button type="button" class="x-g x-4" data-tk="' + esc(r.t) + '"><span>' + tkr(r.t) + '</span><span>' + (r.q.p > 0 ? P(r.q.p) : '—') + '<small class="' + clX(r.q.chg) + '">' + (r.q.chg == null ? '' : pct(r.q.chg)) + '</small></span>' +
+                        (!ord ? '<span class="bu no">' + (why ? '—' : 'загружаем') + '</span>'
+                            : b && !g('sl') && !g('tp') ? '<span class="bu">' + (b.o.buy ? 'купить' : 'продать') + ' по <span class="num">' + P(b.o.px) + '</span><small class="' + near(b.d) + '">' + (b.d === 999 ? '' : 'осталось <span class="num">' + pc1(b.d) + '</span>') + '</small></span>'
+                            : r.o.length ? lvl(g('sl'), 'стопа') + lvl(g('tp'), 'тейка') : '<span class="bu no">' + (ord.part ? 'загружаем' : 'заявок нет') + '</span>') + '</button>';
+                }).join('') + '</div></section>' +
+                (why ? '<p class="x-n"><button type="button" class="ln" data-act="term">' + WHY[why][1] + '</button><br>Тогда здесь появятся стопы и тейки</p>' : hint ? '<p class="x-n">Под ценой стопа и тейка показано, сколько до неё осталось</p>' : '') + '</div>') +
+            '<button type="button" class="x-go" data-act="find">Добавить бумагу</button>';
+    }
+
+    // ---------- «Новости и выплаты»: одна карточка, на экране только главное ----------
+    // all — у открытой бумаги попросили события всех; mon — выбранный месяц; more — лента раскрыта
+    var EV = { all: false, mon: null, more: false, links: [] };
+    function wideEv(el) {
+        var withNews = PF.dashCfg.hidden.news === 0 && !!PF.nwItems, ps = scoped(), t = G.t;
+        function box(a, b, key) {
+            el.setAttribute('aria-label', withNews ? 'Новости и выплаты' : 'Выплаты');
+            setK(el, '<div class="xk x-two ' + (withNews ? '' : 'x-one') + '">' + (withNews ? '<section aria-label="Новости">' + a + '</section>' : '') + '<section aria-label="Выплаты">' + b + '</section></div>', key);
+            cuts(el);
+        }
+        function head(h, sub, x, own) { return '<div class="x-h"><h2>' + h + '</h2>' + (own && PF.pfdLive() ? PF.pfdInChromeHtml('ov:pay') : '') + (sub ? '<em>' + sub + '</em>' : '') + (x || '') + '</div>'; }
+        function no(x) { return '<p class="x-n">' + x + '</p>'; }
+        var Q = payList(), NW = withNews ? PF.nwItems(ps.map(function (p) { return p.id; }), S.scope === 'all') : { L: [], wait: false };
+        // открыта бумага, и по ней есть события: показываем их, остальные в одном нажатии
+        function about(x) { return x.tks.some(function (k) { return same(k, t); }); }
+        var has = !!t && (NW.L.some(about) || Q.L.some(function (x) { return same(x.t, t); })), one = has && !EV.all;
+        function ok(x) { return !one || same(x, t); }
+        var L = Q.L.filter(function (x) { return ok(x.t); }), E = NW.L.filter(function (x) { return !one || about(x); }), fresh = E.filter(function (x) { return x.un; }), KN3 = 3, cut = E.length - KN3;
+        EV.links = fresh.map(function (x) { return x.link; });
+        if (cut <= 0) EV.more = false;
+        var pick = has ? '<div class="x-t" role="group" aria-label="Чьи события показать"><button type="button" data-ev="one" aria-pressed="' + one + '">' + esc(short(t)) + '</button><button type="button" data-ev="all" aria-pressed="' + !one + '">Все</button></div>' : '';
+        var tick = fresh.length ? '<button type="button" class="x-f" data-ev="read" title="Отметить прочитанными" aria-label="Отметить новости прочитанными">' + I(IC.tick) + '</button>' : '';
+        var news = E.length ? '<div class="x-ns ' + (EV.more ? 'open' : '') + '">' + E.slice(0, EV.more ? 60 : KN3).map(function (x) {
+            return '<button type="button" class="x-nw ' + (x.un ? 'un' : '') + '" data-ev="open" data-v="' + esc(x.link) + '" title="' + esc(x.t) + '. Открыть на Smart-Lab"><p>' + esc(x.t) + '</p><small><b>' + esc(one ? short(t) : x.tks.slice(0, 2).join(', ')) + '</b>' + esc(x.rel) + '</small></button>';
+        }).join('') + '</div>' + (cut > 0 ? '<button type="button" class="x-mr" data-ev="more">' + (EV.more ? 'Свернуть' : 'Ещё ' + pl(cut, 'новость', 'новости', 'новостей')) + '</button>' : '')
+            : NW.wait ? xSk(56, 3, 14) : no(!ps.some(function (p) { return (p.holdings || []).length; }) ? 'Здесь появятся новости ваших бумаг' : one ? 'По этой бумаге новостей нет' : 'По этим бумагам свежих новостей нет');
+
+        // выплаты: всегда выбран один месяц, сначала ближайший; его сумма и бумаги под графиком.
+        // Погашение возвращает свои же деньги, поэтому в суммы не входит, но в списке стоит
+        function mk1(d) { return +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1; }
+        function inc(A) { return A.reduce(function (s, x) { return s + (x.k === 'redeem' ? 0 : x.s); }, 0); }
+        var pay, H0 = hid();
+        if (!L.length) pay = Q.wait ? xSk(96, 1, 14) + xSk(22, 4, 6) : no(one ? 'По этой бумаге выплат в ближайший год не ждём' : 'Ближайших выплат не нашлось. Купоны и дивиденды появятся здесь с точными датами');
+        else {
+            var now = mk1(PF.todayStr()), k0 = mk1(L[0].d) === now ? now : now + 1, n = Math.max(12, mk1(L[L.length - 1].d) - k0 + 1), A = [], i;
+            for (i = 0; i < n; i++) A.push([]);
+            L.forEach(function (x) { A[mk1(x.d) - k0].push(x); });
+            var mx = Math.max.apply(0, A.map(inc).concat(1)), near = mk1(L[0].d) - k0, sel = EV.mon != null && A[EV.mon - k0] && A[EV.mon - k0].length ? EV.mon - k0 : near;
+            pay = '<div class="x-yr" style="--m:' + n + '" role="group" aria-label="Выплаты по месяцам">' + A.map(function (b, j) {
+                var q = inc(b), k = k0 + j, nm = MF[k % 12] + ' ' + Math.floor(k / 12) + ': ' + (!b.length ? 'выплат нет' : H0 ? 'есть выплаты' : q > 0 ? rub(q) : 'погашение');
+                return '<button type="button" data-ev="mon" data-v="' + k + '"' + (b.length ? '' : ' disabled') + ' aria-pressed="' + (j === sel) + '" class="' + (j % 3 ? '' : 'q') + '" title="' + nm + '" aria-label="' + nm + '"><span><i style="height:' + (q / mx * 100).toFixed(1) + '%"></i></span><small>' + MN[k % 12] + '</small></button>';
+            }).join('') + '</div><p class="x-mo"><b>' + MF[(k0 + sel) % 12] + (sel > 11 ? ' ' + Math.floor((k0 + sel) / 12) : '') + '</b><span class="num" data-money>' + (inc(A[sel]) > 0 ? rub(inc(A[sel])) : '') + '</span></p><div class="x-pl">' + A[sel].map(function (x) {
+                return '<button type="button" class="x-py" data-tk="' + esc(x.t) + '" title="' + esc(x.n + ', ' + (x.k === 'div' ? 'дивиденды, дата отсечки' : KN[x.k])) + ': открыть график"><span>' + dm(Date.parse(x.d)) + '</span><b>' + esc(short(x.t)) + (x.k === 'redeem' ? '<small>погашение</small>' : '') + '</b><span class="num" data-money>' + rub(x.s) + '</span></button>';
+            }).join('') + '</div>';
+        }
+        box(head('Новости', fresh.length ? pl(fresh.length, 'новая', 'новые', 'новых') : '', pick + tick) + news,
+            head('Выплаты', inc(L) > 0 ? '<span data-money>' + rub(inc(L)) + '</span> за год' : '', withNews ? '' : pick, true) + pay, [one ? t : '', S.scope, EV.more].join());
+    }
+    // открыли или закрыли график: события снова только этой бумаги
+    function evFor() { EV.all = false; EV.mon = null; EV.more = false; if (on('pay') && wide()) paintPay(); }
+    function evAct(a, v) {
+        if (a === 'open') { if (v) PF.nwOpen(v); }
+        else if (a === 'read') PF.nwRead(EV.links);
+        else if (a === 'mon') EV.mon = +v;
+        else if (a === 'more') EV.more = !EV.more;
+        else { EV.all = a === 'all'; EV.mon = null; EV.more = false; }
+        paintPay();
+        focusIn(N.pay, a === 'mon' || a === 'open' ? '[data-ev="' + a + '"][data-v="' + String(v).replace(/["\\]/g, '\\$&') + '"]' : '[data-ev="' + a + '"]');
+    }
+    PF.ovxNews = function () { if (on('pay') && wide()) paintPay(); };   // новости доехали
+
     // ---------- нижняя панель ----------
     var RT = [['Ключевая', '#4453ef', IC.key], ['Вклады', '#12936a', IC.dep], ['Инфляция', '#d0622f', IC.inf], ['ОФЗ 10 лет', '#b07a0c', IC.ofz]];
+    var RW = [['Ключевая', 'ставка'], ['Вклады'], ['Инфляция', 'за год'], ['ОФЗ 10 лет']];   // полная версия: без значков
     function paintDock() {
         // стрелок изменения тут нет: таблица ставок отдаёт только сегодняшнее значение
+        if (wide()) { set(N.dock.querySelector('.dk'), PF.rateTiles().map(function (r, i) {
+            return '<div title="' + esc(r.l) + '"><small>' + RW[i][0] + (RW[i][1] ? '<span> ' + RW[i][1] + '</span>' : '') + '</small><b>' + esc(String(r.v).replace('.', ',')) + '</b></div>';
+        }).join('')); return; }
         set(N.dock.querySelector('.dk'), PF.rateTiles().map(function (r, i) {
             return '<div class="rt ' + (i % 3 ? 'x' : '') + '" style="--c:' + RT[i][1] + '" title="' + esc(r.l) + '"><span class="ic">' + I(RT[i][2]) + '</span><span><small>' + RT[i][0] + '</small><b>' + esc(String(r.v).replace('.', ',')) + '</b></span></div>';
         }).join(''));
@@ -757,7 +998,7 @@
         G.k = isBond(t) ? (PF.bondFace(t) || 1000) / 100 : 1;
         G.lines = '';
         node('stage').classList.add('tvon'); $('tv').hidden = false;
-        tvHead(); ticket(); widePaint(); if (on('comp')) markOn();
+        tvHead(); ticket(); widePaint(); if (on('comp')) markOn(); evFor();
         chart(q);
         watch();
         if (first) focusIn('th', '[data-tv="close"]');
@@ -769,6 +1010,7 @@
         N.stage.classList.remove('tvon'); $('tv').hidden = true;
         widePaint(); watch();
         if (quiet) return;
+        evFor();
         paintTabs(); paintStage();
         if (on('comp')) { fit(); Array.prototype.some.call(N.comp.querySelectorAll('[data-tk]'), function (e) { if (e.getAttribute('data-tk') === t) { e.focus({ preventScroll: true }); return true; } }); }
     }
@@ -1107,7 +1349,7 @@
     // ================= СОБЫТИЯ =================
     function act(a, v) {
         var ps = scoped();
-        if (a === 'fill' || a === 'goal') { if (a === 'goal' || ps.length) { var p = ps.filter(function (x) { return x.targetBond == null; })[0] || ps[0]; if (PF.pfxWide()) window.pfxPortSettings(p.id); else window.pfToggleMenu(p.id); } }
+        if (a === 'fill' || a === 'goal') { if (a === 'goal' || ps.length) { var p = ps.filter(function (x) { return v ? x.id === v : x.targetBond == null; })[0] || ps[0]; if (PF.pfxWide()) window.pfxPortSettings(p.id); else window.pfToggleMenu(p.id); } }
         else if (a === 'open') window.pfxOpenPf(v);
         else if (a === 'rebal') { window.rbwPickPf(v); window.pfxGoTab('rebal'); }
         else if (a === 'find') window.pfGoTerminal();
@@ -1171,7 +1413,8 @@
         if (d.x) { var o = myOrders().filter(function (q) { return String(q.id) === d.x; })[0]; if (o) PF.pftOv.cancel(o); return; }
         if (d.full) { full = !full; paintComp(); return; }
         if (d.cls != null) { cls = d.cls; full = false; paintComp(); focusIn(N.comp, 'button[data-cls="' + d.cls + '"]'); return; }
-        if (d.set) { setS(d.set, d.v); var f = d.set === 'chg' ? '.tg' : '[data-set="' + d.set + '"][data-v="' + d.v + '"]'; if (host.isConnected) focusIn(host, f); }
+        if (d.ev) return evAct(d.ev, d.v);
+        if (d.set) { setS(d.set, d.v); var f = d.set === 'chg' ? '.tg,.x-pr' : '[data-set="' + d.set + '"][data-v="' + d.v + '"]'; if (host.isConnected) focusIn(host, f); }
     });
     document.addEventListener('input', function (e) { var f = e.target.dataset && e.target.dataset.f; if (f && G.T && N.stage && N.stage.contains(e.target)) setTicket(f, e.target.value); });
     // правку закончили — догоняем то, что пропустили, пока в поле печатали
@@ -1194,7 +1437,7 @@
         var x = e.target.closest && e.target.closest('.ovx [data-tk]'), t = x ? x.getAttribute('data-tk') : null;
         if (t === hot) return;
         hot = t;
-        ['stage', 'comp'].forEach(function (k) { if (on(k)) Array.prototype.forEach.call(N[k].querySelectorAll('[data-tk]'), function (q) { q.classList.toggle('hot', q.getAttribute('data-tk') === t); }); });
+        ['stage', 'comp', 'pay'].forEach(function (k) { if (on(k)) Array.prototype.forEach.call(N[k].querySelectorAll('[data-tk]'), function (q) { q.classList.toggle('hot', q.getAttribute('data-tk') === t); }); });
     });
     // тема и скрытие сумм меняют класс <body>: у графика свои краски, у SVG свои подписи
     var bc = '';
@@ -1207,6 +1450,11 @@
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // высота строки «Состава» зависит от окна: сколько бумаг влезет, считаем заново
     var rz = 0;
-    window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (on('comp')) fit(); }, 120); });
+    window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (on('comp')) fit(); if (on('pay') && wide()) cuts(N.pay); }, 120); });
+    // граница полной версии: у «Состава», нижней карточки и ставок по обе стороны разная разметка
+    window.matchMedia('(min-width:1240px)').addEventListener('change', function () {
+        cls = ''; full = false;
+        if (document.querySelector('#pfdGrid.ovx-pair')) PF.renderNoAnim(); else paint();
+    });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(PF.ovxLive);
 })();
