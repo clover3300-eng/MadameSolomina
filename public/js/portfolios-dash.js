@@ -750,7 +750,7 @@
         // изменилась, и карте рынка нужно перерисовать плитки.
         if (!grid.classList.contains('pfd-masonry')) { PF.pfdHeatRepaintSoon(); return; }
         var items = Array.prototype.filter.call(grid.children, function (el) {
-            return el.classList && el.classList.contains('pfd-item');
+            return el.classList && el.classList.contains('pfd-item') && !pfdInPair(el);
         });
         if (!items.length) return;
         var gap = parseFloat(getComputedStyle(grid).columnGap) || 16;
@@ -1499,6 +1499,38 @@
         } catch (e) {}
         return chips ? '<div class="pfxg-lays"><span class="pfxg-lays-l">или готовая раскладка</span><div class="pfxg-lays-r">' + chips + '</div></div>' : '';
     }
+    // ---- новый «Обзор» в сетке, только от 1240px ----
+    // «Новости» и «Выплаты» стоят одной карточкой: её рисует ov:pay, а виджет новостей остаётся
+    // в разметке скрытым (ovx-pair) и грузит ленту. Ширина у пары своя, поэтому размеры, которые
+    // виджеты имеют по отдельности на узком экране, целы.
+    var OV_EV = 'ov:ev';
+    function pfdOvPair(ids) {
+        var h = PF.dashCfg.hidden || {};
+        return window.matchMedia('(min-width: 1240px)').matches &&
+            (ids ? ids.indexOf('news') >= 0 && ids.indexOf('ov:pay') >= 0 : h.news === 0 && h['ov:pay'] === 0);
+    }
+    // виджет новостей, скрытый в паре: места не занимает, перетаскиванию не сосед
+    function pfdInPair(el) { return el.getAttribute('data-pfd') === 'news' && !el.offsetWidth && !!el.closest('.ovx-pair'); }
+    // «Состав» справа от большого блока (8 + 4 колонки) держит ширину «Заявки» терминала,
+    // остальное место получают левые восемь колонок (ovx-side)
+    // cells — [id, ширина] видимых карточек по порядку
+    function pfdOvSide(cells) {
+        var at = 0;
+        return cells.some(function (c, i) {
+            if (at + c[1] > 12) at = 0;
+            var n = cells[i + 1], ok = c[0] === 'ov:stage' && !at && c[1] === 8 && !!n && n[0] === 'ov:comp' && n[1] === 4;
+            at += c[1];
+            return ok;
+        });
+    }
+    // порядок сменили перетаскиванием: сетка в DOM уже новая, а перерисовки не было
+    function pfdOvSideSync() {
+        var g = document.getElementById('pfdGrid');
+        if (!g || !g.querySelector('.ovx')) return;
+        g.classList.toggle('ovx-side', pfdOvSide(Array.prototype.filter.call(g.children, function (c) {
+            return c.classList.contains('pfd-item') && !pfdInPair(c);
+        }).map(function (c) { return [c.getAttribute('data-pfd'), +(/span (\d+)/.exec(c.style.gridColumn) || [])[1] || 0]; })));
+    }
     function pfdBodyHtml(favStr, noBonds) {
         var blocks = pfdBlocks(favStr, noBonds);
         var byId = {};
@@ -1519,10 +1551,13 @@
         var shown = [], hiddenB = [];
         ordered.forEach(function (b) { (pfdIsHidden(b) ? hiddenB : shown).push(b); });
 
+        var ids = shown.map(function (b) { return b.id; }), pair = pfdOvPair(ids), cells = [];
         var items = shown.map(function (b) {
             var html = b.htmlFn();
             if (!html) return '';
             var span = clamp(+(PF.dashCfg.span[b.id]) || b.span, PFD_MIN_SPAN, 12);
+            if (pair && b.id === 'ov:pay') span = clamp(+PF.dashCfg.span[OV_EV] || 8, 6, 12);
+            if (!pair || b.id !== 'news') cells.push([b.id, span]);
             var h = pfdHOf(b.id);   // с полом карточки портфеля (PFD_PF_MIN_H)
             var isPanel = b.id === 'panel';
             // низкий общий пол (72): ресайз сохраняет высоту только выше натуральной, поэтому
@@ -1686,8 +1721,9 @@
         // колонки в независимые цепочки. Ряды держит сам CSS-grid, pfdPack при этом
         // выходит по первому же гарду и остаётся только для полноэкранного режима.
         var fsCls = (PF.pftFsOn && PF.pftFsOn()) ? ' pfd-masonry pfd-fs' : '';
-        var ov = PF.ovxFrame ? PF.ovxFrame(shown.map(function (b) { return b.id; })) : { top: '', end: '' };
-        return ov.top + panel + '<div class="pfd-grid pfd-live' + fsCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>' + ov.end;
+        var ov = PF.ovxFrame ? PF.ovxFrame(ids) : { top: '', end: '' };
+        var ovCls = (ids.indexOf('news') >= 0 && ids.indexOf('ov:pay') >= 0 ? ' ovx-pair' : '') + (pfdOvSide(cells) ? ' ovx-side' : '');
+        return ov.top + panel + '<div class="pfd-grid pfd-live' + fsCls + ovCls + (PF.dashEdit ? ' editing' : '') + '" id="pfdGrid">' + items + '</div>' + ov.end;
     }
     // ---- сохранённая раскладка: снимок + сравнение (для «Сохранено» и «Вернуть сохранённую») ----
     // Каждая правка автосохраняется в pf_dash_v1 (рабочее состояние переживает перезагрузку),
@@ -2258,6 +2294,7 @@
     // ---- скрытие/возврат блоков (крестик на бирке + полка «Добавить блок») ----
     window.pfdHideBlock = function (id) {
         pfdPushUndo();
+        if (id === 'ov:pay' && pfdOvPair()) PF.dashCfg.hidden.news = 1;   // это одна карточка
         PF.dashCfg.hidden[id] = 1;
         // Убрали ОБА блока слота — терминалу эта бумага больше не нужна: забываем
         // её и (для второго и дальше) вычищаем id из раскладки, чтобы номер снова
@@ -2360,6 +2397,7 @@
             var pp = findPf(id.slice(3));
             return pp ? 'Портфель «' + pp.name + '»' : 'Портфель';
         }
+        if (id === 'ov:pay' && pfdOvPair()) return 'Новости и выплаты';
         var w = pfl2ById(id === 'cap2' ? 'cap' : id);
         if (w) return w.name;
         // карточки слотов терминала зовутся по бумаге: «Стакан · SBER»
@@ -2751,7 +2789,7 @@
         var t0 = targetCol - 1, t1 = t0 + span;
         var cand = [], selfRect = null;
         Array.prototype.forEach.call(grid.children, function (c) {
-            if (!c.classList || !c.classList.contains('pfd-item')) return;
+            if (!c.classList || !c.classList.contains('pfd-item') || pfdInPair(c)) return;
             var rr = pfdRestRect(c, z);
             if (c === pfdDragEl) { selfRect = rr; return; }
             var rc = pfdGridRect(c);
@@ -2878,7 +2916,7 @@
         var item = pfdDragEl, g = pfdGhost, home = pfdHomeNext, lp = pfdLastPt;
         pfdDragEl = null; pfdGhost = null; pfdLastPt = null; pfdHomeNext = null;
         if (!item) return;
-        if (!cancelled) { pfdResolveRowSwap(item, lp); pfdSaveOrder(); }
+        if (!cancelled) { pfdResolveRowSwap(item, lp); pfdSaveOrder(); pfdOvSideSync(); }
         else {
             // отмена (Esc/pointercancel): живая перестановка уже переставила блок в
             // DOM и закрепила колонку — возвращаем и порядок, и прежнюю колонку, иначе
@@ -3011,6 +3049,8 @@
         var axis = rs.classList.contains('pfd-rs-r') ? 'x'
                  : rs.classList.contains('pfd-rs-l') ? 'xl'
                  : rs.classList.contains('pfd-rs-b') ? 'y' : 'both';
+        // ширину меряем двенадцатью равными колонками
+        if (axis !== 'y') grid.classList.remove('ovx-side');
         var gap = parseFloat(getComputedStyle(grid).columnGap) || 16;
         var gr = grid.getBoundingClientRect();
         var z = gr.width / grid.offsetWidth || 1;
@@ -3234,7 +3274,7 @@
             var changed = false;
             // ширину пишем только когда её реально можно было менять (не чистый ресайз высоты) —
             // иначе «пиннили» бы текущий span поверх дефолта
-            if (newSpan && axis !== 'y') { PF.dashCfg.span[id] = newSpan; changed = true; }
+            if (newSpan && axis !== 'y') { PF.dashCfg.span[id === 'ov:pay' && pfdOvPair() ? OV_EV : id] = newSpan; changed = true; }
             if (axis === 'xl' && newColStart) { PF.dashCfg.col[id] = newColStart; changed = true; }
             // «делитель»: сохраняем ужатые/выросшие размеры прилегающих соседей (их col уже
             // в PF.dashCfg.col из onMove); наш col тоже закреплён
@@ -3308,6 +3348,7 @@
                  : rs.classList.contains('pfd-rs-l') ? 'x'
                  : rs.classList.contains('pfd-rs-b') ? 'y' : 'both';
         PF.dashCfg.hm = PF.dashCfg.hm || {};
+        if (id === 'ov:pay' && pfdOvPair() && axis !== 'y') delete PF.dashCfg.span[OV_EV];
         if (axis === 'x') { delete PF.dashCfg.span[id]; toast('Ширина — по умолчанию'); }
         else if (axis === 'y') { delete PF.dashCfg.h[id]; delete PF.dashCfg.hm[id]; toast('Высота — авто'); }
         else if (PF.dashCfg.h[id] != null) { delete PF.dashCfg.h[id]; delete PF.dashCfg.hm[id]; toast('Высота — авто'); }
@@ -3378,7 +3419,7 @@
         var list = [
             { id: 'ov:stage', name: 'Капитал, рынок, доходность', desc: 'Большой блок с тремя вкладками; по нажатию на бумагу — её график и заявка', cats: ['pop', 'over', 'charts', 'market'] },
             { id: 'ov:comp', name: 'Состав', desc: 'Доли и все бумаги одним списком, ребаланс и избранное', cats: ['pop', 'over', 'assets'] },
-            { id: 'ov:pay', name: 'Выплаты', desc: 'Четыре ближайшие выплаты и сумма за год', cats: ['divs', 'cal'] },
+            { id: 'ov:pay', name: 'Выплаты', desc: 'Год по месяцам и ближайшие даты; с новостями по позициям встаёт одной карточкой', cats: ['divs', 'cal'] },
             { id: 'trades', name: 'История сделок', desc: 'Все покупки и продажи по портфелям', cats: ['assets', 'other'] },
             { id: 'cap', name: 'График капитала', desc: 'Динамика стоимости портфеля за выбранный период', cats: ['pop', 'over', 'charts'], chart: true },
             { id: 'alloc', name: 'Распределение активов', desc: 'Структура портфеля по классам активов', cats: ['pop', 'over', 'charts'] },
@@ -3559,13 +3600,13 @@
             return '<div class="dm-alloc"><svg viewBox="0 0 84 84" class="dm-donut">' +
                 '<circle cx="42" cy="42" r="30" fill="none" stroke="#e8edf4" stroke-width="13"/>' +
                 '<g transform="rotate(-90 42 42)">' +
-                '<circle cx="42" cy="42" r="30" fill="none" stroke="#4c5ef7" stroke-width="13" stroke-dasharray="113 188"/>' +
-                '<circle cx="42" cy="42" r="30" fill="none" stroke="#31c48d" stroke-width="13" stroke-dasharray="56 188" stroke-dashoffset="-113"/>' +
+                '<circle cx="42" cy="42" r="30" fill="none" style="stroke:var(--cls-stk)" stroke-width="13" stroke-dasharray="113 188"/>' +
+                '<circle cx="42" cy="42" r="30" fill="none" style="stroke:var(--cls-bnd)" stroke-width="13" stroke-dasharray="56 188" stroke-dashoffset="-113"/>' +
                 '<circle cx="42" cy="42" r="30" fill="none" stroke="#f4b740" stroke-width="13" stroke-dasharray="15 188" stroke-dashoffset="-169"/>' +
                 '</g></svg>' +
                 '<div class="dm-leg">' +
-                    '<span><i style="background:#4c5ef7"></i>Акции<b>60%</b></span>' +
-                    '<span><i style="background:#31c48d"></i>Облигации<b>30%</b></span>' +
+                    '<span><i style="background:var(--cls-stk)"></i>Акции<b>60%</b></span>' +
+                    '<span><i style="background:var(--cls-bnd)"></i>Облигации<b>30%</b></span>' +
                     '<span><i style="background:#f4b740"></i>ETF<b>8%</b></span>' +
                     '<span><i style="background:#94a3b8"></i>Денежные средства<b>2%</b></span>' +
                 '</div></div>';
