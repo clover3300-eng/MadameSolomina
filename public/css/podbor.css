@@ -1064,3 +1064,15 @@ body.pb-on:not(.pb-manual) #panel-backtest.tab-panel { padding: 0 !important; }
     }
     .pb .pb-lt.pb-lt3 em { display: none; }
 }
+/* «Купоны в дело»: по 8 выплат в полугодии. На невысоком экране список плотнее,
+   иначе он наезжал на блок облигаций */
+@media (max-height: 820px) { .pb .pb-plc:has(li:nth-child(7)) li { min-height: 19px; } }
+@media (max-height: 745px) {
+    .pb .pb-pl2:has(li:nth-child(7)) { margin-top: 2px; }
+    .pb .pb-plc:has(li:nth-child(7)) { padding: 0 4px 4px; }
+    .pb .pb-plc:has(li:nth-child(7)) .pb-plt { height: 26px; }
+    .pb .pb-plc:has(li:nth-child(7)) li { min-height: 18.5px; }
+    .pb .pb-plc:has(li:nth-child(7)) li button { font-size: 13.5px; line-height: 17px; }
+    .pb .pb-plc:has(li:nth-child(7)) strong { font-size: 13.5px; }
+    .pb .pb-rgv:has(.pb-plc li:nth-child(7)) .pb-rw.pb-b { height: 28px !important; }
+}
