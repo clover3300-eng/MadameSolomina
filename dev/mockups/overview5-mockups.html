@@ -636,70 +636,75 @@ html.desk .vw{flex:none;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .dw>p{margin:0;position:sticky;left:0;width:min(100%,calc(100vw - 4px));box-sizing:border-box;padding:12px 16px 24px;font-size:13px;color:var(--mut)}
 html.inner{touch-action:pan-x pan-y}html.inner main{min-height:0}html.inner #kc{touch-action:pan-y}
 @media(max-width:374px){.vw button{padding:0 9px;gap:5px}.vw output{display:none}}
-
-/* ==================== «СОСТАВ» В ОФОРМЛЕНИИ «ЗАЯВКИ» ====================
-   Только полная версия сайта. Ширина и величины взяты из trading-scene.css (.tkt, .tk-*, .n-*):
-   462px при сжатии страницы 0.9 это 416px на экране, до 1360px окна 400px, то есть 360 */
+/* ==================== ЕДИНЫЙ СТИЛЬ «ОБЗОРА», только полная версия ====================
+   1. Выбранное и главное действие: тёмная кнопка (--go), в тёмной теме светлая.
+   2. Разделы карточки: слова шрифтом заголовков, под выбранным черта.
+   3. Внутри карточек нет рамок, только отступы и тонкие линии.
+   4. Данные фирменным синим, зелёный и красный только для роста и падения. */
 @media(min-width:1240px){
+ :root{--stk:#4f5bef;--bnd:#0c94a8;--fut:#bf7a1f;--ttl:400 15px/20px var(--t)}
+ :root[data-theme=dark]{--stk:#7c86ff;--bnd:#2aa0b0;--fut:#c98a2e}
  .grid{--tk:415.8px;grid-template-columns:repeat(8,minmax(0,1fr)) repeat(4,calc((var(--tk) - 48px)/4))}
- .xk{zoom:.9;padding:12px 14px;color:var(--ink);--h:color-mix(in srgb,var(--ink) 10%,transparent);--in:rgba(255,255,255,.44)}
- .dark-mode .xk{--in:rgba(255,255,255,.06)}
- .xk button{text-align:inherit}
- /* шапка */
- .x-h{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--h);flex:none}
- .x-h h2{font:400 16px/1.2 var(--t);display:flex;align-items:center;white-space:nowrap}.x-h em{font:600 14px/1 var(--u);color:var(--mut);margin-left:8px;padding:2px 0 2px 9px;border-left:1px solid var(--gb)}
- .x-t{display:flex;gap:2px;margin-left:auto;padding:2px;border:1px solid var(--gb);border-radius:8px}.x-t button{position:relative;width:32px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--mut)}.x-t button:hover{color:var(--ink)}.x-t [aria-pressed=true]{background:var(--in);color:var(--ink);box-shadow:0 1px 2px rgba(24,38,60,.12)}.x-t svg,.x-f svg{width:15px;height:15px}
- .x-t i{position:absolute;right:-1px;top:-9px;min-width:16px;padding:0 4px;border-radius:99px;background:#b8650a;color:#fff;font:700 11px/16px var(--u);text-align:center}
- .x-f{flex:none;width:32px;height:28px;margin-left:-4px;border:1px solid var(--gb);border-radius:8px;display:grid;place-items:center;color:var(--mut)}.x-f:hover{color:var(--ink)}.x-f[aria-pressed=true]{color:#a86400;background:color-mix(in srgb,#e8a020 16%,transparent);border-color:color-mix(in srgb,#e8a020 45%,transparent)}.dark-mode .x-f[aria-pressed=true]{color:#f3bd5b}.x-f[aria-pressed=true] svg{fill:currentColor}
- /* две большие кнопки: на месте «Купить» и «Продать» */
- .x-s{display:flex;gap:8px;margin:10px 0 9px;flex:none}.x-s button{flex:1;height:49px;border:1px solid var(--gb);border-radius:13px;text-align:center;font-size:17px;font-weight:700;color:var(--mut);white-space:nowrap}.x-s button:hover{color:var(--ink)}
- .x-s [aria-pressed=true],.x-s [aria-pressed=true]:hover{border-color:transparent;background:color-mix(in srgb,var(--grn) 16%,transparent);color:var(--gt)}.x-s .r[aria-pressed=true],.x-s .r[aria-pressed=true]:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--rt)}
- .x-s .k{margin-left:9px;padding:2px 6px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:5px;font:600 12px var(--n);vertical-align:2px}
- /* вкладки с чертой: на месте «По рынку», «Лимит», «Стоп» */
- .x-y{display:flex;margin-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);flex:none}.x-y button{position:relative;flex:1 1 auto;padding:8px 6px 11px;text-align:center;font-size:14px;line-height:17px;font-weight:500;color:var(--mut);white-space:nowrap}.x-y button:hover{color:var(--ink)}
- .x-y [aria-pressed=true]{color:var(--ink);font-weight:700}.x-y [aria-pressed=true]::after{content:"";position:absolute;left:10%;right:10%;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
- .x-y i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;background:var(--c)}
+ /* переключатели */
+ .scope button{padding-inline:14px}.scope button[aria-pressed=true],.seg button[aria-pressed=true],.tb .seg button[aria-pressed=true]{background:var(--go);color:var(--goi);box-shadow:none}
+ .seg button{border-radius:8px}.stage .seg{margin-right:-2px}
+ /* главная карточка: три раздела без серых ячеек */
+ .stage{--c2:#4f5bef;--cap:#4453ef;--fut:var(--c1);--capi:#fff}[data-theme=dark] .stage{--c2:#7c86ff;--cap:#8f98ff;--capi:#0d141b}
+ .tabs,.tabs button[aria-selected=true]{background:none}.tabs{grid-template-columns:1.16fr 1fr 1.16fr;border-bottom:1px solid var(--line)}.tabs button{padding:14px 18px 15px;border:0}.tabs button:hover{background:none}.tabs button:hover .l{color:var(--ink)}
+ .tabs button[aria-selected=true]::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
+ .tabs .l,.tabs [aria-selected=true] .l{font:var(--ttl)}.tabs .v{font-size:26px;margin-top:4px}.tabs button:not([aria-selected=true]) .v{color:var(--mut)}.tabs .s{margin-top:1px}
+ .num,.x-g,.dk b{word-spacing:-.22em}.x-cap,.x-g>:first-child,.x-4 .no,.x-4 .bu{word-spacing:0}
+ .bar{padding-inline:18px}
+ /* нижняя панель: та же форма, что у карточек */
+ .dock:not(.bare){border-radius:14px}.dock .pfab-go,.dock .pfab-go:hover,.dark-mode .dock .pfab-go{background:var(--go)!important;color:var(--goi)!important;border-radius:9px!important;box-shadow:none!important}
+
+ /* ---------- правая карточка ---------- */
+ .xk{zoom:.9;padding:4px 20px 16px;color:var(--ink);--h:color-mix(in srgb,var(--ink) 10%,transparent)}
+ .xk button{text-align:inherit}.xk .m{color:var(--mut)}.xk .pos{color:var(--gt)}.xk .neg{color:var(--rt)}
+ .x-h{display:flex;align-items:center;gap:12px;height:46px;border-bottom:1px solid var(--h);flex:none}.x-h h2,.x-tb button{font:var(--ttl);font-size:16.7px;line-height:22px;white-space:nowrap}.x-h em{margin-left:auto;font:500 13.5px/20px var(--u);color:var(--mut);white-space:nowrap}
+ .x-tb{display:flex;gap:20px;height:100%}.x-tb button{position:relative;color:var(--mut)}.x-tb button:hover,.x-tb [aria-pressed=true]{color:var(--ink)}.x-tb [aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
+ .x-tb i{position:absolute;right:-9px;top:13px;width:6px;height:6px;border-radius:50%;background:var(--amb)}
+ .x-f{flex:none;width:28px;height:28px;margin:0 -6px 0 -4px;border-radius:8px;display:grid;place-items:center;color:var(--mut)}.x-f:hover{color:var(--ink);background:var(--hov)}.x-f svg{width:16px;height:16px}
+ /* переключатель во всю ширину и малый */
+ .x-s,.x-t{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--off);flex:none}.x-s{margin:14px 0}.x-s button{flex:1;height:36px;border-radius:9px;text-align:center;font-size:14.5px;font-weight:600;color:var(--mut);white-space:nowrap}.x-t{padding:2px;border-radius:9px}.x-t button{height:24px;padding:0 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--mut)}
+ .x-y{display:flex;gap:2px;margin:0 -10px 6px;flex:none}.x-y button,.x-y span{padding:4px 10px;border-radius:9px;font-size:14px;line-height:20px;font-weight:500;color:var(--mut);white-space:nowrap}
+ .x-s button:hover,.x-t button:hover,.x-y button:hover{color:var(--ink)}.xk :is(.x-s,.x-t,.x-y) [aria-pressed=true]{background:var(--go);color:var(--goi);font-weight:600}
+ .x-y i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px;background:var(--c)}.x-y button svg{width:12px;height:12px;margin:0 -3px 0 5px;vertical-align:-1px}.x-yf{margin:14px 0 8px}.x-yf i{border-radius:50%}
  /* доли классов */
- .x-m{position:relative;display:flex;gap:2px;height:8px;margin-bottom:10px;flex:none}.x-m i{min-width:4px;border-radius:2px;transition:opacity .15s;cursor:pointer}.x-m i:first-child{border-radius:99px 2px 2px 99px}.x-m i:last-of-type{border-radius:2px 99px 99px 2px}.x-m i:hover{filter:brightness(1.12)}.x-m .dimd{opacity:.28}.x-m u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
- /* блоки с шапкой: бумаги стоят в тех же колонках, что и итог класса */
- .x-c{flex:1 1 auto;min-height:0;margin:0 -6px;padding:0 .45px 0 6px;overflow:hidden auto;scrollbar-gutter:stable;display:flex;flex-direction:column}.x-c::-webkit-scrollbar{width:6px}.x-c::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 18%,transparent);border-radius:99px}.x-c::-webkit-scrollbar-track{background:transparent}
- .x-c.cut{-webkit-mask:linear-gradient(#000 calc(100% - 30px),transparent);mask:linear-gradient(#000 calc(100% - 30px),transparent)}
- .x-c.x-top{margin-top:10px}
- .x-z{flex:none;margin-bottom:9px;border:1px solid var(--gb);border-radius:12px;overflow:hidden}
- .x-g{display:grid;grid-template-columns:minmax(0,1fr) 88px 66px 70px;align-items:baseline;width:100%;padding:0 14px;text-align:right!important}.x-g>:first-child{text-align:left}
- .x-cap{padding-bottom:6px;white-space:nowrap;font-size:12px;color:var(--mut);flex:none}
- .x-d{padding-block:8px;border-bottom:1px solid var(--h);font:600 12.5px/16px var(--n);color:var(--mut);letter-spacing:-.01em}.x-d>:first-child{font:700 13px/16px var(--u);color:var(--ink);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.x-d i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px}.x-d i.o{border-radius:50%}
- .x-z.solo .x-d{border-bottom:0}
- .x-l{padding:5px 0}.x-l .x-g{padding-block:4px;font:600 13px/18px var(--n);color:var(--ink);white-space:nowrap;letter-spacing:-.01em}.x-l button.x-g:hover,.x-l .x-g.hl,.x-l .x-g.on{background:var(--hov)}
- .x-l .x-g>:first-child{display:flex;align-items:center;gap:7px;font:500 13px/18px var(--u);letter-spacing:0;color:var(--mut)}.x-l b.tkr{font-weight:600;color:var(--ink)}.x-l .tkr.m,.x-l .tkr[style]{color:color-mix(in oklab,var(--c,var(--ink)) 45%,var(--ink))}
- .xk .m{color:var(--mut)}.xk .pos{color:var(--gt)}.xk .neg{color:var(--rt)}
+ .x-m{position:relative;display:flex;gap:2px;height:10px;margin-bottom:12px;flex:none}.x-m i{min-width:5px;border-radius:2px;transition:opacity .15s;cursor:pointer}.x-m i:first-child{border-radius:5px 2px 2px 5px}.x-m i:last-of-type{border-radius:2px 5px 5px 2px}.x-m i:hover{filter:brightness(1.12)}.x-m i.no{cursor:default;filter:none}.x-m .dimd{opacity:.25}.x-m u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+ /* список: столбцы по одной сетке, между классами линия */
+ .x-c{flex:1 1 auto;min-height:0;margin:0 -14px;padding:0 8px 0 14px;overflow:hidden auto;scrollbar-gutter:stable;display:flex;flex-direction:column}.x-c::-webkit-scrollbar{width:6px}.x-c::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 18%,transparent);border-radius:99px}.x-c::-webkit-scrollbar-track{background:transparent}
+ .x-c.cut{-webkit-mask:linear-gradient(#000 calc(100% - 34px),transparent);mask:linear-gradient(#000 calc(100% - 34px),transparent)}.x-c.x-top{margin-top:6px}
+ .x-z{flex:none;padding:7px 0}.x-z+.x-z,.xk>.x-z{border-top:1px solid var(--h)}
+ .x-g{display:grid;grid-template-columns:minmax(0,1fr) 92px 66px 74px;align-items:baseline;width:100%;text-align:right!important}.x-g>:first-child{text-align:left}
+ .x-cap{padding:4px 0 7px;white-space:nowrap;font-size:12.5px;line-height:16px;color:var(--mut);border-bottom:1px solid var(--h);flex:none}
+ .x-d{padding:3px 0;font:500 13.5px/20px var(--n);color:var(--mut);letter-spacing:-.02em}.x-d>:first-child{font:600 14px/20px var(--u);color:var(--ink);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.x-d i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px}.x-d i.o{border-radius:50%}
+ .x-l .x-g{padding:3px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:8px;font:500 13.5px/20px var(--n);color:var(--ink);white-space:nowrap;letter-spacing:-.02em}.x-l button.x-g:hover,.x-l .x-g.hl,.x-l .x-g.on{background:var(--hov)}
+ .x-l .x-g>:first-child{display:flex;align-items:center;gap:7px;font:400 13.5px/20px var(--u);letter-spacing:0;color:var(--mut)}
+ .xk .tkr{font-size:13.5px;font-weight:500;letter-spacing:.01em;color:var(--ink)}.xk .tkr.m{padding:0;margin:0;background:none}.xk .tkr.m::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--c);vertical-align:2px}
+ .x-ft{display:flex;gap:36px;padding:12px 44px 0 0;border-top:1px solid var(--h);font-size:13px;line-height:18px;color:var(--mut);flex:none}.x-ft b{display:block;font:600 15px/21px var(--n);letter-spacing:-.02em;color:var(--ink);word-spacing:-.22em}
  .x-3{grid-template-columns:minmax(0,1fr) 92px 108px}
- .x-sum{padding:6px 14px}.x-sum div{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;line-height:17px;color:var(--mut)}.x-sum b{font:700 13px/17px var(--n);color:var(--ink);letter-spacing:-.01em}
- .xk>.x-z{margin-top:9px}
- /* ребаланс: шкала долей как ползунок суммы, метка стоит на цели */
- .x-2{display:flex;justify-content:space-between;gap:10px;padding-inline:14px}
- .x-b{padding:9px 14px 12px;font-size:13px;color:var(--mut)}.x-b p{display:flex;justify-content:space-between;font-weight:500;line-height:18px}.x-b .num{margin-left:3px;font-weight:700;color:var(--ink)}
- .x-sl{position:relative;height:4px;margin-top:11px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.x-sl i{display:block;height:100%;border-radius:99px;background:var(--bnd)}.x-sl u{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--pop)}
- .x-op{border-top:1px solid var(--h)}.x-l .q{flex:none;width:8px;height:8px;border-radius:3px}
- .x-no{display:flex;align-items:center;justify-content:space-between;padding-block:7px}.x-no button{padding:4px 10px;border:1px solid var(--gb);border-radius:7px;font-size:12.5px;font-weight:600;line-height:17px;color:var(--ink)}.x-no button:hover{background:var(--hov)}
+ /* ребаланс: шкала долей, метка стоит на цели */
+ .x-2{display:flex;justify-content:space-between;gap:10px}.x-2>:last-child{font:400 13.5px/20px var(--u);letter-spacing:0}
+ .x-b{padding:3px 0 10px;font-size:13.5px;color:var(--mut)}.x-b p{display:flex;justify-content:space-between;line-height:20px}.x-b .num{margin-left:3px;font-weight:600;color:var(--ink)}
+ .x-sl{position:relative;height:4px;margin-top:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.x-sl i{display:block;height:100%;border-radius:99px;background:var(--bnd)}.x-sl u{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--pop)}
+ .x-l .q{flex:none;width:8px;height:8px;border-radius:3px}
+ .x-no{display:flex;align-items:center;justify-content:space-between;padding:1px 0 4px}.x-no button{padding:5px 12px;border-radius:9px;background:var(--hov);font-size:13px;font-weight:600;line-height:18px;color:var(--ink)}.x-no button:hover{background:var(--go);color:var(--goi)}
  /* избранное */
- .x-4{grid-template-columns:minmax(0,1fr) 84px 80px 80px}.x-l .x-4{align-items:center;height:51px;padding-block:0;border-top:1px solid var(--h);font-size:13px;line-height:19px}.x-l .x-4:first-child{border-top:0}.x-fv{padding:0}.x-4 small{display:block;font:600 12.5px/17px var(--n);color:var(--mut)}.x-4 small.pos{color:var(--gt)}.x-4 small.neg{color:var(--rt)}.x-4 small.nr{color:var(--warn)}.x-4 .no{font:500 13px var(--u);color:var(--mut)}.x-4 .bu{grid-column:3/5;font:600 13px/19px var(--u)}.x-4 .bu small{font-family:var(--u);font-weight:500}.x-4 .bu.no{font-weight:500}
+ .x-4{grid-template-columns:minmax(0,1fr) 84px 80px 80px}.x-l .x-4{align-items:center;height:54px;padding-block:0;line-height:20px}.x-4 small{display:block;font:500 12.5px/17px var(--n);color:var(--mut)}.x-4 small.pos{color:var(--gt)}.x-4 small.neg{color:var(--rt)}.x-4 small.nr{color:var(--warn)}.x-4 .no{font:400 13px var(--u);color:var(--mut)}.x-4 .bu{grid-column:3/5;font:500 13px/19px var(--u)}.x-4 .bu small{font-family:var(--u);font-weight:400}.x-4 .bu.no{font-weight:400}
  .x-n{padding:2px 0 6px;font-size:12.5px;text-align:center;color:var(--mut);flex:none}
- /* широкая кнопка внизу */
- .x-go{display:flex;align-items:center;justify-content:center;gap:9px;flex:none;width:100%;height:44px;border-radius:13px;font-size:14.5px;font-weight:700;color:var(--goi);background:var(--go);box-shadow:0 16px 34px -20px rgba(15,23,42,.55)}.x-go:hover{filter:brightness(1.12)}.x-go::before{content:"";width:7px;height:7px;border-radius:50%;background:#17a86b;flex:none}.x-go.s{background:var(--in);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gb)}.x-go.s:hover{background:var(--hov);filter:none}.x-go.s::before{display:none}
- .xk>.x-go{margin-top:auto}.xk>.x-c+.x-go{margin-top:9px}
- .xk .x-go{width:calc(100% - 44px)}
+ /* главное действие карточки */
+ .x-go{display:block;flex:none;width:calc(100% - 40px);height:46px;margin-top:12px;border-radius:11px;text-align:center!important;font-size:14.5px;font-weight:600;color:var(--goi);background:var(--go)}.x-go:hover{filter:brightness(1.2)}.dark-mode .x-go:hover{filter:brightness(.92)}.x-go .num{font-weight:600}
+ .xk>.x-go{margin-top:auto}.xk>.x-c+.x-go{margin-top:12px}
  .xk .msg{flex:1}
- /* соседи: колонка слева стала уже, подписи остаются в одну строку */
- .tabs{grid-template-columns:1.16fr 1fr 1.16fr}.tabs button{padding-inline:18px 12px}
 }
-@media(min-width:1240px) and (max-width:1360px){.grid{--tk:360px}.x-g{grid-template-columns:minmax(0,1fr) 82px 58px 62px;padding-inline:12px}.x-2,.x-b,.x-sum{padding-inline:12px}.x-3{grid-template-columns:minmax(0,1fr) 76px 98px}.x-4{grid-template-columns:minmax(0,1fr) 72px 68px 68px}.x-s button{font-size:15.5px}.x-s .k{margin-left:6px;padding-inline:4px}.x-y button{font-size:13px;padding-inline:3px}}
+@media(min-width:1240px) and (max-width:1360px){.grid{--tk:360px}.xk{padding-inline:18px}.x-h em{font-size:13px}.x-tb{gap:16px}.x-g{grid-template-columns:minmax(0,1fr) 84px 60px 66px}.x-3{grid-template-columns:minmax(0,1fr) 72px 98px}.x-4{grid-template-columns:minmax(0,1fr) 74px 68px 68px}.x-y{gap:0}.x-y button,.x-y span{padding-inline:8px;font-size:13px}.x-y i{margin-right:6px}}
+@media(min-width:1240px) and (max-width:1430px){.tabs{grid-template-columns:1fr 1.06fr 1.2fr}.tabs button{padding-right:0}.tabs button[aria-selected=true]::after{right:0}.tabs button:last-child{padding-right:18px}.tabs .s{font-size:12px;letter-spacing:-.015em;white-space:nowrap}}
 
 /* ---------- новости и выплаты: одна карточка из двух половин, без рамок внутри ---------- */
 @media(min-width:1240px){
  .wd>.xk{flex:1;min-height:0}
- .x-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);padding:0}.x-two>section{display:flex;flex-direction:column;min-height:0;min-width:0;padding:12px 18px 14px}.x-two>section:first-child{padding-left:14px}.x-two>section:last-child{padding-right:14px}.x-two>section+section{border-left:1px solid var(--h)}
- .x-two .x-h{min-height:41px}.x-two .x-h>.x-f{margin-left:auto}.x-two .x-h>.x-t+.x-f{margin-left:-4px}.x-tt button{width:auto;padding:0 10px;font-size:12px;font-weight:600}
+ .x-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);padding:0}.x-two>section{display:flex;flex-direction:column;min-height:0;min-width:0;padding:4px 20px 16px}.x-two>section+section{border-left:1px solid var(--h)}
  /* новости: три крупных заголовка, под каждым одна тихая подпись */
  .x-ns{flex:1;min-height:0;display:flex;flex-direction:column}.x-ns.open{overflow:hidden auto;scrollbar-width:none}.x-ns.open::-webkit-scrollbar,.x-pl::-webkit-scrollbar{display:none}.x-ns.open.cut,.x-pl.cut{-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}
  .x-nw{flex:1 0 auto;max-height:86px;display:flex;flex-direction:column;justify-content:center;width:100%;padding:8px 0;border-top:1px solid var(--h)}.x-nw:first-child{border-top:0}.x-ns.open .x-nw{flex:none;padding-block:11px}
@@ -716,11 +721,11 @@ html.inner{touch-action:pan-x pan-y}html.inner main{min-height:0}html.inner #kc{
  .x-py{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:baseline;width:100%;padding:4px 0;font-size:13px;line-height:19px;color:var(--mut)}.x-py b{font-weight:500;color:var(--ink)}.x-py .num{font:500 13px/19px var(--n);letter-spacing:-.02em;color:var(--ink)}.x-py:hover b,.x-py.hl b{text-decoration:underline;text-underline-offset:3px}
  .x-n{padding:34px 0;font-size:13px}
  /* ---------- ставки: строка чисел без значков ---------- */
- .dock:not(.bare){padding-left:22px}
+ .dock:not(.bare){padding-left:18px}
  .dk{gap:0}.dk>div{position:relative;display:flex;align-items:baseline;gap:9px;padding:0 20px;line-height:20px}.dk>div:first-child{padding-left:0}.dk>div+div::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:var(--line2)}
  .dk small{font-size:13px;line-height:20px;font-weight:500;color:var(--mut)}.dk b{font:600 14px/20px var(--n);letter-spacing:-.02em;color:var(--ink)}
 }
-@media(min-width:1240px) and (max-width:1360px){.x-two>section{padding-inline:14px}.x-nw p{font-size:14px;line-height:19px}.x-nw{padding-block:7px}.x-yr small{font-size:11px}.dock:not(.bare){padding-left:18px}.dk>div{gap:7px;padding-inline:13px}.dk small{font-size:12.5px}.dk small span{display:none}.dk b{font-size:13.5px}}
+@media(min-width:1240px) and (max-width:1360px){.x-two>section{padding-inline:18px}.x-nw p{font-size:14px;line-height:19px}.x-nw{padding-block:7px}.x-yr small{font-size:11px;margin-inline:-4px}.dock:not(.bare){padding-left:18px}.dk>div{gap:7px;padding-inline:13px}.dk small{font-size:12.5px}.dk small span{display:none}.dk b{font-size:13.5px}}
 </style>
 </head>
 <body class="light-mode sbg-plain sbg-dawn">
@@ -995,40 +1000,40 @@ function favs(el){
 }
 /* ---------- «Состав», «Ребаланс» и «Избранное» в оформлении «Заявки», только полная версия ---------- */
 const deskQ=matchMedia('(min-width:1240px)');
-const xh=(t,sub,n)=>`<div class="x-h"><h2>${t}${sub?`<em>${sub}</em>`:''}</h2><div class="x-t" role="group" aria-label="Что показать">${[['pap','Состав',IC.lst],['reb','Ребаланс'+(n?`, ушли от цели: ${n}`:''),IC.reb]].map(([v,l,i])=>`<button data-set="view" data-v="${v}" aria-pressed="${S.view==v}" title="${l}" aria-label="${l}">${I(i)}${v=='reb'&&n?`<i>${n}</i>`:''}</button>`).join('')}</div><button class="x-f" data-set="view" data-v="fav" aria-pressed="${S.view=='fav'}" title="Избранное" aria-label="Избранное">${I(IC.star)}</button></div>`;
+const xh=(sub='',n=0)=>`<div class="x-h"><div class="x-tb" role="group" aria-label="Что показать">${[['pap','Состав'],['reb','Ребаланс'],['fav','Избранное']].map(([v,l])=>`<button data-set="view" data-v="${v}" aria-pressed="${S.view==v}">${l}${v=='reb'&&n?`<i role="img" title="Портфели ушли от цели: ${n}" aria-label="Портфели ушли от цели: ${n}"></i>`:''}</button>`).join('')}</div>${sub?`<em>${sub}</em>`:''}</div>`;
 const x1=v=>v.toFixed(1).replace('.',',')+'%',xp=d=>pct(d,d&&Math.abs(d)<.1?2:1),xo=()=>pfs().map(plan).filter(x=>x.ops.length);
 function compX(el){
  const sc=el.querySelector('.x-c')?.scrollTop||0,was=el.dataset.v,sq=k=>`<i style="background:var(--${k})"></i>`,F=S.view=='fav'?xFav():S.view=='reb'?xReb(sq):xPap(sq);
  el.innerHTML=`<div class="xk">${F}</div>`;el.dataset.v=S.view;const c=el.querySelector('.x-c');if(!c)return;
  const cut=()=>c.classList.toggle('cut',c.scrollHeight-c.scrollTop-c.clientHeight>6);if(was==S.view)c.scrollTop=sc;c.onscroll=cut;cut()}
 function xPap(sq){
- const one=S.scope!='all'&&PF.find(p=>p.id==S.scope),go=`<button class="x-go s" data-say="${one?`На сайте откроется страница портфеля «${one.n}»`:'На сайте откроется список портфелей'}">${one?'Открыть портфель':'Открыть портфели'}</button>`;
- if(S.st=='load')return xh('Состав')+'<div class="sk" style="height:49px;margin:10px 0 12px;border-radius:13px;flex:none"></div>'+'<div class="sk" style="height:24px;margin:7px 0;flex:none"></div>'.repeat(15);
- if(S.st=='empty')return xh('Состав')+'<div class="msg"><b>Бумаг пока нет</b><p>Здесь будут доли акций и облигаций, а под ними сами бумаги.</p></div><button class="x-go" data-say="На сайте откроется создание портфеля">Добавить портфель</button>';
+ const one=S.scope!='all'&&PF.find(p=>p.id==S.scope);
+ if(S.st=='load')return xh()+'<div class="sk" style="height:42px;margin:14px 0;border-radius:12px;flex:none"></div>'+'<div class="sk" style="height:24px;margin:7px 0;flex:none"></div>'.repeat(15);
+ if(S.st=='empty')return xh()+'<div class="msg"><b>Бумаг пока нет</b><p>Здесь будут доли акций и облигаций, а под ними сами бумаги.</p></div><button class="x-go" data-say="На сайте откроется создание портфеля">Добавить портфель</button>';
  const c=calc(pfs()),kd=r=>r.f?'fut':r.b?'bnd':'stk',K=[['stk','Акции','в акции'],['bnd','Облигации','в облигации'],['fut','Фьючерсы','во фьючерсы']].map(k=>[...k,c.L.filter(r=>kd(r)==k[0])]).filter(k=>k[3].length);
  if(S.cls&&!K.some(k=>k[0]==S.cls))S.cls=null;
  const sm=L=>{const s=f=>L.reduce((a,r)=>a+f(r),0),v=s(r=>r.v),i=s(r=>r.inv),d=s(r=>r.day);return{v,i,day:d/(v-d)*100,all:(v/i-1)*100}},day=S.chg=='day',mv=v=>S.hide?'•••••':f0(v);
  const G=K.filter(k=>!S.cls||k[0]==S.cls),A=G.flatMap(k=>k[3]),T=sm(A),now=G.length==1&&S.cls?G[0]:null;
- const bt=(k,n,v)=>`<button data-set="chg" data-v="${k}" aria-pressed="${S.chg==k}" class="${v<0?'r':''}">${n}<span class="k">${xp(v)}</span></button>`;
- const goal=one&&one.goal!=null?c.stock+c.bond:0,all=K.reduce((s,k)=>s+k[3].reduce((a,r)=>a+r.v,0),0);
- return xh('Состав',`${A.length} ${plural(A.length,'бумага','бумаги','бумаг')}`,xo().length)
- +`<div class="x-s" role="group" aria-label="За какое время показать изменение">${bt('day','За день',T.day)}${bt('all','За всё время',T.all)}</div>
- <div class="x-y" role="group" aria-label="Какие бумаги показать"><button data-cls="" aria-pressed="${!S.cls}">Все</button>${K.map(k=>`<button data-cls="${k[0]}" aria-pressed="${S.cls==k[0]}">${k[1]}</button>`).join('')}</div>
- <div class="x-m" role="img" aria-label="${K.map(k=>k[1]+' '+x1(sm(k[3]).v/c.val*100)).join(', ')}">${K.map(k=>`<i data-cls="${k[0]}" title="${k[1]}: показать только их" class="${S.cls&&S.cls!=k[0]?'dimd':''}" style="flex:${sm(k[3]).v} 0 0;background:var(--${k[0]})"></i>`).join('')}${goal?`<u style="left:${goal*(1-one.goal/100)/all*100}%" title="Цель: ${one.goal}% облигаций"></u>`:''}</div>
+ const bt=(k,n)=>`<button data-set="chg" data-v="${k}" aria-pressed="${S.chg==k}">${n}</button>`;
+ const goal=one&&one.goal!=null?c.stock+c.bond:0,all=K.reduce((s,k)=>s+k[3].reduce((a,r)=>a+r.v,0),0)+c.cash,cash=!S.cls&&c.cash>0;
+ return xh(`${A.length} ${plural(A.length,'бумага','бумаги','бумаг')}`,xo().length)
+ +`<div class="x-s" role="group" aria-label="За какое время показать изменение">${bt('day','За день')}${bt('all','За всё время')}</div>
+ <div class="x-m" role="img" aria-label="${[...K.map(k=>k[1]+' '+x1(sm(k[3]).v/c.val*100)),'деньги '+x1(c.cash/c.val*100)].join(', ')}">${K.map(k=>`<i data-cls="${S.cls==k[0]?'':k[0]}" title="${S.cls==k[0]?'Показать все бумаги':k[1]+': показать только их'}" class="${S.cls&&S.cls!=k[0]?'dimd':''}" style="flex:${sm(k[3]).v} 0 0;background:var(--${k[0]})"></i>`).join('')}${c.cash>0?`<i class="no ${S.cls?'dimd':''}" title="Свободные деньги" style="flex:${c.cash} 0 0;background:var(--csh)"></i>`:''}${goal?`<u style="left:${goal*(1-one.goal/100)/all*100}%" title="Цель: ${one.goal}% облигаций"></u>`:''}</div>
+ <div class="x-y" role="group" aria-label="Показать только один класс">${K.map(k=>{const on=S.cls==k[0];return`<button data-cls="${on?'':k[0]}" data-k="${k[0]}" aria-pressed="${on}" title="${on?'Показать все бумаги':k[1]+': показать только их'}"><i style="--c:var(--${k[0]})"></i>${k[1]}${on?I(IC.x):''}</button>`}).join('')}${c.cash>0?'<span><i style="--c:var(--csh)"></i>Деньги</span>':''}</div>
  <div class="x-g x-cap"><span>Бумага</span><span>Стоимость, ₽</span><span>Доля</span><span>${day?'За день':'Всё время'}</span></div>
- <div class="x-c">${G.map(k=>{const t=sm(k[3]),d=day?t.day:t.all;return`<section class="x-z"><div class="x-g x-d"><span>${sq(k[0])}${k[1]}</span><span>${mv(t.v)}</span><span>${x1(t.v/c.val*100)}</span><span class="${cl(d)}">${xp(d)}</span></div><div class="x-l">${k[3].map(r=>{const d=day?(r.f?r.day/r.v*100:r.dp):(r.v/r.inv-1)*100;return`<button class="x-g ${TV==r.t?'on':''}" data-tk="${r.t}" title="${r.n}: открыть график"><span>${tkr(r.t)}${r.f?(r.q<0?'шорт':'лонг'):''}</span><span>${mv(r.v)}</span><span class="m">${x1(r.v/c.val*100)}</span><span class="${cl(d)}">${xp(d)}</span></button>`}).join('')}</div></section>`}).join('')}</div>
- <section class="x-z x-sum"><div><span>${now?`Вложено ${now[2]}`:'Вложено'}</span><b>${rub(T.i)}</b></div>${now?`<div><span>Прибыль</span><b class="${cl(T.v-T.i)}">${sg(T.v-T.i)}</b></div>`:`<div><span>Свободные деньги</span><b>${rub(c.cash)}</b></div>`}</section>${go}`;
+ <div class="x-c">${G.map(k=>{const t=sm(k[3]),d=day?t.day:t.all;return`<section class="x-z"><div class="x-g x-d"><span>${k[1]}</span><span>${mv(t.v)}</span><span>${x1(t.v/c.val*100)}</span><span class="${cl(d)}">${xp(d)}</span></div><div class="x-l">${k[3].map(r=>{const d=day?(r.f?r.day/r.v*100:r.dp):(r.v/r.inv-1)*100;return`<button class="x-g ${TV==r.t?'on':''}" data-tk="${r.t}" title="${r.n}: открыть график"><span>${tkr(r.t)}${r.f?(r.q<0?'шорт':'лонг'):''}</span><span>${mv(r.v)}</span><span class="m">${x1(r.v/c.val*100)}</span><span class="${cl(d)}">${xp(d)}</span></button>`}).join('')}</div></section>`}).join('')}${cash?`<section class="x-z"><div class="x-g x-d"><span>Свободные деньги</span><span>${mv(c.cash)}</span><span>${x1(c.cash/c.val*100)}</span></div></section>`:''}</div>
+ ${now?`<div class="x-ft"><span>Вложено ${now[2]}<b>${rub(T.i)}</b></span><span>Прибыль<b class="${cl(T.v-T.i)}">${sg(T.v-T.i)}</b></span></div>`:''}`;
 }
 function xReb(sq){
- if(S.st!='ok'&&S.st!='off')return xPap(sq).replace('<h2>Состав','<h2>Ребаланс');
+ if(S.st!='ok'&&S.st!='off')return xPap(sq);
  const c=calc(pfs()),P=pfs().map(plan),off=P.filter(x=>x.ops.length),none=P.every(x=>x.none),ob=off.flatMap(x=>x.ops),sum=ob.reduce((s,o)=>s+o.s,0),buy=ob.reduce((s,o)=>s+(o.q>0?o.s:0),0);
  const b0=c.bond/c.paper*100,b1=(c.bond+ob.filter(o=>isB(o.t)).reduce((s,o)=>s+o.s,0))/(c.paper+sum)*100,add=S.how=='add';
- return xh('Ребаланс',off.length?`${off.length} ${plural(off.length,'портфель','портфеля','портфелей')}`:'',off.length)
+ return xh('',off.length)
  +(off.length?`<div class="x-s" role="group" aria-label="Как вернуть доли к цели">${[['add','Докупить'],['swap','Обменять']].map(([k,n])=>`<button data-set="how" data-v="${k}" aria-pressed="${S.how==k}">${n}</button>`).join('')}</div>`:'')
  +`<div class="x-c ${off.length?'':'x-top'}">${P.map(x=>`<section class="x-z"><div class="x-d x-2"><span><i class="o" style="background:${css(x.p.c)}"></i>${x.p.n}</span><span>${x.none?'цель не задана':x.ops.length?'ушёл от цели':'в балансе'}</span></div>
  ${x.none?`<div class="x-b x-no"><span>Облигации <b class="num">${Math.round(x.b)}%</b></span>${none?'':`<button data-say="На сайте откроется выбор цели портфеля «${x.p.n}»">Задать цель</button>`}</div>`
  :`<div class="x-b"><p><span>Облигации <b class="num">${Math.round(x.b)}%</b></span><span>цель <b class="num">${x.p.goal}%</b></span></p><div class="x-sl" role="img" aria-label="Сейчас облигаций ${Math.round(x.b)}%, цель ${x.p.goal}%"><i style="width:${x.b}%"></i><u style="left:${x.p.goal}%" title="Цель: ${x.p.goal}%"></u></div></div>`}
- ${x.ops.length?`<div class="x-l x-op">${x.ops.map(o=>`<button class="x-g x-3" data-tk="${o.t}" data-q="${o.q}" title="${info(o.t)[0]}: открыть заявку"><span>${tkr(o.t)}<span class="${cl(o.q)}">${o.q<0?'продать':'купить'}</span></span><span class="m">${f0(Math.abs(o.q))} шт</span><span>${rub(Math.abs(o.s))}</span></button>`).join('')}</div>`:''}</section>`).join('')}</div>
+ ${x.ops.length?`<div class="x-l">${x.ops.map(o=>`<button class="x-g x-3" data-tk="${o.t}" data-q="${o.q}" title="${info(o.t)[0]}: открыть заявку"><span>${tkr(o.t)}<span class="${cl(o.q)}">${o.q<0?'продать':'купить'}</span></span><span class="m">${f0(Math.abs(o.q))} шт</span><span>${rub(Math.abs(o.s))}</span></button>`).join('')}</div>`:''}</section>`).join('')}</div>
  ${off.length?`<section class="x-z"><div class="x-g x-3 x-d"><span>${S.scope=='all'?'Доли во всех портфелях':'Доли в портфеле'}</span><span>сейчас</span><span>станет</span></div><div class="x-l">${[['stk','Акции',100-b0,100-b1],['bnd','Облигации',b0,b1]].map(([k,n,a,b])=>`<div class="x-g x-3"><span><i class="q" style="background:var(--${k})"></i>${n}</span><span class="m">${x1(a)}</span><span>${x1(b)}</span></div>`).join('')}</div></section><button class="x-go" data-say="На сайте откроется мастер ребаланса с этим планом"><span>${add?'Докупить на':'Обменять на'} <span class="num">${rub(buy)}</span></span></button>`:none?'<button class="x-go" data-say="На сайте откроется выбор цели">Задать цель</button>':''}`;
 }
 function xFav(){
@@ -1036,10 +1041,10 @@ function xFav(){
  if(S.fav&&!cnt(S.fav))S.fav='';
  // сверху те, у кого ближе всего до заявки
  const L=FAV.filter(f=>!S.fav||f[1]==S.fav).sort((a,b)=>nr(a[0])-nr(b[0])),P=v=>v.toLocaleString('ru-RU',{minimumFractionDigits:v<1000?2:0,maximumFractionDigits:v<1000?2:0}),lvl=(o,n)=>o?`<span>${P(o.p)}<small class="${A(o)<3?'nr':''}" title="Столько осталось до ${n}">${pct(D(o))}</small></span>`:'<span class="no" title="Не стоит">нет</span>';
- return xh('Избранное',`${L.length} ${plural(L.length,'бумага','бумаги','бумаг')}`,S.st=='empty'?0:xo().length)
+ return xh(`${L.length} ${plural(L.length,'бумага','бумаги','бумаг')}`,S.st=='empty'?0:xo().length)
  +`<div class="x-y x-yf" role="group" aria-label="Метка">${[['','Все'],...Object.entries(MK).map(([k,m])=>[k,m[0]])].filter(([k])=>!k||cnt(k)).map(([k,n])=>`<button data-set="fav" data-v="${k}" aria-pressed="${S.fav==k}">${k?`<i style="--c:${MK[k][1]}"></i>`:''}${n}</button>`).join('')}</div>
- <div class="x-c"><section class="x-z"><div class="x-g x-4 x-d"><span>Бумага</span><span>Цена</span><span>Стоп</span><span>Тейк</span></div><div class="x-l x-fv">${L.map(([t])=>{const u=info(t),O=of(t),g=k=>O.find(o=>o.k==k),b=g('lim');
-  return`<button class="x-g x-4 ${TV==t?'on':''}" data-tk="${t}" title="${u[0]}: открыть график"><span>${tkr(t)}</span><span>${P(u[1])}<small class="${cl(u[2])}">${pct(u[2])}</small></span>${b?`<span class="bu">${b.s=='buy'?'купить':'продать'} по <span class="num">${P(b.p)}</span><small class="${A(b)<3?'nr':''}">осталось <span class="num">${x1(A(b))}</span></small></span>`:O.length?lvl(g('sl'),'стопа')+lvl(g('tp'),'тейка'):'<span class="bu no">заявок нет</span>'}</button>`}).join('')}</div></section>${L.some(([t])=>of(t).some(o=>o.k!='lim'))?'<p class="x-n">Под ценой стопа и тейка показано, сколько до неё осталось</p>':''}</div><button class="x-go s" data-say="На сайте откроется поиск бумаги">Добавить бумагу</button>`;
+ <div class="x-g x-4 x-cap"><span>Бумага</span><span>Цена</span><span>Стоп</span><span>Тейк</span></div><div class="x-c"><section class="x-z"><div class="x-l x-fv">${L.map(([t])=>{const u=info(t),O=of(t),g=k=>O.find(o=>o.k==k),b=g('lim');
+  return`<button class="x-g x-4 ${TV==t?'on':''}" data-tk="${t}" title="${u[0]}: открыть график"><span>${tkr(t)}</span><span>${P(u[1])}<small class="${cl(u[2])}">${pct(u[2])}</small></span>${b?`<span class="bu">${b.s=='buy'?'купить':'продать'} по <span class="num">${P(b.p)}</span><small class="${A(b)<3?'nr':''}">осталось <span class="num">${x1(A(b))}</span></small></span>`:O.length?lvl(g('sl'),'стопа')+lvl(g('tp'),'тейка'):'<span class="bu no">заявок нет</span>'}</button>`}).join('')}</div></section>${L.some(([t])=>of(t).some(o=>o.k!='lim'))?'<p class="x-n">Под ценой стопа и тейка показано, сколько до неё осталось</p>':''}</div><button class="x-go" data-say="На сайте откроется поиск бумаги">Добавить бумагу</button>`;
 }
 /* ---------- нижняя карточка полной версии: слева новости, справа выплаты; на экране только главное ---------- */
 const MF=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -1047,7 +1052,7 @@ const MF=['Январь','Февраль','Март','Апрель','Май','И
 let EVA='',EVM=null,EVN=false;
 function lowEv(){
  const el=$('pay'),box=(a,b)=>{el.innerHTML=`<div class="xk x-two"><section aria-label="Новости">${a}</section><section aria-label="Выплаты">${b}</section></div>`};el.setAttribute('aria-label','Новости и выплаты');
- const h=(t,sub='',x='')=>`<div class="x-h"><h2>${t}${sub?`<em>${sub}</em>`:''}</h2>${x}</div>`,no=t=>`<p class="x-n">${t}</p>`,sk=(q,n)=>`<div class="sk" style="height:${q}px;margin-top:14px;border-radius:8px;flex:none"></div>`.repeat(n);
+ const h=(t,sub='',x='')=>`<div class="x-h"><h2>${t}</h2>${sub?`<em>${sub}</em>`:''}${x}</div>`,no=t=>`<p class="x-n">${t}</p>`,sk=(q,n)=>`<div class="sk" style="height:${q}px;margin-top:14px;border-radius:8px;flex:none"></div>`.repeat(n);
  if(S.st=='load')return box(h('Новости')+sk(56,3),h('Выплаты')+sk(96,1)+sk(24,4));
  if(S.st=='empty')return box(h('Новости')+no('Здесь появятся новости ваших бумаг'),h('Выплаты')+no('Здесь появятся купоны и дивиденды с датами'));
  // открыта бумага, и по ней есть события: показываем их, остальные в одном нажатии
@@ -1055,7 +1060,7 @@ function lowEv(){
  const P=aP.filter(p=>ok(p.t)),nt=own.filter(t=>NEWS[t]&&ok(t)),nn=nt.reduce((s,t)=>s+unr(t).length,0);
  const E=nt.flatMap(t=>NEWS[t].map((x,i)=>({t,x,i}))).sort((a,b)=>a.x[2]-b.x[2]||ago(a.x[1])-ago(b.x[1])),K=3,cut=E.length-K;
  const news=E.length?`<div class="x-ns ${EVN?'open':''}">${E.slice(0,EVN?99:K).map(({t,x,i})=>`<button class="x-nw ${x[3]?'un':''}" data-nr="${t}" data-i="${i}" title="${x[0]}. Открыть на Smart-Lab"><p>${x[0]}</p><small><b>${t}</b>${x[1]}</small></button>`).join('')}</div>${cut>0?`<button class="x-mr" data-en>${EVN?'Свернуть':`Ещё ${cut} ${plural(cut,'новость','новости','новостей')}`}</button>`:''}`:no(one?'По этой бумаге новостей нет':'По этим бумагам свежих новостей нет');
- const pick=has?`<div class="x-t x-tt" role="group" aria-label="Чьи события показать"><button data-ea="" aria-pressed="${!!one}">${TV}</button><button data-ea="${TV}" aria-pressed="${!one}">Все</button></div>`:'',tick=nn?`<button class="x-f" data-nw="all" title="Отметить прочитанными" aria-label="Отметить новости прочитанными">${I(IC.tick)}</button>`:'';
+ const pick=has?`<div class="x-t" role="group" aria-label="Чьи события показать"><button data-ea="" aria-pressed="${!!one}">${TV}</button><button data-ea="${TV}" aria-pressed="${!one}">Все</button></div>`:'',tick=nn?`<button class="x-f" data-nw="all" title="Отметить прочитанными" aria-label="Отметить новости прочитанными">${I(IC.tick)}</button>`:'';
  // выплаты: всегда выбран один месяц, сначала ближайший; его сумма и бумаги под графиком
  const key=x=>dt(x).getUTCFullYear()*12+dt(x).getUTCMonth(),k0=key(NOW)+(aP.some(p=>key(p.d)==key(NOW))?0:1),sm=L=>L.reduce((s,p)=>s+p.s,0),B=Array.from({length:12},(_,i)=>P.filter(p=>key(p.d)==k0+i)),mx=Math.max(...B.map(sm),1);
  const near=B.findIndex(b=>b.length),m=EVM!=null&&B[EVM-k0]?.length?EVM-k0:near;
@@ -1280,7 +1285,7 @@ document.addEventListener('click',e=>{
  if('ea' in d){EVA=d.ea;lowEv();document.querySelector(`[data-ea="${d.ea}"]`)?.focus({preventScroll:true});return}
  if(d.nw){nwAct(d);return}
  if(d.nr){NEWS[d.nr][d.i][3]=0;news();toast('На сайте новость откроется на Smart-Lab');return}
- if(d.cls!=null){S.view='pap';S.cls=d.cls||null;S.full=false;comp();document.querySelector(`[data-cls="${d.cls}"]`).focus({preventScroll:true});return}
+ if(d.cls!=null){const was=S.cls;S.view='pap';S.cls=d.cls||null;S.full=false;comp();document.querySelector(deskQ.matches?`.x-y [data-k="${d.cls||was}"]`:`[data-cls="${d.cls}"]`)?.focus({preventScroll:true});return}
  if(d.set){S[d.set]=d.v;const k=d.set;if(k=='scope'||k=='view'||k=='fav'){S.cls=null;S.full=false}if(k=='st'){if(TV)closeTv();if(d.v=='empty')S.mode='map'}
   k=='scope'||k=='st'?all():k=='mode'?(tabs(),stage()):k=='per'||k=='map'?stage():/^(chg|view|how|fav|un)$/.test(k)?comp():k=='pay'?pay():news();
   const f=document.querySelector(`[data-set=${k}][data-v="${d.v}"]`);(k=='chg'&&!deskQ.matches?document.querySelector('.tg'):f)?.focus({preventScroll:true});save()}
