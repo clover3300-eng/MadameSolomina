@@ -810,7 +810,7 @@ html.inner{touch-action:pan-x pan-y}html.inner main{min-height:0}html.inner #kc{
 /* ==================== ДВЕ КАРТОЧКИ ==================== */
 @media(min-width:1240px){
  .dock,.sbx-head,.sbx-list.pf,#sbxPromo,.px #say{display:none!important}
- .mkt{position:static;margin-top:0}#appShell{top:0;height:calc(100dvh/.9)}main{padding-bottom:20px}
+ .mkt{position:static;margin-top:0}#appShell{top:0;height:calc(100dvh/.9)}.inner #appShell{height:calc(864px/.9)}main{padding-bottom:20px}
  .proto{margin-top:44px}.p-o.on[data-x]:not(:hover){background:none!important}.top{padding-block:0}.p-e{display:flex;align-items:center;gap:8px;margin-left:auto}.p-e .fresh{margin:0 10px 0 0}.p-e button{height:38px;border-radius:11px;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}.p-e .cst-lock{width:38px;justify-content:center;color:var(--mut)}.p-e .cst-lock:hover{background:var(--hov);color:var(--ink)}.p-e svg{width:17px;height:17px}.p-e .go{margin:0;padding:0 16px;background:var(--go);color:var(--goi)}
  .grid.px{display:grid;grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:none;gap:20px;height:var(--A);--h:color-mix(in srgb,var(--ink) 8%,transparent);--n:var(--u);font-variant-numeric:tabular-nums}
  .px .card{grid-column:auto;grid-row:auto;height:var(--A);min-height:0}.px .num{word-spacing:0}.px .stage{display:flex;flex-direction:column}.px .view{flex:1;height:auto;min-height:0;padding:0 28px 20px}.px .plot text{font-family:var(--u)}.px .pay{display:none}
@@ -1442,9 +1442,9 @@ function tvAct(a){
 /* ==================== ДВЕ КАРТОЧКИ ====================
    Слева одна большая: Капитал, Доходность, Карта рынка, Выплаты. Справа ваши бумаги.
    Нажали на бумагу: слева открылась её карточка с графиком. Заявка появляется только по кнопке «Купить» или «Продать». */
-const o_={stage,top,tabs};let CM=null,MODE='';
+const o_={stage,top,tabs};let CM=null;
 const un=t=>isF(t)?'контр.':'шт',KD=t=>isF(t)?'fut':isB(t)?'bnd':'stk',GN={stk:'Акции',bnd:'Облигации',fut:'Фьючерсы'};
-arrange=()=>{const g=document.querySelector('.grid');g.className='grid px'+(S.wide&&TV?' wide':'');g.style.setProperty('--A',Math.max(560,Math.floor(innerHeight-g.getBoundingClientRect().top-scrollY-24))+'px');$('comp').hidden=false};
+arrange=()=>{const g=document.querySelector('.grid');g.className='grid px'+(S.wide&&TV?' wide':'');g.style.setProperty('--A',Math.max(560,Math.floor((document.documentElement.classList.contains('inner')?864:innerHeight)-g.getBoundingClientRect().top-scrollY-24))+'px');$('comp').hidden=false};
 document.querySelector('main').append($('mkt'));
 top=()=>{o_.top();const f=$('top').querySelector('.fresh'),d=document.createElement('div');d.className='p-e';f.replaceWith(d);d.append(f);d.insertAdjacentHTML('beforeend',`<button class="cst-lock" aria-pressed="${!!S.hide}" title="${S.hide?'Показать суммы':'Скрыть суммы'}" aria-label="Скрыть суммы">${I('<path d="M2.500 12s3.500-6.500 9.500-6.500S21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/>'+(S.hide?'<path d="m4 4 16 16"/>':''))}</button><button class="go" data-say="На сайте откроется полный терминал">Терминал</button>`)};
 const yearM=()=>{const M=Array(12).fill(0);pays().forEach(p=>{const m=mkey(p.d)-2027*12;if(m>=0&&m<12)M[m]+=p.s});return M};
