@@ -48,6 +48,7 @@
         mkt:       '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
         plan:      '<rect width="16" height="20" x="4" y="2" rx="2" class="f"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
         academy:   '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" class="f"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+        book:      '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
         admin:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" class="f"/>',
         ports:     '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2" class="f"/>',
         close:     '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
@@ -441,15 +442,12 @@
         var p = prefs(), done = p.done || [], n = LESSONS.filter(function (l) { return done.indexOf(l[0]) >= 0; }).length;
         if (p.acad === 'off' || n === LESSONS.length) return '';
         var next = LESSONS.filter(function (l) { return done.indexOf(l[0]) < 0; })[0];
-        var sub = n ? 'Пройден' + (n > 1 ? 'о ' + n + ' разбора' : ' 1 разбор') + ' из 3' : 'Три разбора с примерами';
-        var link = n ? 'Дальше: «' + next[1] + '»' : 'Начать обучение';
-        var art = n
-            ? '<span class="sbx-steps" aria-hidden="true">' + LESSONS.map(function (l) { return '<i' + (done.indexOf(l[0]) >= 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</span>'
-            : '<span class="sbx-bar" aria-hidden="true"><i>акции</i><i>облигации</i><u></u></span><span class="sbx-plan" aria-hidden="true">план</span>';
-        return '<button type="button" class="sbx-card" data-n="card" data-act="lesson" data-key="' + next[0] + '" aria-label="Академия ребалансировки: ' + esc(sub.charAt(0).toLowerCase() + sub.slice(1) + '. ' + link) + '">' +
-            '<span class="sbx-cap-ic" aria-hidden="true">' + ic('academy', 19) + '</span>' +
+        var sub = n ? 'Пройден' + (n > 1 ? 'о ' + n + ' разбора' : ' 1 разбор') + ' из 3' : 'Научитесь управлять портфелем на примерах';
+        var link = n ? 'Продолжить обучение' : 'Начать обучение';
+        return '<button type="button" class="sbx-card" data-n="card" data-act="lesson" data-key="' + next[0] + '" aria-label="Академия ребалансировки: ' + esc(sub.charAt(0).toLowerCase() + sub.slice(1) + '. ' + link + ': «' + next[1] + '»') + '">' +
+            '<span class="sbx-cap-ic" aria-hidden="true">' + ic('book', 32, 1.9) + '</span>' +
             '<span class="sbx-card-b"><span class="sbx-card-t">Академия ребалансировки</span><span class="sbx-card-t low">Обучение в Академии</span>' +
-            '<span class="sbx-card-s">' + sub + '</span>' + art + '<span class="sbx-go">' + link + ic('arrow', 15, 2.2) + '</span></span></button>' +
+            '<span class="sbx-card-s">' + sub + '</span><span class="sbx-go">' + link + ic('arrow', 21, 2) + '</span></span></button>' +
             '<button type="button" class="sbx-x sbx-g" data-act="acad-off" aria-label="Убрать карточку Академии">' + ic('x', 15, 2) + '</button>';
     }
     window.sbAcademyDone = function (lesson) {
