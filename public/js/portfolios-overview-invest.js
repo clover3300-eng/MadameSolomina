@@ -27,7 +27,7 @@
         if (G.t) X.closeTv();
         D = { id: p.id, sum: Math.floor(+p.cash || 0), pk: null, auto: false, tab: 'stk', op: null, Q: null };
         // фокус после того, как список справа перерисуется
-        setTimeout(function () { var i = X.N.comp && X.N.comp.querySelector('.iv-s input'); if (i) { i.focus({ preventScroll: true }); i.select(); } }, 0);
+        setTimeout(function () { var i = X.N.comp && X.N.comp.querySelector('.iv-s input'); if (i && !X.hid()) { i.focus({ preventScroll: true }); i.select(); } }, 0);
     }
     function close() { D = null; }
 
@@ -74,7 +74,7 @@
                     : '<div class="p-k ok"><span>' + nm + '</span><span>выплат хватает</span></div>';
             }).join('');
         } else {
-            var bn = D.tab === 'bnd', sum = function (b) { return R.X.reduce(function (z, x) { return z + (x.b === b ? x.s : 0); }, 0); };
+            var bn = D.tab === 'bnd', sum = function (b) { return R.X.reduce(function (z, x) { return z + (!!x.b === b ? x.s : 0); }, 0); };
             H = '<div class="iv-r">' + (g === 'cls' ? ln('Облигации, цель ' + V.goalOf(p) + '%', pc1(c.val ? c.bond / c.val * 100 : 0), pc1(a.val ? a.bond / a.val * 100 : 0)) : '') + ln((a.bond ? 'Прибыль ' : 'Дивиденды ') + P.n, m(rub(income(c) * P.m)), m(rub(income(a) * P.m))) + '</div>' +
                 '<div class="iv-t" role="tablist">' + [['stk', 'Акции', false], ['bnd', 'ОФЗ', true]].map(function (z) { var v = sum(z[2]); return '<button type="button" role="tab" data-p="ivk" data-v="' + z[0] + '" aria-selected="' + (D.tab === z[0]) + '">' + z[1] + '<small>' + (v ? m(rub(v)) : 'не берём') + '</small></button>'; }).join('') + '</div>';
             if (bn) { var T0 = Z.map(function (z) { return z.t; }), S0 = cut(R, 'b', T0, 7); L = '<div class="iv-l"><span>Самые доходные сверху</span>' + back + '<span>Годовых</span></div>' + S0.map(function (t) { return row(R, c, t, till(t), pc1(R.by[t].y)); }).join('') + '<div class="iv-l">' + more('b', T0, S0) + '</div>'; }

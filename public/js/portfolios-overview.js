@@ -894,8 +894,10 @@
             var f = Math.min.apply(0, [d.realFrom].concat(V)), t = Math.max.apply(0, [d.realTo].concat(V));
             return { from: f, to: t, range: t - f, realFrom: f, realTo: t, realRange: t - f, displayFrom: f, displayTo: t, displayRange: t - f };
         } });
+        // дату у самого края, которая не влезет целиком, не пишем
+        ch.overrideXAxis({ createTicks: function (o) { var w = o.bounding.width; return wide() ? o.defaultTicks.filter(function (t) { return t.coord > 24 && t.coord < w - 24; }) : o.defaultTicks; } });
         ch.setThousandsSeparator({ sign: NB, format: axis });
-        ch.setFormatter({ formatBigNumber: function (v) { var n = +v; return Math.abs(n) >= 1e6 ? String(+(n / 1e6).toFixed(1)).replace('.', ',') + NB + 'млн' : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + NB + 'тыс' : String(v); }, formatDate: function (o) {
+        ch.setFormatter({ formatDate: function (o) {
             var d = new Date(o.timestamp + 3 * 36e5), hr = S.tf === '1h' ? PF.pad2(d.getUTCHours()) + ':00' : '';
             if (o.type === 'xAxis') return hr ? d.getUTCDate() + ' ' + MS[d.getUTCMonth()] + ' ' + hr : S.tf === '1M' ? MN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : d.getUTCDate() + ' ' + MS[d.getUTCMonth()];
             return d.getUTCDate() + ' ' + MS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + (hr ? ', ' + hr : '');
@@ -1008,7 +1010,7 @@
         var have = G.chart.getIndicators() || [];
         var w = wide(), want = S.inds.map(function (n) { return n === 'VOL' && w ? 'ovxVOL' : n; }).concat(w ? ['ovxSKIN'] : []);
         // окно растянули или сузили: у полной страницы свой вид графика
-        if (G.fine !== w) { if (G.fine != null) G.chart.setStyles(skin()); G.fine = w; G.lines = ''; }
+        if (G.fine !== w) { if (G.fine != null) G.chart.setStyles(skin()); G.fine = w; G.lines = ''; if (w) G.chart.setFormatter({ formatBigNumber: function (v) { var n = +v; return Math.abs(n) >= 1e6 ? String(+(n / 1e6).toFixed(1)).replace('.', ',') + NB + 'млн' : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + NB + 'тыс' : String(v); } }); }
         have.forEach(function (i) { if (want.indexOf(i.name) < 0) G.chart.removeIndicator({ paneId: i.paneId, name: i.name }); });
         want.forEach(function (n) {
             if (have.some(function (i) { return i.name === n; })) return;
@@ -1241,7 +1243,7 @@
     // ================= СОБЫТИЯ =================
     function act(a, v) {
         var ps = scoped();
-        if (a === 'fill' || a === 'goal') { if (a === 'goal' || ps.length) { var p = ps.filter(function (x) { return v ? x.id === v : x.targetBond == null; })[0] || ps[0]; if (PF.pfxWide()) window.pfxPortSettings(p.id); else window.pfToggleMenu(p.id); } }
+        if (a === 'fill' || a === 'goal') { if (a === 'goal' || ps.length) { var p = ps.filter(function (x) { return v ? x.id === v : x.targetBond == null; })[0] || ps[0]; if (p && PF.ovxBigOn && PF.ovxBigOn()) PF.ove.open(p.id); else if (PF.pfxWide()) window.pfxPortSettings(p.id); else window.pfToggleMenu(p.id); } }
         else if (a === 'open') window.pfxOpenPf(v);
         else if (a === 'rebal') { window.rbwPickPf(v); window.pfxGoTab('rebal'); }
         else if (a === 'find') window.pfGoTerminal();
@@ -1318,6 +1320,7 @@
         if (!on('stage') || !N.stage.offsetWidth) return;
         if (e.key === 'Escape' && G.t && !e.defaultPrevented && !document.querySelector('.pfc-ov,.pfsd-panel.open,[role="dialog"][aria-modal="true"]:not([hidden])')) {
             if (G.menu) { G.menu = ''; tvHead(); } else if (G.T) { if (!G.T.busy) { G.T = null; ticket(); } } else if (!(wide() && W.esc())) closeTv();
+            e.preventDefault(); // одно нажатие закрывает что-то одно
             return;
         }
         if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f && inOv(e.target)) { e.preventDefault(); if (G.T.step) send(); else ask(); return; }
@@ -1349,6 +1352,9 @@
     // граница полной страницы: по обе стороны разная разметка, вкладку собираем заново
     window.matchMedia('(min-width:1240px)').addEventListener('change', function () {
         cls = ''; full = false;
+        // иначе перерисовка подождёт, пока в поле печатают, и разметка останется от другой ширины
+        if (PF.ovxTyping()) document.activeElement.blur();
+        if (window.sbPop.key) window.sbPop.close();
         if (N.stage && N.stage.isConnected || N.wide && N.wide.isConnected) { if (G.t) closeTv(true); PF.renderNoAnim(); }
     });
     // Портфель выбирают в колонке слева. Вернёт false, если «Обзор» у человека собран по-своему

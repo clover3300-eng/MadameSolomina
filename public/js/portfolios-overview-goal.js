@@ -192,7 +192,7 @@
     // строка под составом: держится ли портфель стратегии. x — его план
     function line(p, x) {
         var k = V.stOf(p), n = k ? x.ops.filter(function (o) { return !o.sw; }).length : 0;
-        return '<button type="button" class="stl ' + (k ? '' : 'no') + '" data-p="view" data-v="reb" title="' + (k ? 'Посмотреть, как портфель держится стратегии' : 'Выбрать стратегию или свою цель') + '">' + I(k ? LINK : FREE) + '<span>' + (k ? 'По стратегии «' + V.STR[k][0] + '»' : 'По-своему, без стратегии') + '</span>' +
+        return '<button type="button" class="stl ' + (k ? '' : 'no') + '" data-p="view" data-v="reb" title="' + (k ? 'Посмотреть, как портфель держится стратегии' : 'Выбрать стратегию или свою цель') + '">' + I(k ? LINK : FREE) + '<span>' + (k ? '<em>По стратегии </em>«' + V.STR[k][0] + '»' : 'По-своему, без стратегии') + '</span>' +
             (k ? '<small class="' + (n ? 'w' : '') + '">' + (x.wait ? 'считаем' : n ? 'есть отклонения' : 'всё по плану') + '</small>' : '') + I(NEXT) + '</button>';
     }
 
@@ -241,10 +241,11 @@
         var d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key], w;
         if (!d || !e.target.classList || !e.target.classList.contains('hd')) return;
         e.preventDefault();
-        w = e.target.closest('.p-rw').parentNode;
+        w = e.target.closest('.mk2') || X.N.comp;
         var p = cur();
         change(p, V.pickGoal(p, (V.goalOf(p) || 0) + d));
-        w = w.querySelector('.hd'); if (w) w.focus();
+        // панель могла собраться заново: ручку ищем уже в новой
+        w = (w.isConnected && w.classList.contains('mk2') ? w : document.querySelector('.ovx .mk2') || X.N.comp).querySelector('.hd'); if (w) w.focus();
     });
 
     PF.ovg = { edit: null, redraw: function () {}, over: over, drop: drop, dirty: function () { return !!draft; }, dragging: function () { return !!drag; }, act: act, run: run,

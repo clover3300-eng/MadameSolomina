@@ -229,7 +229,9 @@
             var pd = add(bn, 'pd'), by = add(bn, 'y'), sy = add(st, 'y'), cap = add(L, 'cap'), R = cap > 0 ? add(L, 'gain') / cap * 100 : null, pend = L.some(function (r) { return ownOf(d, r.t).pend; });
             var ys = 0, yv = 0;
             bn.forEach(function (r) { var y = C.ytm(r.t, r.v / r.q); if (y != null) { ys += y * r.v; yv += r.v; } });
-            var go = 'data-p="pay"', K = Object.keys(d.ops).filter(function (k) { return L.some(function (r) { return same(r.t, k); }); });
+            var go = 'data-p="pay"', K = [], q = X.cls();
+            // считаем и те, которых ещё нет: столько же строк в плане и в «Важном»
+            d.X.forEach(function (x) { x.ops.forEach(function (o) { var k = fid(o.t); if (K.indexOf(k) < 0 && (!q || (X.isBond(o.t) ? 'bnd' : 'stk') === q)) K.push(k); }); });
             var sw = d.sw.filter(function (o) { return L.some(function (r) { return same(r.t, o.t); }); }), sd = sw.reduce(function (s, o) { return s + o.sw.d; }, 0), all = K.length && sw.length === K.length;
             if (bn.length) h = pcard('Прибыль', pd || !pend ? m(rub((pd + sy / 365) * P.m)) : '…', sy ? 'дивиденды ' + m(rub(sy / 365 * P.m)) : 'купоны ' + m(rub(by / 12)) + '/мес.', go);
             else h = sy ? pcard('Дивиденды', m(rub(sy / 365 * P.m)), m(rub(sy)) + ' за год', go) : bare('Дивиденды', pend ? '…' : 'нет', 'за последний год не платили');
@@ -657,7 +659,7 @@
         // про что открыты подробности: при переходе к другой бумаге остаётся «что это», выплаты и новости
         open: function (t) { D = null; if (NF && !same(NF, t)) NF = t; if (G.fut && INFO) INFO = '1'; X.tvHead(); size(); top(); blocks(); strip(); comp(); },
         close: function () { D = null; INFO = ''; if (NF) { NF = ''; S.view = 'pap'; } size(); top(); blocks(); strip(); comp(); },
-        esc: function () { if (PF.ovi.on()) { PF.ovi.close(); comp(); return true; } if (INFO) { INFO = ''; blocks(); comp(); return true; } return false; },
+        esc: function () { if (INFO && !PF.ovi.on()) { INFO = ''; blocks(); comp(); return true; } return false; },
         setS: function (k) { D = null; if (k === 'view') { INFO = ''; PF.ovi.close(); if (S.view !== 'reb') O.drop(); comp(); X.watch(); } else redo(); }
     });
     O.redraw = function () { D = null; tabs(); blocks(); comp(); };

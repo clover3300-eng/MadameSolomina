@@ -486,6 +486,8 @@ body.dark-mode .ovx.dock { background: rgba(26, 36, 52, .93); border-color: rgba
   /* на сайте у всех полей моноширинный шрифт с !important */
   .ovx.px :is(.iv-s, .m-q, .m-r, .m-l) input { font-family: var(--u) !important; }
   .ovx.px .m-n input { font-family: var(--t) !important; }
+  /* суммы скрыты: поле показывает число, только когда с ним работают */
+  body.sums-hidden .ovx.px :is(.iv-s input, .m-l input):not(:hover, :focus, :placeholder-shown) { filter: blur(7px); }
   /* общие мелочи: точка портфеля, номер эшелона, плашка с пояснением */
   .ovx .rm { display: inline-block; min-width: 22px; margin-right: 6px; color: var(--c1); font: 400 16px/20px var(--t); letter-spacing: .02em; }
   .ovx .ec { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-left: -8px; padding: 0 5px 0 9px; border-radius: 8px; background: var(--off); color: var(--ink); font: 400 14px/20px var(--t); }
@@ -608,6 +610,7 @@ body.dark-mode .ovx.dock { background: rgba(26, 36, 52, .93); border-color: rgba
   .ovx .stl { display: flex; align-items: center; gap: 9px; width: 100%; height: 36px; margin-top: 10px; padding: 0 10px 0 12px; border-radius: 11px; background: color-mix(in srgb, var(--c1) 8%, transparent); font-size: 13px; }
   .ovx .stl:hover { background: color-mix(in srgb, var(--c1) 14%, transparent); }
   .ovx .stl span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .ovx .stl em { font-style: normal; }
   .ovx .stl svg.i { width: 15px; height: 15px; color: var(--c1); }
   .ovx .stl svg.i:last-child { width: 14px; height: 14px; color: var(--mut); }
   .ovx .stl small { flex: none; font-size: 12.5px; color: var(--mut); }
@@ -990,6 +993,7 @@ body.dark-mode .ovx.dock { background: rgba(26, 36, 52, .93); border-color: rgba
   .ovx.px .bar .seg button { padding: 0 8px; }
   .ovx.comp > .p-h button { font-size: 14px; padding: 0 3px; }
   .ovx.px .p-al { padding-inline: 18px; }
+  .ovx .stl em { display: none; }
   .ovx .p-rs { font-size: 12.5px; gap: 8px; }
   .ovx .gl.t :is(em, b) { width: 40px; min-width: 36px; }
   .ovx.px .gs button { width: 32px; }
@@ -1026,9 +1030,20 @@ body.dark-mode .ovx.dock { background: rgba(26, 36, 52, .93); border-color: rgba
   .ovx .s-b { padding-inline: 11px 12px; }
 }
 
+/* невысокий экран: в настройке портфеля всё справа помещается без прокрутки */
+@media (min-width: 1240px) and (max-height: 800px) {
+  .ovx .m-g { margin-block: 4px 6px; }
+  .ovx .m-l label { height: 44px; }
+  .ovx .m-t { margin-top: 4px; }
+  .ovx .m-t div { height: 27px; }
+  .ovx .m-z { margin-bottom: 8px; padding-top: 8px; gap: 2px; }
+  .ovx.px .m-z button { height: 42px; }
+}
+
 /* ==================== ОКОШКО У КНОПКИ (sbPop, js/sidebar-ctx.js) ==================== */
 @media (min-width: 1024px) {
   .ovx.p-pop { position: fixed; z-index: 1290; width: 256px; padding: 8px; border-radius: 14px; background: var(--pop); border: 1px solid var(--line); box-shadow: 0 18px 50px -14px rgba(16, 24, 40, .35); font-size: 14px; }
+  .ovx.p-pop :is(.num, b, small, [data-money]) { font-family: inherit !important; font-variant-numeric: tabular-nums; }
   .p-pop p { padding: 8px 10px 5px; font-size: 12.5px; color: var(--mut); }
   .ovx.p-pop > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border-radius: 9px; }
   .ovx.p-pop > button:hover { background: var(--hov); }
