@@ -224,6 +224,9 @@
                 // Конструктор: пользовательская раскладка — единая 12-колоночная
                 // сетка, порядок и размеры блоков из pf_dash_v1 (см. секцию выше)
                 body = wrapPanel(pfdBodyHtml(favStr, noBonds));
+            } else if (!PF.store.items.length && PF.ovxStartHtml && PF.ovxStartHtml()) {
+                // портфелей ещё нет: карта рынка и приглашение начать
+                body = PF.ovxStartHtml();
             } else if (n && PF.ovxMobileHtml && PF.pfdNoCards()) {
                 // телефон с новым «Обзором»: те же блоки в столбик. Карточки портфелей
                 // остаются ниже — на узком экране портфель правят только через них

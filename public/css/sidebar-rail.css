@@ -18,7 +18,7 @@
    ей принадлежат #sbNav и #sbFoot, а всё новое ниже медиазапроса погашено.
    ===================================================================== */
 
-#sbCmd, #sbxNav, #sbxPromo, #sbRailFoot, #sbHeadCollapse, #pgTabs, #sbHead .sb-logo-mark svg { display: none; }
+#sbCmd, #sbxNav, #sbxTerm, #sbRailFoot, #sbHeadCollapse, #pgTabs, #sbHead .sb-logo-mark svg { display: none; }
 #sbRail { display: contents; }
 
 @media (min-width: 1024px) {
@@ -41,9 +41,6 @@
         --sbr-am:    #7A4400;  --sbr-amb: rgba(224, 138, 16, 0.24);  --sbr-dot: #D97706;   /* янтарь — «требует действия» */
         --sbr-tip:   #1C202A;  --sbr-tipi: #FFFFFF;
         --sbr-mark:  #171B25;  --sbr-marki: #FFFFFF;
-        --sbr-pmc:   rgba(255, 255, 255, 0.3);  /* карточка Академии: фон, кромка, акцент */
-        --sbr-pml:   rgba(92, 80, 220, 0.2);
-        --sbr-pma:   #3A30C4;
         --sbr-pop:   #FFFFFF;
     }
     body.dark-mode {
@@ -63,9 +60,6 @@
         --sbr-am:    #F2B75A;  --sbr-amb: rgba(240, 160, 48, 0.2);   --sbr-dot: #F0A030;
         --sbr-tip:   #E9EDF6;  --sbr-tipi: #171B25;
         --sbr-mark:  #E9EDF6;  --sbr-marki: #171B25;
-        --sbr-pmc:   rgba(233, 237, 246, 0.045);
-        --sbr-pml:   rgba(155, 166, 255, 0.24);
-        --sbr-pma:   #A9B2FF;
         --sbr-pop:   #1C2436;
     }
 
@@ -291,87 +285,23 @@
     }
 
     /* ---------- Портфели ---------- */
-    .sbx-head {
-        display: flex;
-        align-items: center;
-        height: 33px;
-        margin: 15px 0 2px;
-        padding-right: 3px;
-        border-radius: 11px;
-        color: var(--sbr-ink);
-    }
-    .sbx-head:hover { background: var(--sbr-hov); }
-    .sbx-head.on, .sbx-head.on:hover { background: var(--sbr-card); box-shadow: var(--sbr-sh); }
-    .sbx-head a {
-        flex: 1 1 auto;
-        display: flex;
-        align-items: center;
-        gap: 3px;
-        height: 100%;
-        padding-left: 11px;
-        border-radius: 11px;
-        color: inherit;
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 1.2;
-        text-decoration: none;
-    }
-    :is(.sbx-head.on, .sbx-head.in) a svg { color: var(--sbr-acc); }
-    .sbx-per, .sbx-cap {
-        flex: none;
-        display: flex;
-        align-items: center;
-        gap: 3px;
-        height: 27px;
-        padding: 0 7px;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 1.2;
-        white-space: nowrap;
-        color: var(--sbr-mut);
-    }
     .sbx-pf { height: 36px; }
     .sbx-wrap { position: relative; border-radius: 11px; color: var(--sbr-item); }
     .sbx-wrap:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
     .sbx-wrap.on:hover { background: var(--sbr-card); }
     .sbx-wrap > .sbx-pf, .sbx-wrap > .sbx-pf:hover { background: transparent; color: inherit; font-weight: inherit; }
     .sbx-wrap { font-weight: 500; }
-    /* плитка с буквой: цвет портфеля приходит в --c, буква и заливка — его тона */
-    .sbx-tile {
-        flex: none;
-        display: grid;
-        place-items: center;
-        box-sizing: border-box;
-        width: 22px; height: 22px;
-        border-radius: 7px;
-        background: color-mix(in srgb, var(--c) 21%, transparent);
-        color: color-mix(in oklab, var(--c) 58%, #000);
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1;
-    }
-    .sbx-tile.two { font-size: 11px; font-weight: 700; }
-    body.dark-mode .sbx-tile {
-        background: color-mix(in srgb, var(--c) 30%, transparent);
-        color: color-mix(in oklab, var(--c) 42%, #fff);
-    }
-    .sbx-tile.slot, body.dark-mode .sbx-tile.slot { border: 1px dashed var(--sbr-mut); background: none; color: inherit; }
-    .sbx-pill {
-        flex: none;
-        padding: 0 8px;
-        border-radius: 8px;
-        background: var(--sbr-hov);
-        color: var(--sbr-z);
-        font-family: var(--font-num, 'JetBrains Mono', monospace);
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        font-weight: 600;
-        line-height: 22px;
-        white-space: nowrap;
-    }
-    .sbx-pill.up { background: var(--sbr-upb); color: var(--sbr-up); }
-    .sbx-pill.dn { background: var(--sbr-dnb); color: var(--sbr-dn); }
+    /* список под строкой «Портфели»: точка цвета портфеля, имя, доходность за всё время */
+    .sbx-list.pf { margin: 0 0 5px; }
+    .sbx-list.pf .sbx-row { padding-left: 18px; gap: 14px; font-size: 14px; }
+    .sbx-dt { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+    .sbx-add { color: var(--sbr-mut); }
+    .sbx-add svg { flex: none; margin: 0 -3.5px; }
+    .sbx-fold { flex: none; display: grid; color: var(--sbr-mut); transform: rotate(-90deg); transition: transform 0.16s; }
+    [aria-expanded=true] > .sbx-fold { transform: none; }
+    .sbx-pct { flex: none; color: var(--sbr-mut); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .sbx-pct.up { color: var(--sbr-up); }
+    .sbx-pct.dn { color: var(--sbr-dn); }
     .sbx-nil { flex: none; color: var(--sbr-mut); font-size: 12px; font-weight: 400; }
     .sbx-skel { flex: none; width: 55px; height: 13px; border-radius: 7px; background: var(--sbr-line); }
     /* глаз всплывает у имени, доходность остаётся на месте */
@@ -387,10 +317,9 @@
     }
     .sbx-wrap:hover .sbx-eye, .sbx-wrap:has(:focus-visible) .sbx-eye, .sbx-wrap.off .sbx-eye { opacity: 1; }
     .sbx-wrap:not(.nil):hover .sbx-tx, .sbx-wrap:not(.nil):has(:focus-visible) .sbx-tx, .sbx-wrap.off .sbx-tx { padding-right: 29px; }
-    /* скрыт из общих цифр: серая плитка, тихое имя и зачёркнутый глаз */
+    /* скрыт из общих цифр: серая точка, тихое имя и зачёркнутый глаз */
     .sbx-wrap.off .sbx-tx { color: var(--sbr-mut); }
-    .off .sbx-tile, .sbx-row.off .sbx-tile,
-    body.dark-mode .off .sbx-tile, body.dark-mode .sbx-row.off .sbx-tile { background: var(--sbr-hov); color: var(--sbr-z); }
+    .sbx-wrap.off .sbx-dt { background: var(--sbr-mut) !important; opacity: 0.5; }
 
     /* портфелей ещё нет */
     .sbx-empty { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; padding: 0 11px; }
@@ -412,50 +341,12 @@
     .sbx-ln { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-line); color: var(--sbr-ink); font-weight: 500; }
     .sbx-ln:hover { box-shadow: inset 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
 
-    /* ---------- Карточка Академии ---------- */
-    #sbxPromo { display: block; position: relative; flex: none; margin-top: 11px; }
-    #sbxPromo:empty, #sbxPromo.none { display: none; }
-    .sbx-card {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 11px;
-        width: 100%;
-        box-sizing: border-box;
-        padding: 19px 20px 20px;
-        border: 0;
-        border-radius: 19px;
-        background: var(--sbr-pmc);
-        box-shadow: inset 0 0 0 1px var(--sbr-pml);
-        color: var(--sbr-ink);
-        text-align: left;
-        cursor: pointer;
-        transition: background 0.16s, box-shadow 0.16s;
-    }
-    #sbxPromo:hover .sbx-card { background: var(--sbr-card); box-shadow: inset 0 0 0 1px var(--sbr-pml), var(--sbr-sh); }
-    .sbx-cap-ic { flex: none; display: grid; place-items: center; margin-left: -2px; color: var(--sbr-pma); }
-    .sbx-card-b { min-width: 0; display: flex; flex-direction: column; }
-    .sbx-card-t { max-width: 210px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; line-height: 25px; }
-    .sbx-card-s { margin-top: 6px; color: var(--sbr-item); font-size: 16.5px; line-height: 23px; }
-    .sbx-go { display: flex; align-items: center; gap: 9px; margin-top: 10px; color: var(--sbr-pma); font-size: 16.5px; font-weight: 500; line-height: 22px; white-space: nowrap; }
-    .sbx-go svg { flex: none; transition: transform 0.2s; }
-    #sbxPromo:hover .sbx-go svg { transform: translateX(3px); }
-    /* крестик не спорит с карточкой: виден под курсором и с клавиатуры, на тач-экране — всегда */
-    .sbx-x { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border-radius: 8px; transition: opacity 0.16s; }
-    @media (hover: hover) {
-        #sbxPromo:not(:hover, :focus-within) .sbx-x { opacity: 0; }
-    }
-    .sbx-card-t.low { display: none; }
-    /* места по высоте мало — одна строка с иконкой */
-    #sbxPromo.low .sbx-card { flex-direction: row; align-items: center; padding: 12px 36px 12px 14px; border-radius: 15px; }
-    #sbxPromo.low .sbx-cap-ic { margin: 0; }
-    #sbxPromo.low .sbx-cap-ic svg { width: 26px; height: 26px; }
-    #sbxPromo.low .sbx-card-t { display: none; }
-    #sbxPromo.low .sbx-card-t.low { display: block; max-width: none; font-size: 14.5px; letter-spacing: 0; line-height: 19px; white-space: nowrap; }
-    #sbxPromo.low .sbx-card-s { display: none; }
-    #sbxPromo.low .sbx-go { margin-top: 1px; font-size: 13.5px; line-height: 18px; }
-    #sbxPromo.low .sbx-go svg { width: 15px; height: 15px; }
-    #sbxPromo.low .sbx-x { top: calc(50% - 13.5px); right: 8px; }
+    /* ---------- «Терминал» над чертой ---------- */
+    #sbxTerm { display: block; flex: none; margin-top: 11px; }
+    #sbxTerm:empty { display: none; }
+    #sbxTerm button { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; border: 0; border-radius: 12px; background: var(--sbr-mark); color: var(--sbr-marki); font-size: 14.5px; font-weight: 600; cursor: pointer; }
+    #sbxTerm button:hover { opacity: 0.9; }
+    body.sb-rail #sbxTerm button { width: 44px; height: 42px; }
 
     /* ---------- Подвал ---------- */
     #sbRailFoot { display: block; flex: none; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--sbr-line); }
@@ -504,7 +395,6 @@
         color: var(--sbr-mut);
         cursor: pointer;
     }
-    #sbSettingsBtn[hidden] { display: none; }
     #sbSettingsBtn:hover { background: var(--sbr-hov); color: var(--sbr-ink); }
     #sbSettingsBtn.on { background: var(--sbr-card); box-shadow: var(--sbr-sh); color: var(--sbr-acc); }
     #sbRailFoot.guest #sbPersonal { display: none; }
@@ -534,12 +424,9 @@
     }
     body.sb-rail #sbCmdBtn:hover { color: var(--sbr-ink); box-shadow: 0 0 0 1px var(--sbr-line), var(--sbr-sh); }
     body.sb-rail #sbxNav { box-sizing: border-box; width: calc(var(--sbr-rail-w) + 16px); margin-top: 7px; }
-    body.sb-rail .sbx-list { align-items: center; }
-    body.sb-rail .sbx-row { justify-content: center; width: 44px; height: 42px; padding: 0; }
-    body.sb-rail .sbx-pf { height: 40px; }
+    body.sb-rail #sbRail .sbx-list { align-items: center; }
+    body.sb-rail #sbRail .sbx-row { justify-content: center; width: 44px; height: 42px; padding: 0; }
     body.sb-rail .sbx-line { width: 27px; margin: 9px auto; }
-    body.sb-rail .sbx-tile { width: 27px; height: 27px; border-radius: 8px; font-size: 14.5px; }
-    body.sb-rail .sbx-tile.two { font-size: 12.5px; }
     .sbx-dot { position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--sbr-dot); }
     body.sb-rail #sbRailFoot { border: 0; margin-top: 4px; }
     body.sb-rail #sbPersonal { flex-direction: column; gap: 5px; }

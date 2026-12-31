@@ -581,7 +581,6 @@
     var PFX_LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     var PFX_UNLOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></svg>';
     // «во весь экран» — та же метафора, что у кнопки входа в полосе экранов
-    var PFX_TERM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg>';
     // «сетка с плюсом» у «Виджета»: он добавляет блок В СЕТКУ, а не сущность —
     // чистый плюс в углу рядом с «Портфелем» читался как то же самое действие
     var PFX_WIDGETPLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/><line x1="17.25" y1="3.2" x2="17.25" y2="10.3"/><line x1="13.7" y1="6.75" x2="20.8" y2="6.75"/></svg>';
@@ -779,44 +778,12 @@
     var PFX_FAB_KEY = 'pf_widget_fab_v1';
     function pfxFabSeen() { try { return localStorage.getItem(PFX_FAB_KEY) === '1'; } catch (e) { return false; } }
     // ---- парящие узлы управления вкладки (мокап «угол: круглый FAB + панель») ----
-    // С 2026-07-22 столбик #cornerStack на «Портфелях» НЕ показывается вовсе:
-    // фон (#bgFab) и тема (#themeFab) ФИЗИЧЕСКИ переезжают в кластер панели
-    // действий (слот #pfabGlobals), а «Виджет» — отдельный круглый FAB #pfxFab,
-    // парящий над правым краем панели. Панель #pfActBar (Терминал | Портфель ·
-    // Видимость · Бэкап | Раскладки · Замок · Фон · Тема) обязана жить в <body>:
-    // у панелей вкладок на предках transform из tabFadeIn, он ловит position:fixed.
-    // Видимость узлов гейтит CSS по body:has(#panel-portfolios.active) — JS только
-    // наполняет разметку на каждый рендер. Своп пропускаем, пока HTML не изменился:
-    // фоновый тик котировок не должен без причины закрывать открытые меню
-    // «Видимость»/«Бэкап» и рейку фона.
-    // ЛОВУШКА: innerHTML-своп панели УНИЧТОЖИЛ бы живые #bgFab/#themeFab (их
-    // держат site-bg.js/profile-menu.js, пересоздать некому) — перед свопом
-    // возвращаем их в столбик (pfxReleaseGlobals), после — затаскиваем обратно.
-    function pfxAdoptGlobals() {
-        var slot = document.getElementById('pfabGlobals'); if (!slot) return;
-        var bg = document.getElementById('bgFab'), th = document.getElementById('themeFab');
-        if (bg && bg.parentNode !== slot) slot.appendChild(bg);
-        if (th && th.parentNode !== slot) slot.appendChild(th);
-    }
-    function pfxReleaseGlobals() {
-        var stack = window.cornerStack && window.cornerStack.ensure(); if (!stack) return;
-        var bg = document.getElementById('bgFab'), th = document.getElementById('themeFab');
-        if (bg && bg.parentNode !== stack) stack.appendChild(bg);
-        if (th && th.parentNode !== stack) stack.appendChild(th);
-    }
-    // уход с «Портфелей» обязан вернуть фон+тему в столбик: на прочих вкладках
-    // панель скрыта CSS-ом, и кнопки бы пропали вместе с ней. switchTab к моменту
-    // ленивой загрузки этого файла давно определён — мы внешний слой обёрток.
-    (function () {
-        if (window.__pfxGlobalsWrap || typeof window.switchTab !== 'function') return;
-        window.__pfxGlobalsWrap = true;
-        var prev = window.switchTab;
-        window.switchTab = function (tabId) {
-            var r = prev.apply(this, arguments);
-            if (tabId !== 'portfolios') pfxReleaseGlobals();
-            return r;
-        };
-    })();
+    // Тема, фон, копия и отчёты живут в шестерёнке сайдбара (js/sidebar-ctx.js), «Терминал» и
+    // «Новый портфель» — там же. Угловой панели остаётся своё: «Раскладки», замок сумм и
+    // круглая кнопка «Добавить виджет». На цельной странице «Обзора» (PF.ovxBigOn) панели нет,
+    // пока человек не добавил под неё свои виджеты (пункт «Добавить виджет» в шестерёнке). Панель #pfActBar обязана жить в <body>: у панелей вкладок на
+    // предках transform из tabFadeIn, он ловит position:fixed. Своп пропускаем, пока HTML не
+    // изменился: фоновый тик котировок не должен закрывать открытые меню.
     function pfxFabSync() {
         if (!pfxWide()) return;
         var empty = !PF.store.items.length;
@@ -830,37 +797,12 @@
         if (host && host.__cstHtml !== '') { host.innerHTML = ''; host.__cstHtml = ''; }
         var bar = document.getElementById('pfActBar');
         if (!bar) { bar = document.createElement('div'); bar.id = 'pfActBar'; document.body.appendChild(bar); }
-        // На новом «Обзоре» панель стоит в потоке страницы, одной капсулой со ставками, и
-        // главная кнопка в ней — «Терминал». «Портфель» туда не ставим: он в колонке слева.
-        var inDock = !!(PF.ovxDocked && PF.ovxDocked()) && !empty;
-        // ВХОД В ТЕРМИНАЛ — из панели, то есть с ЛЮБОЙ подвкладки, включая «Обзор».
-        // Показываем только тем, кто реально может торговать (canTrade в
-        // broker-api.js): вести остальных в гейт кнопкой из угла нечестно.
-        var canTrade = !!(window.brokerApi && window.brokerApi.canTrade());
-        // data-tip у серых кнопок показывается ТОЛЬКО на узком десктопе, когда
-        // подписи свёрнуты (медиа-правило в portfolios-r7.css); кластер за волоском —
-        // те же кружки .cst-btn, что были в столбике, ярлычки у них всплывают сверху
         var barHtml =
-            (inDock ? '<button type="button" class="pfab-btn pfab-go" onclick="' + (canTrade ? 'pftEnterTerminal()' : 'pfxGoTab(\'trading\')') + '" title="' + (canTrade ? 'Открыть терминал: стакан, заявка и график во весь экран' : 'Терминал: подключите брокера, чтобы торговать отсюда') + '">' + PFX_TERM_SVG + '<span>Терминал</span></button>' :
-            (canTrade && !empty ? '<button type="button" class="pfab-btn pfab-term" onclick="pftEnterTerminal()" title="Полноэкранный терминал: стакан, заявка и график во весь экран">' + PFX_TERM_SVG + '<span>Терминал</span></button><span class="pfab-hr" aria-hidden="true"></span>' : '') +
-            // у гостя «Портфель» — единственное осмысленное действие: подсвечен синим
-            '<button type="button" class="pfab-btn' + (empty ? ' primary' : '') + '" onclick="pfAddPortfolio()" data-tip="Портфель" title="Создать новый портфель">' + PF.PLUS_SVG + '<span>Портфель</span></button>') +
-            // «ВИДИМОСТЬ» ИЗ ПАНЕЛИ УБРАНА (2026-08-04): глаз стоит на самой строке
-            // портфеля в колонке сайдбара (js/sidebar-ctx.js, act 'eye') —
-            // там, где портфель и живёт. Меню в углу было вторым входом в то же
-            // действие, причём дальше от объекта. На мобиле кнопка остаётся
-            // (topBarActionsHtml): колонки сайдбара там нет.
-            PF.backupWrapHtml() +
-            '<span class="pfab-hr" aria-hidden="true"></span>' +
             (noCfg ? '' :
                 '<button type="button" class="cst-btn' + (PF.pfl3Open ? ' on' : '') + '" onclick="pfLayoutsToggle(event)" data-tip="Раскладки" aria-label="Раскладки">' + PFP_SLIDERS_SVG + '</button>') +
-            '<button type="button" class="cst-btn cst-lock' + (sumsOn ? ' on' : '') + '" onclick="pfxToggleSums()" aria-pressed="' + (sumsOn ? 'true' : 'false') + '" data-tip="' + (sumsOn ? 'Показать суммы' : 'Скрыть суммы') + '" aria-label="Скрывать суммы">' + (sumsOn ? PFX_LOCK_SVG : PFX_UNLOCK_SVG) + '</button>' +
-            '<span class="pfab-globals" id="pfabGlobals"></span>';
-        if (bar.__cstHtml !== barHtml) {
-            pfxReleaseGlobals();   // спасаем фон+тему от innerHTML-свопа
-            bar.innerHTML = barHtml; bar.__cstHtml = barHtml;
-        }
-        pfxAdoptGlobals();
+            '<button type="button" class="cst-btn cst-lock' + (sumsOn ? ' on' : '') + '" onclick="pfxToggleSums()" aria-pressed="' + (sumsOn ? 'true' : 'false') + '" data-tip="' + (sumsOn ? 'Показать суммы' : 'Скрыть суммы') + '" aria-label="Скрывать суммы">' + (sumsOn ? PFX_LOCK_SVG : PFX_UNLOCK_SVG) + '</button>';
+        if (bar.__cstHtml !== barHtml) { bar.innerHTML = barHtml; bar.__cstHtml = barHtml; }
+        document.body.classList.toggle('ovx-on', !!(PF.ovxBigOn && PF.ovxBigOn() && !document.getElementById('pfdGrid')));
         // круглый FAB «Добавить виджет» — 58px над правым краем панели.
         // stopPropagation — как у прежней кнопки столбика: «клик-вне» пикера на
         // document мгновенно закрыл бы только что открытую панель (pfLayoutsToggle
