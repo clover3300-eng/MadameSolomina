@@ -2044,6 +2044,10 @@
             p.color = pfIdOk(p.color) ? p.color : COLORS[0].id;
             p.cash = (+p.cash > 0) ? Math.round(+p.cash * 100) / 100 : 0;
             p.targetBond = (p.targetBond != null && isFinite(+p.targetBond)) ? clamp(Math.round(+p.targetBond), 0, 100) : null;
+            // стратегия портфеля: st — готовая или null «веду по-своему», gt — что считать целью
+            // во втором случае. Поля нет — «Обзор» выведет стратегию из состава
+            if (p.st !== null && ['grow', 'month', 'work'].indexOf(p.st) < 0) delete p.st;
+            if (['cls', 'eq', 'pay', 'none'].indexOf(p.gt) < 0) delete p.gt;
             if (!Array.isArray(p.holdings)) p.holdings = [];
             p.holdings = p.holdings.filter(function (h) { return h && typeof h === 'object' && h.ticker; });
             var holdIdFixed = false;

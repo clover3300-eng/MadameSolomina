@@ -141,28 +141,60 @@
     }
 
     // ---------- план портфеля ----------
-    // base — план по целевой доле облигаций (plan() в portfolios-overview.js), rows — бумаги.
-    //   цель есть        вернуть доли, а когда они на месте, обменять выросшие облигации
-    //   только облигации выровнять выплаты и обменять выросшие
-    //   только акции     равные доли; отклонение до двух процентных пунктов не трогаем
-    function plan(base, rows) {
+    // base — план по целевой доле облигаций (plan() в portfolios-overview.js), rows — бумаги,
+    // g — что считаем целью (gtype в portfolios-overview-strategy.js):
+    //   cls   вернуть доли, а когда они на месте, обменять выросшие облигации
+    //   pay   выровнять выплаты и обменять выросшие
+    //   eq    равные доли; отклонение до двух процентных пунктов не трогаем
+    //   none  цели нет: подсказываем только выгодные обмены
+    function plan(base, rows, g) {
         var B = rows.filter(function (r) { return r.b; }), E, skip = {};
         if (!rows.length) { base.empty = 1; return base; }
-        if (!base.none && !base.one) { if (!base.ops.length) base.ops = swaps(B, skip); return base; }
-        if (B.length === rows.length) {
+        if (g === 'cls') { if (!base.ops.length && !base.one) base.ops = swaps(B, skip); return base; }
+        base.none = 0;
+        if (g === 'pay') {
             E = even(base.p, rows);
             E.ops.forEach(function (o) { skip[fid(o.t)] = 1; });
-            base.pay = 1; base.none = 0; base.wait = E.wait; base.M = E.M; base.T = E.T; base.ops = E.ops.concat(swaps(B, skip));
+            base.pay = 1; base.wait = E.wait; base.M = E.M; base.T = E.T; base.ops = E.ops.concat(swaps(B, skip));
             return base;
         }
-        if (B.length) { base.ops = swaps(B, skip); return base; }
+        if (g !== 'eq') { base.non = 1; base.ops = swaps(B, skip); return base; }
         var V = rows.reduce(function (s, r) { return s + r.v; }, 0), n = rows.length;
-        base.eq = 1; base.none = 0;
+        base.eq = 1;
         base.ops = n < 2 || rows.some(function (r) { return r.wait; }) ? [] : rows.map(function (r) {
             var u = r.v / r.q, q = Math.abs(r.v / V * 100 - 100 / n) > EQ_PP ? Math.round((V / n - r.v) / u) : 0;
-            return { t: r.t, n: r.n, b: false, q: q, s: q * u };
+            return { t: r.t, n: r.n, b: r.b, q: q, s: q * u };
         }).filter(function (o) { return o.q; });
         return base;
+    }
+
+    // ---------- что можно купить ----------
+    // ОФЗ с живой ценой, самые доходные сверху: { t, n, unit, econ, y, mo, till }. Доходность
+    // считается перебором, поэтому список живёт пару секунд, а не пересобирается на каждый вызов
+    var OZ = { ts: 0, L: [] };
+    function ofz() {
+        if (Date.now() - OZ.ts < 2500 && OZ.L.length) return OZ.L;
+        OZ.ts = Date.now();
+        OZ.L = PF.rbOfzMarket().map(PF.rbOfzCand).filter(function (c) { return c.econ && c.unit > 0; }).map(function (c) {
+            var m = months(c.t), y = ytm(c.t, c.unit);
+            return { t: c.t, n: c.n, unit: c.unit, econ: c.econ, y: y, mo: m && m.length === 2 ? m[0] : -1, till: c.matDate };
+        }).filter(function (c) { return c.y != null; }).sort(function (a, b) { return b.y - a.y; });
+        return OZ.L;
+    }
+    // сколько акций в одном лоте: биржа не продаёт меньше. Пока ответа нет, считаем по одной
+    var LOT = null, lotTs = 0;
+    function lot(t) {
+        if (!LOT && Date.now() - lotTs > 60000) {
+            lotTs = Date.now();
+            var u = 'https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities&securities.columns=SECID,LOTSIZE';
+            fetch(window.issUrl ? window.issUrl(u) : u, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+                var a = j.securities.columns.indexOf('SECID'), b = j.securities.columns.indexOf('LOTSIZE'), o = {};
+                if (b < 0 || !j.securities.data.length) return;
+                j.securities.data.forEach(function (x) { if (+x[b] > 0) o[x[a]] = +x[b]; });
+                LOT = o;
+            }).catch(function () {});
+        }
+        return LOT && LOT[t] || 1;
     }
 
     // ---------- фьючерс ----------
@@ -196,5 +228,5 @@
         });
     }
 
-    PF.ovc = { fid: fid, det: det, months: months, coupon: coupon, econ: econ, ytm: ytm, nkd: nkdOf, divYear: divYear, own: own, plan: plan, need: need, fut: fut };
+    PF.ovc = { fid: fid, det: det, months: months, coupon: coupon, econ: econ, ytm: ytm, nkd: nkdOf, divYear: divYear, own: own, plan: plan, ofz: ofz, lot: lot, need: need, fut: fut };
 })();

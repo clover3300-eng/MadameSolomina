@@ -352,7 +352,7 @@
         var a = document.activeElement, scr = [];
         Object.keys(N).forEach(function (k) {
             if (a && N[k].contains(a)) keep = { a: a, sel: selOf(a), k: k };
-            Array.prototype.forEach.call(N[k].querySelectorAll('.tko,.scope,.tm,.ol,.p-b,.abt'), function (e) { if (e.scrollTop || e.scrollLeft) scr.push([e, e.scrollTop, e.scrollLeft]); });
+            Array.prototype.forEach.call(N[k].querySelectorAll('.tko,.scope,.tm,.ol,.p-b,.m-b'), function (e) { if (e.scrollTop || e.scrollLeft) scr.push([e, e.scrollTop, e.scrollLeft]); });
         });
         PF.ovxBeforeSwap.scr = scr;
     };
@@ -805,7 +805,7 @@
         G.k = isBond(t) ? (PF.bondFace(t) || 1000) / 100 : 1;
         G.lines = '';
         node('stage').classList.add('tvon'); $('tv').hidden = false;
-        tvHead(); ticket(); widePaint(); if (wide()) W.open(); else if (on('comp')) markOn();
+        tvHead(); ticket(); widePaint(); if (wide()) W.open(t); else if (on('comp')) markOn();
         chart(q);
         watch();
         if (first) focusIn('th', '[data-tv="close"]');
@@ -982,11 +982,10 @@
             (G.T && wide() ? '' : G.T ? '<button type="button" class="bs2 off" data-tv="noT">Закрыть заявку</button>'
                 : (wide() ? '' : '<button type="button" class="bs2 term" data-act="term" title="Открыть ' + esc(short(t)) + ' в терминале" aria-label="Открыть в терминале">' + I(IC.cand) + '<span>Терминал</span></button>') + '<button type="button" class="bs2 buy" data-tv="buy">Купить</button><button type="button" class="bs2 sell" data-tv="sell">Продать</button>'));
         function menu(L, d) { return L.map(function (x) { var o = S.inds.indexOf(x.n) >= 0; return '<button type="button" data-' + d + '="' + x.n + '"' + (d === 'ind' ? ' aria-pressed="' + o + '"' : '') + '>' + x.t + (d === 'ind' && o ? K.IC_CHECK : '') + '</button>'; }).join(''); }
-        set($('tb'), (wide() ? W.tvSwitch() : '') + '<div class="seg" role="group" aria-label="Интервал свечи">' + ['1h', '1d', '1w', '1M'].map(function (k) { return '<button type="button" data-tf="' + k + '" aria-pressed="' + (S.tf === k) + '">' + K.tfBy(k).lab + '</button>'; }).join('') + '</div>' +
+        set($('tb'), '<div class="seg" role="group" aria-label="Интервал свечи">' + ['1h', '1d', '1w', '1M'].map(function (k) { return '<button type="button" data-tf="' + k + '" aria-pressed="' + (S.tf === k) + '">' + K.tfBy(k).lab + '</button>'; }).join('') + '</div>' +
             (G.empty ? '<span class="nd">Свечей за этот срок нет</span>' : '') +
             '<div class="r"><button type="button" class="mb ' + (S.inds.length ? 'has' : '') + '" data-tv="ind" aria-expanded="' + (G.menu === 'ind') + '">' + K.IC_IND + '<span class="w">Индикаторы</span>' + (S.inds.length ? '<i>' + S.inds.length + '</i>' : '') + '</button><button type="button" class="mb" data-tv="draw" title="Рисовать" aria-label="Рисовать" aria-expanded="' + (G.menu === 'draw') + '">' + K.IC_DRAW + '<span>Рисовать</span></button></div>' +
             (G.menu === 'ind' ? '<div class="tm">' + menu(K.IND_OVER.concat(K.IND_PANE), 'ind') + '</div>' : G.menu === 'draw' ? '<div class="tm">' + menu(K.DRAW, 'draw') + '<button type="button" data-draw="">Убрать построения</button></div>' : ''));
-        if (wide()) W.about();
     }
 
     // ---------- живые цены и заявки ----------
@@ -1237,7 +1236,7 @@
     document.addEventListener('keydown', function (e) {
         if (!on('stage') || !N.stage.offsetWidth) return;
         if (e.key === 'Escape' && G.t && !e.defaultPrevented && !document.querySelector('.pfc-ov,.pfsd-panel.open,[role="dialog"][aria-modal="true"]:not([hidden])')) {
-            if (G.menu) { G.menu = ''; tvHead(); } else if (G.T) { if (!G.T.busy) { G.T = null; ticket(); } } else closeTv();
+            if (G.menu) { G.menu = ''; tvHead(); } else if (G.T) { if (!G.T.busy) { G.T = null; ticket(); } } else if (!(wide() && W.esc())) closeTv();
             return;
         }
         if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f && inOv(e.target)) { e.preventDefault(); if (G.T.step) send(); else ask(); return; }
@@ -1280,7 +1279,7 @@
     PF.ovxScope = function (id) {
         if (id !== 'all' && !PF.visibleItems().some(function (p) { return p.id === id; })) return false;
         if (!PF.ovxHas()) return false;
-        if (S.scope !== id) { if (G.t) closeTv(true); S.scope = id; cls = ''; full = false; save(); }
+        if (S.scope !== id) { PF.ovg.drop(); PF.ovi.close(); if (G.t) closeTv(true); S.scope = id; cls = ''; full = false; save(); }
         return true;
     };
     // что показывает полная страница, и чем она пользуется из этого файла
