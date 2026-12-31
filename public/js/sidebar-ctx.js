@@ -663,7 +663,8 @@
     }
 
     // ---------- окошко у кнопки ----------
-    // Одно на сайт: шестерёнка и список портфелей рейки, на «Обзоре» — звёздочка и срок прибыли.
+    // Одно на сайт: шестерёнка и список портфелей рейки, на «Обзоре» — звёздочка, срок прибыли,
+    // выбор портфеля, стратегия, эшелоны и новости.
     // Повторное нажатие закрывает, again — перерисовать открытое.
     var pop = { key: '', btn: null };
     pop.el = function () {
@@ -686,8 +687,11 @@
         e.hidden = false;
         btn.setAttribute('aria-expanded', 'true');
         // .ovx возвращает натуральный размер внутри сжатого тела, поэтому px тут видимые
-        var r = btn.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, side = key === 'fly', down = key === 'star' || key === 'per';
-        e.style.left = Math.max(8, Math.min(side ? r.right + 12 : key === 'star' ? r.right - w : r.left, innerWidth - w - 8)) + 'px';
+        var r = btn.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, side = key === 'fly',
+            // вниз раскрываются окошки у кнопок сверху страницы и панелей; если снизу не хватает места — вверх
+            down = /^(star|per|pf|imp|edl|gt|ech|nf|ivp|clr)$/.test(key) && (r.bottom + 8 + h < innerHeight - 8 || r.top < innerHeight / 2),
+            right = /^(star|imp|edl|gt)$/.test(key);
+        e.style.left = Math.max(8, Math.min(side ? r.right + 12 : right ? r.right - w : r.left, innerWidth - w - 8)) + 'px';
         e.style.top = Math.max(8, Math.min(side ? r.top - 8 : down ? r.bottom + 8 : r.top - h - 8, innerHeight - h - 8)) + 'px';
         if (!again) { var f = e.querySelector('[aria-pressed="true"],[aria-current="page"],button,a'); if (f) focusOn(f); }
     };
