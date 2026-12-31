@@ -1,7 +1,10 @@
 // ===== КОЛОНКА САЙДБАРА И ВКЛАДКИ СТРАНИЦ (десктоп, от 1024px) =====
 // Модуль рисует четыре узла:
-//   #sbxNav   — разделы и портфели (в свёрнутом виде — та же навигация рейкой);
-//   #sbxPromo — карточка «Академия ребалансировки» над подвалом;
+//   #sbxNav   — разделы и портфели (в свёрнутом виде — та же навигация рейкой).
+//               «Обзор» — все портфели вместе, строка «Портфели» под ним раскрывается, и
+//               каждый портфель открывает тот же «Обзор» только про себя. В рейке список
+//               выезжает сбоку;
+//   #sbxTerm  — кнопка «Терминал» над чертой подвала;
 //   #sbxGuest — приглашение войти вместо строки кабинета (только гость);
 //   #pgTabs   — вкладки страницы у разделов, где экранов несколько.
 //
@@ -22,6 +25,9 @@
 // ЧИСЛА. Модуль «Портфелей» ленивый (ensurePortfoliosJs), поэтому доходности и
 // метка ребаланса запоминаются в браузере и на любой странице видны сразу, а
 // через секунду-другую после загрузки сверяются с живыми ценами.
+//
+// НАСТРОЙКИ ВИДА (тема, фон, копия, отчёты) — окошко шестерёнки в подвале. Само окошко
+// (window.sbPop) общее со страницей «Обзор», его стили — .ovx.p-pop в portfolios-overview.css.
 (function () {
     'use strict';
     var MQ = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : { matches: false };
@@ -48,18 +54,18 @@
         mkt:       '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
         plan:      '<rect width="16" height="20" x="4" y="2" rx="2" class="f"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
         academy:   '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" class="f"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
-        book:      '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
         admin:     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" class="f"/>',
         ports:     '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2" class="f"/>',
         close:     '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
         open:      '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
-        updown:    '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+        fold:      '<path d="m6 9 6 6 6-6"/>',
         right:     '<path d="m9 18 6-6-6-6"/>',
+        cand:      '<path d="M9 5v4M9 15v3M17 3v2M17 15v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><rect width="4" height="10" x="15" y="5" rx="1"/>',
+        tick:      '<path d="m5 12.5 4.5 4.5L19 7"/>',
+        gear:      '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
         eye:       '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
         eyeoff:    '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
         plus:      '<path d="M5 12h14"/><path d="M12 5v14"/>',
-        x:         '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-        arrow:     '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
         login:     '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
         plug:      '<path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/>',
         page:      '<rect x="2" y="4" width="20" height="16" rx="2" class="f"/><path d="M14 4v4"/><path d="M18 4v4"/><path d="M2 8h20"/>'
@@ -194,7 +200,13 @@
         sync();
     }
     function go(leaf) {
-        if (leaf.indexOf('pf:') === 0) { goPf(leaf, function () { window.pfxOpenPf(leaf.slice(3)); }); return; }
+        if (leaf === 'overview') { goPf(leaf, function () { scopeTo('all'); }); return; }
+        if (leaf.indexOf('pf:') === 0) {
+            // портфель открывается на «Обзоре». Скрытого из общих цифр там нет, и у человека со
+            // своей раскладкой нет выбора портфеля: им остаётся страница самого портфеля
+            goPf(leaf, function () { if (!scopeTo(leaf.slice(3))) window.pfxOpenPf(leaf.slice(3)); });
+            return;
+        }
         var L = LEAF[leaf], was = place();
         if (!L) return;
         if (L.pfx) {
@@ -204,6 +216,21 @@
         // подбор, риск-профиль и проверку на истории открывает их модуль (js/podbor.js)
         if (!(window.PB && PB.go && PB.go(leaf)) && was !== leaf) window.switchTab(L.tab);
         sync();
+    }
+    function scopeTo(id) {
+        var ok = !window.PF || !PF.ovxScope || PF.ovxScope(id);
+        if (!ok && id !== 'all') return false;
+        if (PF.pfxEffTab() === 'overview') PF.renderNoAnim(); else window.pfxGoTab('overview');
+        return true;
+    }
+    // чей «Обзор» открыт: 'all' или id портфеля (до загрузки модуля — как запомнил браузер)
+    function scope() {
+        var id = window.PF && PF.ovx ? (PF.ovxHas() ? PF.ovx.S.scope : 'all') : readJson('pf_ov_v1').scope;
+        return id && localItems().some(function (p) { return p.id === id && !p.hidden; }) ? id : 'all';
+    }
+    // терминал во весь экран, а кому торговать пока нельзя — страница с объяснением
+    function goTerm() {
+        goPf('trading', function () { if (window.brokerApi && brokerApi.canTrade()) window.pftEnterTerminal(); else window.pfxGoTab('trading'); });
     }
     // Раздел возвращает на вкладку, которую в нём открывали последней; клик по
     // уже открытому разделу ведёт к его первой вкладке.
@@ -236,7 +263,7 @@
     }
 
     // ---------- настройки колонки ----------
-    var PREFS = 'sb_prefs_v1';     // { per: 'day', acad: 'off', done: ['levels', …] } — едет в облако
+    var PREFS = 'sb_prefs_v1';     // { pfo: false — список портфелей свёрнут, done: ['levels', …] } — едет в облако
     function prefs() { return readJson(PREFS); }
     function setPref(k, v) {
         var p = prefs();
@@ -281,7 +308,7 @@
             var n = (src.pf || {})[p.id] || null;
             return {
                 id: p.id, name: p.name || 'Портфель', color: p.color, off: !!p.hidden,
-                empty: n ? n.empty : !(p.holdings || []).length,
+                empty: (n ? n.empty : !(p.holdings || []).length) && !((p.broker || {}).futs || []).length,
                 sum: n ? n.sum : '', all: n ? n.all : null,
                 day: n && (live || today) ? n.day : null,   // вчерашнее «сегодня» показывать нельзя
                 known: !!n
@@ -294,28 +321,8 @@
         return { rows: rows, drift: drift, state: state, ts: ts, today: today };
     }
 
-    // ---- метка портфеля ----
-    // Буква имени; у «Портфель 2» — цифра; у одинаковых первых букв добавляется
-    // первая, что их различает («Ди» и «До»).
-    function labels(names) {
-        var num = function (n) { return /^Портфель (\d+)$/i.exec(n); };
-        var chars = names.map(function (n) { return Array.from(n.trim() || '?'); });
-        return names.map(function (n, i) {
-            var d = num(n);
-            if (d) return d[1].slice(-2);
-            var me = chars[i], a = me[0].toUpperCase();
-            var twins = chars.filter(function (c, j) { return j !== i && !num(names[j]) && c[0].toUpperCase() === a && names[j] !== n; });
-            for (var x = 1; twins.length && x < me.length; x++) {
-                if (/\S/.test(me[x]) && twins.every(function (c) { return (c[x] || '').toLowerCase() !== me[x].toLowerCase(); })) return a + me[x];
-            }
-            return a;
-        });
-    }
     var COLORS = { blue: '#3b82f6', green: '#10b981', amber: '#f59e0b', violet: '#8b5cf6', red: '#ef4444', cyan: '#06b6d4', pink: '#ec4899', slate: '#64748b' };
     function colorOf(c) { return COLORS[c] || (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : COLORS.blue); }
-    function tile(row, label) {
-        return '<span class="sbx-tile' + (label.length > 1 ? ' two' : '') + '" style="--c:' + colorOf(row.color) + '" aria-hidden="true">' + esc(label) + '</span>';
-    }
 
     // ---------- подсказки ----------
     // Свои, а не title: нужны две-три строки, появление с клавиатуры и маска сумм
@@ -338,31 +345,26 @@
         if (d.state === 'wait' || d.state === 'stale') l.push('По ценам на ' + clock(d.ts) + (d.state === 'wait' ? ', обновляем' : ''));
         return { t: 'Доли ушли от цели', l: l };
     }
-    function rowCls(here, s) { return 'sbx-row' + (s.to.indexOf(here) >= 0 ? ' on' : ''); }
     function cur(on) { return on ? ' aria-current="page"' : ''; }
     function secHtml(s, here, d, rail) {
-        var on = s.to.indexOf(here) >= 0, name = secName(s), n = s.k === 'rebal' ? d.drift.length : 0;
+        var on = s.to.indexOf(here) >= 0 && (s.k !== 'overview' || openPf(here) === 'all'), name = secName(s), n = s.k === 'rebal' ? d.drift.length : 0;
         var last = readJson(LAST_KEY)[s.k], href = LEAF[s.to.indexOf(last) >= 0 ? last : s.to[0]].href;
         var t = '', al = '', dt = n ? driftTip(d) : null;
         if (rail) t = dt ? tip('s-' + s.k, name, [dt.t + ':'].concat(dt.l)) : tip('s-' + s.k, name, s.hint ? [s.hint] : []);
         else if (dt) t = tip('s-' + s.k, dt.t, dt.l);
         if (n) al = ' aria-label="' + esc(name + ': ' + n + ' ' + plural(n, 'портфель ушёл', 'портфеля ушли', 'портфелей ушли') + ' от цели') + '"';
         else if (rail) al = ' aria-label="' + esc(name + (s.hint ? ': ' + s.hint.charAt(0).toLowerCase() + s.hint.slice(1) : '')) + '"';
-        return '<a class="' + rowCls(here, s) + '" href="' + esc(href) + '" data-n="' + esc(s.k) + '" data-act="sec"' + cur(on) + al + t + '>' +
+        return '<a class="sbx-row' + (on ? ' on' : '') + '" href="' + esc(href) + '" data-n="' + esc(s.k) + '" data-act="sec"' + cur(on) + al + t + '>' +
             '<span class="sbx-ic">' + ic(s.ic, 20) + '</span>' +
             (rail ? (n ? '<i class="sbx-dot"></i>' : '')
                   : '<span class="sbx-tx">' + esc(name) + '</span>' +
                     (n ? '<span class="sbx-sig">' + n + ' ' + plural(n, 'портфель', 'портфеля', 'портфелей') + '</span>' : '')) + '</a>';
     }
-    function per() { return prefs().per === 'day' ? 'day' : 'all'; }
-    function perName(p) { return p === 'day' ? 'сегодня' : 'за всё время'; }
+    function openPf(here) { return here.indexOf('pf:') === 0 ? here.slice(3) : here === 'overview' ? scope() : 'all'; }
     function pillHtml(r, d) {
         if (r.empty) return '<span class="sbx-nil">пусто</span>';
-        var v = per() === 'day' ? r.day : r.all;
-        if (!v) return d.state === 'wait' && (!r.known || per() === 'day')
-            ? '<span class="sbx-skel"></span>' : '<span class="sbx-pill">—</span>';
-        var tone = d.state === 'stale' || !v.s ? '' : v.s > 0 ? ' up' : ' dn';
-        return '<span class="sbx-pill' + tone + '">' + v.tx + '</span>';
+        if (!r.all) return d.state === 'wait' && !r.known ? '<span class="sbx-skel"></span>' : '<span class="sbx-pct">—</span>';
+        return '<span class="sbx-pct' + (d.state === 'stale' || !r.all.s ? '' : r.all.s > 0 ? ' up' : ' dn') + '">' + r.all.tx + '</span>';
     }
     function pfTip(r, d) {
         var l = [];
@@ -375,50 +377,24 @@
         if (r.off) l.push('Не входит в общие цифры');
         return tip('p-' + r.id, r.name, l);
     }
-    function pfLabel(r) {
-        var v = per() === 'day' ? r.day : r.all;
-        return r.name + (r.empty ? ', пока без бумаг' : v ? ', ' + v.tx + ' ' + perName(per()) : '') + (r.off ? ', скрыт из общих цифр' : '');
-    }
-    function pfHtml(r, lab, here, d, rail) {
-        var on = here === 'pf:' + r.id, cls = (on ? ' on' : '') + (r.off ? ' off' : '');
-        var a = '<a class="sbx-row sbx-pf' + (rail ? cls : '') + '" href="/portfolios#pf-' + esc(encodeURIComponent(r.id)) + '" data-n="pf-' + esc(r.id) + '" data-act="pf" data-key="' + esc(r.id) + '"' +
-            cur(on) + ' aria-label="' + esc(pfLabel(r)) + '"' + pfTip(r, d) + '>' + tile(r, lab);
-        if (rail) return a + '</a>';
-        var act = r.off ? 'Вернуть «' + r.name + '» в общие цифры' : 'Скрыть «' + r.name + '» из общих цифр';
-        return '<div class="sbx-wrap' + cls + (r.empty ? ' nil' : '') + '">' + a + '<span class="sbx-tx">' + esc(r.name) + '</span>' + pillHtml(r, d) + '</a>' +
+    function pfHtml(r, cur0, d) {
+        var on = cur0 === r.id, act = r.off ? 'Вернуть «' + r.name + '» в общие цифры' : 'Скрыть «' + r.name + '» из общих цифр';
+        return '<div class="sbx-wrap' + (on ? ' on' : '') + (r.off ? ' off' : '') + (r.empty ? ' nil' : '') + '"><a class="sbx-row sbx-pf" href="/portfolios#pf-' + esc(encodeURIComponent(r.id)) + '" data-n="pf-' + esc(r.id) + '" data-act="pf" data-key="' + esc(r.id) + '"' +
+            cur(on) + ' aria-label="' + esc(r.name + (r.empty ? ', пока без бумаг' : r.all ? ', ' + r.all.tx + ' за всё время' : '') + (r.off ? ', скрыт из общих цифр' : '')) + '"' + pfTip(r, d) + '>' +
+            '<i class="sbx-dt" style="background:' + colorOf(r.color) + '" aria-hidden="true"></i><span class="sbx-tx">' + esc(r.name) + '</span>' + pillHtml(r, d) + '</a>' +
             (r.empty && !r.off ? '' : '<button type="button" class="sbx-eye sbx-g" data-e="eye-' + esc(r.id) + '" data-act="eye" data-key="' + esc(r.id) + '" aria-label="' + esc(act) + '"' +
                 tip('e-' + r.id, r.off ? 'Вернуть в общие цифры' : 'Скрыть из общих цифр', [], 't') + '>' + ic(r.off ? 'eyeoff' : 'eye', 17) + '</button>') + '</div>';
     }
-    function headHtml(here, d) {
-        var on = here === 'ports', inn = here.indexOf('pf:') === 0, p = per(), other = perName(p === 'day' ? 'all' : 'day');
-        var numbers = d.rows.some(function (r) { return !r.empty; }), cap = '';
-        if (numbers) {
-            var known = d.rows.some(function (r) { return r.known; });
-            if (d.state === 'none') cap = '<span class="sbx-cap">цены не пришли</span>';
-            else if (d.state === 'wait' && !known) cap = '<span class="sbx-cap">загружаются</span>';
-            else {
-                var stale = d.state === 'stale';
-                cap = '<button type="button" class="sbx-per sbx-g" data-e="per" data-act="per" aria-label="Доходность ' + perName(p) + (stale ? ', цены на ' + clock(d.ts) : '') + '. Показать ' + other + '"' +
-                    tip('per', stale ? 'Цены на ' + clock(d.ts) + ', биржа пока не отвечает' : 'Показать ' + other, [], 't') + '>' +
-                    (stale ? perName(p) + ' на ' + clock(d.ts) : perName(p) + ic('updown', 13, 2)) + '</button>';
-            }
-        }
-        return '<div class="sbx-head' + (on ? ' on' : inn ? ' in' : '') + '"><a href="' + LEAF.ports.href + '" data-n="ports" data-act="go" data-key="ports"' + cur(on) +
-            ' aria-label="Портфели: список и сравнение">Портфели' + ic('right', 14, 2) + '</a>' + cap + '</div>';
+    function pfList(here, d) {
+        var c = openPf(here);
+        return '<div class="sbx-list pf">' + d.rows.map(function (r) { return pfHtml(r, c, d); }).join('') +
+            (d.rows.length < MAX ? '<button type="button" class="sbx-row sbx-pf sbx-add" data-n="add" data-act="add">' + ic('plus', 15, 2.2) + '<span class="sbx-tx">Новый портфель</span></button>' : '') + '</div>';
     }
-    function slot(size) { return '<span class="sbx-tile slot" aria-hidden="true">' + ic('plus', size, 2.4) + '</span>'; }
+    // строка «Портфели»: раскрывает список на месте, а в рейке показывает его сбоку
     function portsHtml(here, d, rail) {
-        var labs = labels(d.rows.map(function (r) { return r.name; }));
-        var rows = d.rows.map(function (r, i) { return pfHtml(r, labs[i], here, d, rail); }).join('');
-        var add = d.rows.length < MAX
-            ? '<button type="button" class="sbx-row sbx-pf sbx-add" data-n="add" data-act="add"' +
-              (rail ? ' aria-label="Новый портфель"' + tip('add', 'Новый портфель', ['Можно завести до ' + MAX]) : '') + '>' + slot(rail ? 17 : 14) +
-              (rail ? '' : '<span class="sbx-tx">Новый портфель</span>') + '</button>' : '';
-        if (rail) {
-            return '<a class="sbx-row sbx-pf' + (here === 'ports' ? ' on' : here.indexOf('pf:') === 0 ? ' in' : '') + '" href="' + LEAF.ports.href + '" data-n="ports" data-act="go" data-key="ports"' + cur(here === 'ports') +
-                ' aria-label="Портфели: список и сравнение"' + tip('ports', 'Портфели', ['Список и сравнение']) + '><span class="sbx-ic">' + ic('ports', 20) + '</span></a>' + rows + add;
-        }
-        return headHtml(here, d) + '<div class="sbx-list pf">' + rows + add + '</div>';
+        var inn = openPf(here) !== 'all', open = prefs().pfo !== false;
+        if (rail) return '<button type="button" class="sbx-row' + (inn ? ' on' : '') + '" data-n="ports" data-act="fly" aria-haspopup="true" aria-label="Портфели: выбрать"' + tip('ports', 'Портфели', []) + '><span class="sbx-ic">' + ic('ports', 20) + '</span></button>';
+        return '<button type="button" class="sbx-row' + (inn && !open ? ' on' : '') + '" data-n="ports" data-act="fold" aria-expanded="' + open + '"><span class="sbx-ic">' + ic('ports', 20) + '</span><span class="sbx-tx">Портфели</span><span class="sbx-fold">' + ic('fold', 16, 2) + '</span></button>' + (open ? pfList(here, d) : '');
     }
     function emptyHtml() {
         return '<div class="sbx-empty"><b>Портфели</b><span>Здесь появятся ваши портфели и их доходность.</span>' +
@@ -426,30 +402,15 @@
             '<button type="button" class="sbx-ln" data-n="broker" data-act="broker">' + ic('plug', 17) + 'Подключить брокера</button></div>';
     }
     function navHtml(here, d, rail, me) {
-        var list = function (a) { return '<div class="sbx-list">' + a.map(function (s) { return secHtml(s, here, d, rail); }).join('') + '</div>'; };
-        var line = '<div class="sbx-line" aria-hidden="true"></div>';
-        if (!me) return list(OPEN.concat(extraSections()));
-        return list(MINE) + line + list(OPEN.concat(extraSections())) +
-            (rail ? line + '<div class="sbx-list">' + portsHtml(here, d, true) + '</div>' : d.rows.length ? portsHtml(here, d) : emptyHtml());
+        var all = function (a) { return a.map(function (s) { return secHtml(s, here, d, rail); }).join(''); };
+        var line = '<div class="sbx-line" aria-hidden="true"></div>', rest = '<div class="sbx-list">' + all(OPEN.concat(extraSections())) + '</div>';
+        if (!me) return rest;
+        return '<div class="sbx-list">' + all(MINE.slice(0, 1)) + (d.rows.length ? portsHtml(here, d, rail) : '') + all(MINE.slice(1)) + '</div>' + line + rest + (d.rows.length || rail ? '' : emptyHtml());
     }
 
-    // ---------- карточка Академии ----------
-    // Прогресс честный: разбор пройден, когда его пролистали до конца
-    // (rbxAcademyWatch в js/rebalance.js зовёт sbAcademyDone). Все три пройдены —
-    // карточка своё отработала и уходит; Академия остаётся разделом.
+    // ---------- разборы Академии ----------
+    // Разбор пройден, когда его пролистали до конца (rbxAcademyWatch в js/rebalance.js)
     var LESSONS = [['levels', 'Два уровня'], ['inside', 'Внутри классов'], ['annual', 'Раз в год']];
-    function promoHtml() {
-        var p = prefs(), done = p.done || [], n = LESSONS.filter(function (l) { return done.indexOf(l[0]) >= 0; }).length;
-        if (p.acad === 'off' || n === LESSONS.length) return '';
-        var next = LESSONS.filter(function (l) { return done.indexOf(l[0]) < 0; })[0];
-        var sub = n ? 'Пройден' + (n > 1 ? 'о ' + n + ' разбора' : ' 1 разбор') + ' из 3' : 'Научитесь управлять портфелем на примерах';
-        var link = n ? 'Продолжить обучение' : 'Начать обучение';
-        return '<button type="button" class="sbx-card" data-n="card" data-act="lesson" data-key="' + next[0] + '" aria-label="Академия ребалансировки: ' + esc(sub.charAt(0).toLowerCase() + sub.slice(1) + '. ' + link + ': «' + next[1] + '»') + '">' +
-            '<span class="sbx-cap-ic" aria-hidden="true">' + ic('book', 32, 1.9) + '</span>' +
-            '<span class="sbx-card-b"><span class="sbx-card-t">Академия ребалансировки</span><span class="sbx-card-t low">Обучение в Академии</span>' +
-            '<span class="sbx-card-s">' + sub + '</span><span class="sbx-go">' + link + ic('arrow', 21, 2) + '</span></span></button>' +
-            '<button type="button" class="sbx-x sbx-g" data-act="acad-off" aria-label="Убрать карточку Академии">' + ic('x', 15, 2) + '</button>';
-    }
     window.sbAcademyDone = function (lesson) {
         var done = prefs().done || [];
         if (done.indexOf(lesson) < 0) setPref('done', done.concat(lesson));
@@ -478,12 +439,10 @@
         $('sbPersonal').classList.toggle('authed', real);
         $('sbRailFoot').classList.toggle('guest', !me);
         put('sbxGuest', me ? '' : rail
-            ? '<button type="button" class="sbx-row" data-n="login" data-act="login" aria-label="Войти"' + tip('login', 'Войти', ['Вести портфели и сверять доли с целью']) + '><span class="sbx-ic">' + ic('login', 20) + '</span></button>'
-            : '<span>Войдите, чтобы вести портфели и сверять доли с целью.</span><button type="button" class="sbx-cta" data-n="login" data-act="login">' + ic('login', 18) + 'Войти</button>');
-        var gear = $('sbSettingsBtn'), on = here === 'settings';
-        gear.hidden = !d.rows.length;      // настраивать нечего, пока нет портфелей
-        gear.classList.toggle('on', on);
-        gear.setAttribute('aria-pressed', on ? 'true' : 'false');
+            ? '<button type="button" class="sbx-row" data-n="login" data-act="login" aria-label="Войти"' + tip('login', 'Войти', ['Вести портфели и сверять доли с целью']) + '><span class="sbx-ic">' + ic('login', 20) + '</span></button><button type="button" class="sbx-row" data-n="set" data-act="settings" aria-label="Тема и фон"' + tip('set', 'Тема и фон', []) + '><span class="sbx-ic">' + ic('gear', 19) + '</span></button>'
+            : '<span>Войдите, чтобы вести портфели и сверять доли с целью.</span><button type="button" class="sbx-cta" data-n="login" data-act="login">' + ic('login', 18) + 'Войти</button><button type="button" class="sbx-ln" data-n="set" data-act="settings">' + ic('gear', 17) + 'Тема и фон</button>');
+        $('sbSettingsBtn').classList.toggle('on', here === 'settings');
+        put('sbxTerm', !me ? '' : '<button type="button" data-n="term" data-act="term"' + (rail ? ' aria-label="Терминал"' + tip('term', 'Терминал', ['Стакан, график и заявки во весь экран']) : '') + '>' + ic('cand', 18) + (rail ? '' : '<span>Терминал</span>') + '</button>');
     }
 
     // ---------- вкладки страницы ----------
@@ -535,18 +494,8 @@
         }
         try { el.focus({ preventScroll: true }); } catch (e) {}
     }
-    // Портфели важнее карточки: не помещаются вместе — карточка складывается в
-    // одну строку, тесно и так — уходит совсем. Не хватило и этого (рейка на низком
-    // экране) — список прокручивается, и нижний край мягко гаснет.
-    function fit() {
-        var nav = $('sbxNav'), pr = $('sbxPromo');
-        if (!nav || !pr || !nav.clientHeight) return;
-        var tight = function () { return nav.scrollHeight > nav.clientHeight + 1; };
-        pr.className = '';
-        if (tight()) pr.className = 'low';
-        if (tight()) pr.className = 'none';
-        edge();
-    }
+    // Не хватило высоты — список прокручивается, и нижний край мягко гаснет
+    function fit() { if ($('sbxNav') && $('sbxNav').clientHeight) edge(); }
     function edge() {
         var nav = $('sbxNav');
         nav.classList.toggle('more', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1);
@@ -565,7 +514,6 @@
         }
         var d = me ? pfData() : { rows: [], drift: [], state: 'live', ts: 0 };
         put('sbxNav', navHtml(here, d, rail, me));
-        put('sbxPromo', rail || (sec && sec.k === 'academy') ? '' : promoHtml());
         footSync(me, here, rail, d);
         fit();
         var html = tabsHtml(here);
@@ -660,7 +608,7 @@
         if (me) {
             var rows = localItems();
             if (rows.length) {
-                add('Портфели', 'Раздел', 'ports', function () { go('ports'); }, LEAF.ports.al);
+                add('Сравнить портфели', 'Раздел', 'ports', function () { go('ports'); }, LEAF.ports.al);
                 add('Настройки портфелей', 'Раздел', 'ports', function () { if (place() !== 'settings') toggleSettings(); });
             }
             rows.forEach(function (p) { add(p.name || 'Портфель', 'Портфель', 'ports', function () { go('pf:' + p.id); }); });
@@ -701,19 +649,100 @@
         }
         else if (act === 'go') go(key);
         else if (act === 'pf') go('pf:' + key);
-        else if (act === 'per') setPref('per', per() === 'day' ? 'all' : 'day');
+        else if (act === 'fold') setPref('pfo', prefs().pfo === false);
+        else if (act === 'fly') pop.open('fly', hit, pfList(place(), pfData()));
+        else if (act === 'term') goTerm();
         else if (act === 'eye') window.ensurePortfoliosJs(function () { window.pfToggleHidden(key); sync(); });
         else if (act === 'add') addPortfolio();
         else if (act === 'broker') { if (window.brokerConnect) window.brokerConnect.open(); }
         else if (act === 'login') login();
         else if (act === 'theme') { if (window.requestThemeToggle) window.requestThemeToggle(); else window.toggleTheme(); }
-        else if (act === 'settings') toggleSettings();
+        else if (act === 'settings') popSet(hit);
         else if (act === 'lesson') openLesson(key);
-        else if (act === 'acad-off') {
-            setPref('acad', 'off');
-            focusOn(document.querySelector('#sbxNav [data-n="academy"]'));
-        }
+        if (pop.key === 'fly' && act !== 'fly') { if (act === 'eye') setTimeout(function () { pop.open('fly', pop.btn, pfList(place(), pfData()), true); }, 0); else pop.close(); }
     }
+
+    // ---------- окошко у кнопки ----------
+    // Одно на сайт: шестерёнка и список портфелей рейки, на «Обзоре» — звёздочка и срок прибыли.
+    // Повторное нажатие закрывает, again — перерисовать открытое.
+    var pop = { key: '', btn: null };
+    pop.el = function () {
+        if (!pop.node) {
+            pop.node = document.createElement('div');
+            pop.node.hidden = true;
+            document.body.appendChild(pop.node);
+            // data-tk у строк меню — ключ подсказки, а на «Обзоре» это бумага: его обработчику такой клик не отдаём
+            pop.node.addEventListener('click', function (e) { if (pop.key === 'set' || pop.key === 'fly') e.stopPropagation(); onSet(e); onClick(e); });
+        }
+        return pop.node;
+    };
+    pop.open = function (key, btn, html, again) {
+        var e = pop.el();
+        if (pop.key === key && !again) { pop.close(true); return; }
+        hideTip();
+        pop.key = key; pop.btn = btn;
+        e.className = 'ovx p-pop ' + key;
+        e.innerHTML = html;
+        e.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        // .ovx возвращает натуральный размер внутри сжатого тела, поэтому px тут видимые
+        var r = btn.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, side = key === 'fly', down = key === 'star' || key === 'per';
+        e.style.left = Math.max(8, Math.min(side ? r.right + 12 : key === 'star' ? r.right - w : r.left, innerWidth - w - 8)) + 'px';
+        e.style.top = Math.max(8, Math.min(side ? r.top - 8 : down ? r.bottom + 8 : r.top - h - 8, innerHeight - h - 8)) + 'px';
+        if (!again) { var f = e.querySelector('[aria-pressed="true"],[aria-current="page"],button,a'); if (f) focusOn(f); }
+    };
+    pop.close = function (back) {
+        if (!pop.key) return;
+        pop.key = '';
+        pop.node.hidden = true;
+        pop.btn.setAttribute('aria-expanded', 'false');
+        if (back && pop.btn.isConnected) focusOn(pop.btn);
+    };
+    window.sbPop = pop;
+    document.addEventListener('pointerdown', function (e) { if (pop.key && !pop.node.contains(e.target) && !pop.btn.contains(e.target)) pop.close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pop.key) { e.stopImmediatePropagation(); e.preventDefault(); pop.close(true); } }, true);
+    window.addEventListener('resize', function () { pop.close(); });
+
+    // ---------- настройки вида ----------
+    function popSet(btn, again) {
+        var dk = document.body.classList.contains('dark-mode'), B = window.siteBg, id = B && B.get(), has = authed() && localItems().length;
+        var two = function (a) { return '<div class="two">' + a.map(function (x) { return '<button type="button" data-g="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>'; };
+        pop.open('set', btn, '<p>Тема</p><div class="sgm">' + [['', 'Светлая'], ['1', 'Тёмная']].map(function (x) { return '<button type="button" data-g="theme" data-v="' + x[0] + '" aria-pressed="' + (!!x[0] === dk) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+            (dk || !B ? '' : '<p>Фон</p><div class="bgs">' + B.list().map(function (b) { var o = b.id === id; return '<button type="button" data-g="bg" data-v="' + esc(b.id) + '" class="sbgpv-' + esc(b.id) + '" aria-pressed="' + o + '" title="' + esc(b.name) + '" aria-label="Фон: ' + esc(b.name) + '">' + (o ? ic('tick', 15, 2.4) : '') + '</button>'; }).join('') + '</div>') +
+            (authed() ? '<p>Резервная копия</p>' + two((has ? [['save', 'Выгрузить']] : []).concat([['load', 'Загрузить']])) : '') +
+            (has ? '<p>Отчёт в Excel</p>' + two([['xls', 'Позиции'], ['xlt', 'Сделки']]) + '<div class="ln2">' + (document.querySelector('.ovx.px') ? '<button type="button" data-g="widget">Добавить виджет' + ic('right', 15) + '</button>' : '') + '<button type="button" data-g="ports">Сравнить портфели' + ic('right', 15) + '</button><button type="button" data-g="settings">Настройки портфелей' + ic('right', 15) + '</button></div>' : ''), again);
+    }
+    function onSet(e) {
+        var b = e.target.closest('[data-g]');
+        if (!b) return;
+        var g = b.getAttribute('data-g'), v = b.getAttribute('data-v') || '', btn = pop.btn;
+        var run = function (fn) { pop.close(true); if (window.ensurePortfoliosJs) window.ensurePortfoliosJs(function () { window[fn](); }); };
+        if (g === 'theme') { if (!!v !== document.body.classList.contains('dark-mode')) { if (window.requestThemeToggle) window.requestThemeToggle(); else window.toggleTheme(); } }
+        else if (g === 'bg') window.siteBg.set(v);
+        if (g === 'theme' || g === 'bg') {
+            // тема может смениться с задержкой: перерисовываем, когда класс уже новый
+            setTimeout(function () { if (pop.key === 'set') { popSet(btn, true); focusOn(pop.node.querySelector('[data-g="' + g + '"][aria-pressed="true"]')); } }, 60);
+        }
+        else if (g === 'save') run('pfExportData');
+        else if (g === 'xls') run('pfExportExcelAll');
+        else if (g === 'xlt') run('pfExportTradesExcel');
+        else if (g === 'widget') { pop.close(); window.pfxAddWidgetClick(); }
+        else if (g === 'load') { pop.close(true); window.sbImport(); }
+        else { pop.close(); if (g === 'ports') go('ports'); else if (place() !== 'settings') toggleSettings(); }
+    }
+    // загрузка портфелей из файла: поле одно, его же читает pfImportClick
+    window.sbImport = function () {
+        if (!window.ensurePortfoliosJs) return;
+        window.ensurePortfoliosJs(function () {
+            if (!$('pfBkpInput')) {
+                var i = document.createElement('input');
+                i.type = 'file'; i.id = 'pfBkpInput'; i.accept = 'application/json,.json'; i.style.display = 'none';
+                i.onchange = function () { window.pfImportData(i); };
+                document.body.appendChild(i);
+            }
+            window.pfImportClick();
+        });
+    };
 
     document.addEventListener('DOMContentLoaded', function () {
         var side = $('sideBar'), tabs = $('pgTabs');
@@ -737,7 +766,7 @@
         TIPS.fold = { t: 'Свернуть', l: [CTRL + 'B'] };
         TIPS.mark = { t: 'Обновить страницу', l: [] };
         TIPS.find = { t: 'Поиск', l: [CTRL + 'K'] };
-        TIPS.gear = { t: 'Настройки портфелей', l: [] };
+        TIPS.gear = { t: 'Настройки', l: ['Тема, фон, копия и отчёты'] };
         $('sbCmdKey').textContent = CTRL + 'K';
         // подписываемся здесь: клиент облака (js/supabase-client.js) грузится позже нас
         if (window.supa && window.supa.onChange) window.supa.onChange(sync);

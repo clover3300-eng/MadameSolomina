@@ -1595,6 +1595,13 @@
         PF.pfNoScrollKeep = true;   // ниже сами уводим страницу наверх — сохранять прежнюю позицию не надо
         // R9.2: при 2+ видимых портфелях новый живёт СВОЕЙ вкладкой — открываем чип
         // и настройки-шторку прямо там (штатный путь ⚙), «Обзор» не трогаем
+        // на новом «Обзоре» портфель выбирают в колонке слева: показываем его там же
+        if (pfxWide() && PF.ovxScope && (PF.ovxScope(p.id) || PF.store.items.length === 1 && PF.ovxBigOn())) {
+            pfxActivateTab('overview');
+            window.pfxPortSettings(p.id);
+            toast('Портфель создан, добавьте в него бумаги');
+            return;
+        }
         if (pfxWide() && visibleItems().length >= 2) {
             if (wasSingle && pfxOpenPfTabs.indexOf(wasSingle.id) < 0) pfxOpenPfTabs.push(wasSingle.id);
             if (pfxOpenPfTabs.indexOf(p.id) < 0) pfxOpenPfTabs.push(p.id);

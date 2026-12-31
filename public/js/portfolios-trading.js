@@ -10732,7 +10732,33 @@
         cancel: function (o) { if (o.stop) window.pftCancelStop(o.id); else window.pftCancel(o.id); },
         // on — график или «Избранное» на экране; cb — «список заявок обновился»
         watch: function (on, cb) { on = on ? 1 : 0; OV.cb = cb || null; if (on && !OV.on) OV.next = 0; OV.on = on; if (on) ovTick(); },
-        marks: { list: wlList, mark: fvMark, name: fvName, kinds: FV_MK,
+        // lists — «Общий» первым, за ним свои; add, del, setMark, newList, rename и drop меняют
+        // то же хранилище, что и сам терминал
+        marks: { list: wlList, mark: fvMark, name: fvName, kinds: FV_MK, max: FV_MAX, lists: fvLists,
+            add: fvAdd, del: function (t, id) { fvDel(t, id); FV.un = null; },
+            setMark: function (t, k) {
+                var d = fvDb();
+                if (!fvTkOk(t) || (k && FV_MK.indexOf(k) < 0)) return;
+                if (k) d.marks[t] = k; else delete d.marks[t];
+                fvSave();
+                if (k && wlList().indexOf(t) < 0) fvAdd(t, 'all'); else fvChanged();
+            },
+            newList: function (n) {
+                var d = fvDb(), id = 'l' + Date.now().toString(36);
+                n = String(n || '').trim().slice(0, 24);
+                if (!n || d.lists.length >= FV_MAX) return '';
+                d.lists.push({ id: id, n: n, t: [] }); fvSave(); fvChanged();
+                return id;
+            },
+            rename: function (id, n) {
+                var l = fvDb().lists.filter(function (x) { return x.id === id; })[0];
+                n = String(n || '').trim().slice(0, 24);
+                if (l && n) { l.n = n; fvSave(); fvChanged(); }
+            },
+            drop: function (id) {
+                var d = fvDb();
+                d.lists = d.lists.filter(function (x) { return x.id !== id; }); fvSave(); fvChanged();
+            },
             toggle: function (t) {
                 var a = wlList(), i = a.indexOf(t);
                 if (i < 0) { if (!fvTkOk(t)) return false; a.push(t); } else a.splice(i, 1);

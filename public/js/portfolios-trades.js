@@ -1589,6 +1589,13 @@
     PF.rbBondQtyFor1More = bondQtyFor1More;  // «продать N → купить N+1» (10→11)
     PF.rbOfzMarket = ofzMarket;              // кандидаты-облигации с живой ценой/НКД
     PF.rbOfzCand = ofzCand;
+    PF.rbEnsureBonds = ensureBondDetails;    // купоны и погашения: свои бумаги и список ОФЗ → колбэк
+    // период прибыли один на сайт: его меняют и в карточке ребаланса, и на «Обзоре»
+    PF.rbPeriods = PERIODS;
+    PF.rbPeriod = function (k) {
+        if (PERIODS[k] && k !== rebalPeriod) { rebalPeriod = k; saveRebalParams(); rebalRepaint(); }
+        return rebalPeriod;
+    };
     PF.rbStockCands = stockCands;            // кандидаты-акции по эшелону
     PF.rbEchelonOf = echelonOf;
     PF.rbLivePotential = livePotential;

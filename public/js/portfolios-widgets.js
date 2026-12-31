@@ -2029,13 +2029,14 @@
         pfdNewsRepaint();
     };
     function pfdNewsRepaint() {
-        var card = document.querySelector('#pfWrap .pf-newsblk'); if (!card) return;
+        var card = document.querySelector('#pfWrap .pf-newsblk');
+        if (PF.ovxNews) PF.ovxNews();
+        if (!card) return;
         var tmp = document.createElement('div'); tmp.innerHTML = pfdNewsHtml();
         card.parentNode.replaceChild(tmp.firstChild, card);
         renderPosNews(); pfdRepackSoon();
-        if (PF.ovxNews) PF.ovxNews();
     }
-    // Для карточки «Новости и выплаты» на «Обзоре» (portfolios-overview.js): те же новости и та
+    // Для новостей на «Обзоре» (portfolios-overview-wide.js): те же новости и та
     // же прочитанность, что у виджета. ids — выбранные портфели, all — выбраны все: тогда в ленту
     // идут и тикеры, добавленные вручную
     PF.nwItems = function (ids, all) {
@@ -2061,7 +2062,7 @@
     // строки ленты живут в группах дней, поэтому точечного слота нет — дебаунсим полный
     // репейнт. Открытый плеер не трогаем (листание не сбивается) — ему хватает полосы.
     function fillPosNewsSlot(tk) {
-        if (!document.querySelector('#pfWrap .pf-newsblk')) return;
+        if (!(document.querySelector('#pfWrap .pf-newsblk') || PF.ovxBigOn && PF.ovxBigOn())) return;
         clearTimeout(nwRepaintT);
         nwRepaintT = setTimeout(function () {
             if (nwView.mode === 'player') { nwPatchStrip(); return; }
@@ -2069,7 +2070,7 @@
         }, 150);
     }
     function renderPosNews() {
-        if (!document.querySelector('#pfWrap .pf-newsblk') || typeof loadNewsForTicker !== 'function') return;
+        if (!(document.querySelector('#pfWrap .pf-newsblk') || PF.ovxBigOn && PF.ovxBigOn()) || typeof loadNewsForTicker !== 'function') return;
         pfdNewsTickers().forEach(function (tk) {
             if (newsHtmlCache[tk] || newsStarted[tk]) return;
             newsStarted[tk] = true; newsQueue.push(tk);

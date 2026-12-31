@@ -1486,7 +1486,7 @@
     // — точечные обновления живых чисел (роадмап №6) —
     PF.liveBegin = liveBegin; PF.liveEnd = liveEnd; PF.liveSet = liveSet;
     // — график карточки —
-    PF.dateToIso = dateToIso; PF.niceTicks = niceTicks; PF.pfBench = pfBench; PF.loadPfChart = loadPfChart; PF.drawPfChart = drawPfChart;
+    PF.dateToIso = dateToIso; PF.niceTicks = niceTicks; PF.pfBench = pfBench; PF.loadPfChart = loadPfChart; PF.pfChartAssets = pfChartAssets; PF.drawPfChart = drawPfChart;
     PF.pfFirstBuyDate = pfFirstBuyDate; PF.chartBusy = chartBusy; PF.benchOn = benchOn; PF.setBench = setBench;
     PF.benchMode = benchMode; PF.setBenchMode = setBenchMode;
     // — составы для импорта —

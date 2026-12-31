@@ -703,6 +703,9 @@ body.dark-mode .header h1 {
 
 }
 
+/* спрятанная капсула не бросает тень на верх страницы */
+.luxury-notify-pill:not(.show) { box-shadow: none; }
+
 /* Состояние ПОКАЗАНО (Исправленный отступ) */
 .luxury-notify-pill.show {
     /* 
