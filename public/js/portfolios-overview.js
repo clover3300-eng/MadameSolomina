@@ -860,27 +860,42 @@
         var K = window.klinecharts;
         if (!build.reg) {
             build.reg = 1;
+            paints(K);
             // уровень с подписью: пунктир у заявок, сплошная у вашей средней
             K.registerOverlay({ name: ovN, totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+                // цена средней на шкале; рядом с последней ценой её не пишем, там она налезла бы
+                createYAxisFigures: function (x) {
+                    var e = x.overlay.extendData, c = x.coordinates[0], b = x.bounding, d = dark();
+                    if (!wide() || !e.solid || !c || c.y < 8 || c.y > b.height - 8 || Math.abs(x.yAxis.convertToPixel(priceOf(G.t).p / G.k) - c.y) < 22) return [];
+                    return [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y: c.y, text: axis(e.v.toFixed(decOf())), baseline: 'middle', align: 'left' }, styles: { style: 'stroke_fill', color: d ? '#e8eef7' : '#1b2433', backgroundColor: d ? '#243048' : '#ffffff', borderColor: d ? '#3c4a66' : '#d5d9e6', borderSize: 1, borderStyle: 'solid', borderRadius: 9, size: 12, weight: '600', family: 'Inter, sans-serif', paddingLeft: 5, paddingRight: 5, paddingTop: 4, paddingBottom: 4 } }];
+                },
                 createPointFigures: function (x) {
                     var e = x.overlay.extendData, c = x.coordinates[0], b = x.bounding;
                     if (!c || c.y < 0 || c.y > b.height) return [];
+                    // на полной странице средняя тише: тонкая линия, над ней подпись
+                    if (e.solid && wide()) return [{ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: 0, y: c.y }, { x: b.width, y: c.y }] }, styles: { style: 'solid', color: dark() ? 'rgba(148,163,184,.55)' : 'rgba(93,107,128,.5)', size: 1 } },
+                        { type: 'text', ignoreEvent: true, attrs: { x: b.width - 6, y: c.y - 4, text: e.t, baseline: 'bottom', align: 'right' }, styles: { color: dark() ? '#a9b6c9' : '#5d6b80', backgroundColor: 'rgba(0,0,0,0)', size: 12, weight: '500', family: 'Inter, sans-serif', paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 } }];
                     return [{ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: 0, y: c.y }, { x: b.width, y: c.y }] }, styles: { style: e.solid ? 'solid' : 'dashed', color: e.c, size: 1 } },
                         { type: 'text', ignoreEvent: true, attrs: { x: e.solid ? b.width - 6 : 6, y: Math.max(11, Math.min(b.height - 11, c.y)), text: e.t, baseline: 'middle', align: e.solid ? 'right' : 'left' },
-                            styles: { color: '#fff', backgroundColor: e.c, size: 11, family: 'Inter, sans-serif', paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3, borderRadius: 4 } }];
+                            styles: { color: '#fff', backgroundColor: e.c, size: 11, family: 'Inter, sans-serif', paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3, borderRadius: wide() ? 8 : 4 } }];
                 } });
         }
         var ch = G.chart = K.init(h, { locale: 'ru-RU', timezone: 'Europe/Moscow', styles: skin() });
         PF.pfcZoomFix(ch);
         // свои уровни не дальше 15% от цены всегда в кадре
-        ch.overrideYAxis({ paneId: 'candle_pane', createRange: function (r) {
+        ch.overrideYAxis({ paneId: 'candle_pane', createTicks: function (o) {
+            // деление шкалы под плашкой цены или средней не рисуем
+            if (!wide()) return o.defaultTicks;
+            var g = o.range, H = o.bounding.height, h = heldOf(G.t), P = [priceOf(G.t).p / G.k].concat(h ? [h.a / G.k] : []).map(function (v) { return (1 - (v - g.from) / (g.to - g.from)) * H; });
+            return o.defaultTicks.filter(function (t) { return P.every(function (y) { return Math.abs(y - t.coord) > 16; }); });
+        }, createRange: function (r) {
             var d = r.defaultRange, L = ch.getDataList(), c = L.length ? L[L.length - 1].close : 0, V = levels().map(function (l) { return l.v; }).filter(function (v) { return c && Math.abs(v / c - 1) < .15; });
             if (!V.length) return d;
             var f = Math.min.apply(0, [d.realFrom].concat(V)), t = Math.max.apply(0, [d.realTo].concat(V));
             return { from: f, to: t, range: t - f, realFrom: f, realTo: t, realRange: t - f, displayFrom: f, displayTo: t, displayRange: t - f };
         } });
-        ch.setThousandsSeparator({ sign: NB });
-        ch.setFormatter({ formatDate: function (o) {
+        ch.setThousandsSeparator({ sign: NB, format: axis });
+        ch.setFormatter({ formatBigNumber: function (v) { var n = +v; return Math.abs(n) >= 1e6 ? String(+(n / 1e6).toFixed(1)).replace('.', ',') + NB + 'млн' : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + NB + 'тыс' : String(v); }, formatDate: function (o) {
             var d = new Date(o.timestamp + 3 * 36e5), hr = S.tf === '1h' ? PF.pad2(d.getUTCHours()) + ':00' : '';
             if (o.type === 'xAxis') return hr ? d.getUTCDate() + ' ' + MS[d.getUTCMonth()] + ' ' + hr : S.tf === '1M' ? MN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : d.getUTCDate() + ' ' + MS[d.getUTCMonth()];
             return d.getUTCDate() + ' ' + MS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + (hr ? ', ' + hr : '');
@@ -910,7 +925,70 @@
         });
         new ResizeObserver(function () { if (G.t && h.clientHeight) { ch.resize(); panes(); } }).observe(h);
     }
+    // число на шкале: разряды через пробел, на полной странице дробь через запятую
+    function axis(v) { var x = String(v).split('.'); return x[0].replace(/\B(?=(\d{3})+$)/g, NB) + (x[1] ? (wide() ? ',' : '.') + x[1] : ''); }
+    // ---------- вид свечей на полной странице ----------
+    // Масштаб и оси считает движок, свечи и объёмы рисуем сами: скруглённые, под ними мягкая
+    // заливка, как на графике капитала. Имена свои (ovx…): общие правки задели бы терминал
+    function hues() {
+        return dark() ? { u: '#2fbf8c', d: '#f0665c', vu: 'rgba(47,191,140,.36)', vd: 'rgba(240,102,92,.36)', p: '#858eff', w: ['rgba(133,142,255,.2)', 'rgba(133,142,255,0)'] }
+            : { u: '#17966a', d: '#d6453d', vu: 'rgba(23,150,106,.34)', vd: 'rgba(214,69,61,.32)', p: '#5661ee', w: ['rgba(86,97,238,.17)', 'rgba(86,97,238,0)'] };
+    }
+    function box(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); }
+    function eachBar(ch, ax, f) {
+        var L = ch.getDataList(), v = ch.getVisibleRange(), w = Math.max(1, Math.round(ch.getBarSpace().bar * .64)), i;
+        for (i = Math.max(0, v.realFrom); i < Math.min(L.length, v.realTo); i++) f(L[i], Math.round(ax.convertToPixel(i)), w);
+    }
+    function paints(K) {
+        K.registerIndicator({ name: 'ovxSKIN', shortName: '', figures: [], calc: function (l) { return l.map(function () { return {}; }); },
+            createTooltipDataSource: function () { return { name: '', calcParamsText: '', legends: [], features: [] }; },
+            draw: function (o) {
+                var c = o.ctx, Y = function (v) { return o.yAxis.convertToPixel(v); }, C = hues(), P = [], H = o.bounding.height, g, i;
+                c.save();
+                eachBar(o.chart, o.xAxis, function (k, x) { P.push([x, Y(k.close)]); });
+                if (P.length > 1) {
+                    g = c.createLinearGradient(0, Math.min.apply(0, P.map(function (p) { return p[1]; })), 0, H);
+                    g.addColorStop(0, C.w[0]); g.addColorStop(1, C.w[1]);
+                    c.fillStyle = g; c.beginPath(); c.moveTo(P[0][0], H); c.lineTo(P[0][0], P[0][1]);
+                    for (i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], m = (a[0] + b[0]) / 2; c.bezierCurveTo(m, a[1], m, b[1], b[0], b[1]); }
+                    c.lineTo(P[P.length - 1][0], H); c.closePath(); c.fill();
+                }
+                eachBar(o.chart, o.xAxis, function (k, x, w) {
+                    var t = Y(Math.max(k.open, k.close)), h = Math.max(1.5, Y(Math.min(k.open, k.close)) - t);
+                    c.fillStyle = k.close >= k.open ? C.u : C.d;
+                    box(c, x - .6, Y(k.high), 1.2, Math.max(1, Y(k.low) - Y(k.high)), .6);
+                    box(c, x - w / 2, t, w, h, Math.min(2.5, w / 2, h / 2));
+                });
+                c.restore();
+                return true;
+            } });
+        K.registerIndicator({ name: 'ovxVOL', shortName: 'Объём', series: 'volume', calcParams: [], shouldFormatBigNumber: true, precision: 0, minValue: 0, figures: [{ key: 'volume', title: '', type: 'bar', baseValue: 0 }],
+            calc: function (l) { return l.map(function (k) { return { volume: k.volume }; }); },
+            createTooltipDataSource: function (o) { var r = o.indicator.result[o.crosshair.dataIndex], v = r && r.volume; return { name: 'Объём', calcParamsText: '', legends: v == null ? [] : [{ title: '', value: v >= 1e6 ? String(+(v / 1e6).toFixed(1)).replace('.', ',') + NB + 'млн' : v >= 1e3 ? Math.round(v / 1e3) + NB + 'тыс' : String(v) }], features: [] }; },
+            draw: function (o) {
+                var c = o.ctx, C = hues(), z = o.yAxis.convertToPixel(0);
+                c.save();
+                eachBar(o.chart, o.xAxis, function (k, x, w) { var y = o.yAxis.convertToPixel(k.volume), r = Math.min(3, w / 2); c.fillStyle = k.close >= k.open ? C.vu : C.vd; box(c, x - w / 2, y, w, Math.max(1, z - y), [r, r, 0, 0]); });
+                c.restore();
+                return true;
+            } });
+    }
+    function skinW() {
+        var d = dark(), x = d ? '#94a3b8' : '#5d6b80', g = d ? 'rgba(255,255,255,.055)' : 'rgba(24,38,60,.07)', o = 'rgba(0,0,0,0)', C = hues(), no = { show: false };
+        // размер шрифта только целый: на дробном движок перестаёт рисовать перекрестие
+        var f = { family: 'Inter, sans-serif', size: 12, weight: '500' }, tg = Object.assign({}, f, { borderRadius: 9, paddingLeft: 7, paddingRight: 7, paddingTop: 4, paddingBottom: 4 });
+        var hl = { color: x, textFamily: f.family, textSize: 11 }, bar = {}, T = { color: x, family: f.family, size: 12, weight: '500' };
+        var xb = { line: { color: x, style: 'dashed', dashedValue: [2, 4] }, text: Object.assign({}, tg, { color: d ? '#0f172a' : '#fff', backgroundColor: d ? '#e8eef7' : '#101827', borderColor: o }) };
+        ['up', 'down', 'noChange'].forEach(function (k) { bar[k + 'Color'] = bar[k + 'BorderColor'] = bar[k + 'WickColor'] = o; });
+        return { grid: { horizontal: { show: true, color: g, style: 'solid', size: 1 }, vertical: no },
+            candle: { bar: bar, priceMark: { high: hl, low: hl, last: { upColor: C.p, downColor: C.p, noChangeColor: C.p, line: { style: 'dashed', dashedValue: [2, 4], size: 1 }, text: Object.assign({}, tg, { color: d ? '#0f172a' : '#fff', weight: '600', paddingLeft: 5, paddingRight: 5 }) } },
+                tooltip: { showRule: 'follow_cross', title: no, legend: Object.assign({}, T, { template: [['Дата', 'time'], ['Откр', 'open'], ['Макс', 'high'], ['Мин', 'low'], ['Закр', 'close']].map(function (k) { return { title: k[0] + ' ', value: '{' + k[1] + '}' }; }) }) } },
+            indicator: { tooltip: { showRule: 'follow_cross', title: T, legend: T }, lastValueMark: no,
+                lines: ['#0c94a8', '#bf7a1f', '#5661ee', '#8a93b8', '#c2557a'].map(function (k) { return { color: k, size: 1.5, style: 'solid', smooth: false, dashedValue: [2, 2] }; }) },
+            xAxis: { axisLine: no, tickLine: no, tickText: T }, yAxis: { axisLine: no, tickLine: no, tickText: T }, separator: { size: 1, color: g }, crosshair: { horizontal: xb, vertical: xb } };
+    }
     function skin() {
+        if (wide()) return skinW();
         var s = kit().styles(), f = { family: 'JetBrains Mono, monospace', size: 11 };
         s.candle.priceMark.last.text = { color: '#fff', family: f.family, size: 11 };
         s.candle.tooltip = { showRule: 'follow_cross', title: { show: false }, legend: Object.assign({}, s.candle.tooltip.legend, f) };
@@ -928,13 +1006,16 @@
     function isOver(n) { return kit().IND_OVER.some(function (x) { return x.n === n; }); }
     function inds() {
         var have = G.chart.getIndicators() || [];
-        have.forEach(function (i) { if (S.inds.indexOf(i.name) < 0) G.chart.removeIndicator({ paneId: i.paneId, name: i.name }); });
-        S.inds.forEach(function (n) {
+        var w = wide(), want = S.inds.map(function (n) { return n === 'VOL' && w ? 'ovxVOL' : n; }).concat(w ? ['ovxSKIN'] : []);
+        // окно растянули или сузили: у полной страницы свой вид графика
+        if (G.fine !== w) { if (G.fine != null) G.chart.setStyles(skin()); G.fine = w; G.lines = ''; }
+        have.forEach(function (i) { if (want.indexOf(i.name) < 0) G.chart.removeIndicator({ paneId: i.paneId, name: i.name }); });
+        want.forEach(function (n) {
             if (have.some(function (i) { return i.name === n; })) return;
             var m = { name: n };
             if (n === 'VOL') m.calcParams = [];
             if (/RSI|KDJ|CCI|WR/.test(n)) m.precision = 0;
-            if (isOver(n)) m.paneId = 'candle_pane';
+            if (isOver(n) || n === 'ovxSKIN') m.paneId = 'candle_pane';
             try { G.chart.createIndicator(m, true); } catch (e) {}
         });
         panes();
@@ -1141,7 +1222,7 @@
             return PF.pftOv.send({ uid: G.meta.uid, acc: T.acc, buy: T.s === 'buy', kind: T.k, lots: Math.round(T.q / lot()), px: T.k === 'mkt' ? 0 : num(T.p), sl: num(T.sl), tp: num(T.tp), key: T.key }).then(function (r) {
                 T.busy = 0;
                 if (!r.filled && !r.rejected) PF.toast(T.k === 'mkt' ? 'Заявка отправлена, ждём исполнения' : 'Заявка стоит. Снять её можно крестиком над графиком');
-                if (G.T === T) { G.T = null; ticket(); lines(); }
+                if (G.T === T) { G.T = null; ticket(); lines(); if (!r.rejected) PF.ovi.sent(G.t); }
             });
         }).catch(function (e) {
             if (e && e.lost) { T.lost = 1; back(T.k === 'lim' || T.k === 'mkt' ? 'Связь оборвалась. Заявка могла дойти до биржи: повтор уйдёт с тем же номером и второй не создаст' : 'Связь оборвалась. Заявка могла встать: посмотрите список над графиком, прежде чем ставить ещё одну'); return; }
@@ -1279,6 +1360,8 @@
     PF.ovxScope = function (id) {
         if (id !== 'all' && !PF.visibleItems().some(function (p) { return p.id === id; })) return false;
         if (!PF.ovxHas()) return false;
+        // открыта настройка с несохранёнными правками: сначала спросим, потом перейдём
+        if (PF.ove.on() && wide() && !PF.ove.leave(function () { PF.ovxScope(id); PF.renderNoAnim(); if (window.sbCtxSync) window.sbCtxSync(); })) return true;
         if (S.scope !== id) { PF.ovg.drop(); PF.ovi.close(); if (G.t) closeTv(true); S.scope = id; cls = ''; full = false; save(); }
         return true;
     };

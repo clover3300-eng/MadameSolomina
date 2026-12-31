@@ -133,7 +133,7 @@
         if (d.all.wait) return L;
         if (d.all.cash >= 1000) L.push(['data-p="inv"', TI.cash, 'Свободно ' + m(rub(d.all.cash)), 'Подобрать, что купить']);
         if (k) L.push(['data-p="reb"', IC.reb, 'Ребаланс: ' + pl(k, 'бумага', 'бумаги', 'бумаг'), off.length === 1 ? planText(off[0]) : 'В разных портфелях']);
-        if (p) L.push(['data-p="pay"', TI.cal, when(p.d).split(',')[0].replace(/^./, function (c) { return c.toUpperCase(); }) + ' придёт ' + m(rub(p.s)), esc(X.nameOf(p.t)) + ', ' + X.KN[p.k]]);
+        if (p) L.push(['data-p="pay"', TI.cal, when(p.d).split(',')[0].replace(/^./, function (c) { return c.toUpperCase(); }) + ': ' + m(rub(p.s)), esc(X.nameOf(p.t)) + ', ' + X.KN[p.k]]);
         var F = d.all.futs.map(function (f) { var i = C.fut(f.t, X.live); return i && { f: f, d: Math.round((Date.parse(i.end) - Date.parse(PF.todayStr())) / DAY), e: i.end }; }).filter(function (x) { return x && x.d >= 0 && x.d < 90; }).sort(function (a, b) { return a.d - b.d; })[0];
         if (F) L.push(['data-p="tk" data-v="' + esc(F.f.t) + '"', IC.cand, esc(F.f.n) + ': исполнение ' + dm(Date.parse(F.e)), F.d ? 'Осталось ' + pl(F.d, 'день', 'дня', 'дней') : 'Сегодня последний день']);
         return L;
@@ -518,7 +518,7 @@
         var h = X.heldOf(t), p = X.priceOf(t).p, n = nextDiv(t), y = C.divYear(t), R = years(t), L = (R.L || []).filter(function (x) { return x.sum > 0; }), mx = Math.max.apply(0, L.map(function (x) { return x.sum; }).concat(0)), now = PF.todayStr();
         function wait1(yr) { var A = (PF.divSched[t] || []).filter(function (x) { return +x.v > 0 && x.d.slice(0, 4) === String(yr); }); return A.length > 0 && A.every(function (x) { return x.d >= now; }); }
         function sum(v) { return v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + NB + '₽'; }
-        return sec('Ближайшая выплата', n ? dl([['Купить до', day(Date.parse(n.d))], ['На одну акцию', pub(sum(+n.v))]].concat(h ? [['Вам придёт за ' + f0(h.q) + NB + 'шт', m(rub(n.v * h.q))]] : [], y && p > 0 ? [['Доходность за год', pc1(y / p * 100)]] : [])) : '<p>' + (t in PF.divSched ? 'Пока не объявлена.' : 'Загружаем.') + '</p>' + (y && p > 0 ? dl([['Доходность за год', pc1(y / p * 100)]]) : '')) +
+        return sec('Ближайшая выплата', n ? dl([['Закрытие реестра', day(Date.parse(n.d))], ['На одну акцию', pub(sum(+n.v))]].concat(h ? [['Вам придёт за ' + f0(h.q) + NB + 'шт', m(rub(n.v * h.q))]] : [], y && p > 0 ? [['Доходность за год', pc1(y / p * 100)]] : [])) : '<p>' + (t in PF.divSched ? 'Пока не объявлена.' : 'Загружаем.') + '</p>' + (y && p > 0 ? dl([['Доходность за год', pc1(y / p * 100)]]) : '')) +
             sec('Все дивиденды по годам', L.length ? '<p>На одну акцию за календарный год</p>' + L.map(function (x) { var w = wait1(x.year); return '<div class="dy ' + (w ? 'nx' : '') + '"><b class="num">' + x.year + '</b><i><u style="width:' + Math.max(3, x.sum / mx * 100).toFixed(1) + '%"></u></i><small>' + (w ? 'ожидаем' : pl(x.n, 'выплата', 'выплаты', 'выплат')) + '</small>' + pub(sum(x.sum)) + '</div>'; }).join('')
                 : R.busy ? '<div class="sk" style="height:120px"></div>' : '<p>' + (R.L ? 'Компания ещё не платила дивиденды.' : 'Биржа не ответила. Историю покажем, когда она появится.') + '</p>');
     }
@@ -595,7 +595,7 @@
         var k = X.marks(), t;
         D = null;
         // нажали в окошке: оно своё дело сделало. Списки и метки у звёздочки отмечают по нескольку
-        if (window.sbPop.key && window.sbPop.el().contains(b) && !/^(pop|inl|mark|pp|str|gt|ivp|clr)$/.test(p)) window.sbPop.close();
+        if (window.sbPop.key && window.sbPop.el().contains(b) && !/^(pop|inl|mark|pp|str|gt|ivp|mcl)$/.test(p)) window.sbPop.close();
         if (p === 'go') {                                   // листаем к группе
             var B = b.parentNode, A = Array.prototype.slice.call(B.querySelectorAll('[data-p="go"]')), i = A.indexOf(b);
             B.scrollTo({ top: i ? b.nextElementSibling.offsetTop - B.offsetTop - (i + 1) * KH : 0, behavior: window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -661,7 +661,7 @@
         setS: function (k) { D = null; if (k === 'view') { INFO = ''; PF.ovi.close(); if (S.view !== 'reb') O.drop(); comp(); X.watch(); } else redo(); }
     });
     O.redraw = function () { D = null; tabs(); blocks(); comp(); };
-    PF.ovw = { data: data, per: per, m: m, pub: pub, pl: pl, dot: dot, left: left, xp: xp, ownOf: ownOf, redo: redo, scope: scope, single: single, TI: TI, redraw: function () { D = null; comp(); }, paint: paint };
+    PF.ovw = { till: function (t) { var d = C.det(t), x = d && PF.parseBondDate(d.matDate); return x ? x.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s?г\.$/, '') : ''; }, data: data, per: per, m: m, pub: pub, pl: pl, dot: dot, left: left, xp: xp, ownOf: ownOf, redo: redo, scope: scope, single: single, TI: TI, redraw: function () { D = null; comp(); }, paint: paint };
     // новость прочитали или ленту дозагрузили
     PF.ovxNews = function () { if (PF.ovxBigOn()) { D = null; strip(); comp(); } };
 })();

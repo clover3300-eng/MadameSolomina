@@ -200,7 +200,7 @@
     function ask(t) { return '<button type="button" class="ec" data-p="pop" data-v="ech" title="Что такое эшелоны и потенциал" aria-haspopup="true">' + (t || 'Эшелоны') + I(ASK) + '</button>'; }
     function popGoal(b) {
         var p = cur(), k = V.stOf(p), g = V.gtype(p), mix = !V.onlyB(p) && (p.holdings || []).length > 0, no = ' disabled title="Подходит портфелю из одних ОФЗ"';
-        function row(a, v, n, d, on, off) { return '<button type="button" class="stg ' + (d ? '' : 'sm') + '" data-p="' + a + '" data-v="' + v + '" aria-pressed="' + on + '"' + (off ? no : '') + '><span><b>' + n + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span>' + (on ? I(IC.tick) : '') + '</button>'; }
+        function row(a, v, n, d, on, off) { return '<button type="button" class="stg ' + (d ? '' : 'one') + '" data-p="' + a + '" data-v="' + v + '" aria-pressed="' + on + '"' + (off ? no : '') + '><span><b>' + n + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</span>' + (on ? I(IC.tick) : '') + '</button>'; }
         window.sbPop.open('gt', b, '<h3>' + I(LINK) + 'По стратегии</h3>' + Object.keys(V.STR).map(function (v) { return row('str', v, V.STR[v][0], V.STR[v][1], k === v, v !== 'grow' && mix); }).join('') +
             '<h3>' + I(FREE) + 'По-своему</h3><p>Эшелоны не проверяем, цель выбираете сами</p>' + ['cls', 'eq', 'pay', 'none'].map(function (v) { return row('gt', v, V.GT[v], '', !k && g === v, v === 'pay' && mix); }).join(''));
     }

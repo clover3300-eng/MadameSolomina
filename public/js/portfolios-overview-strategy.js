@@ -209,6 +209,20 @@
         return { g: g, K: K, X: whole(D, s), by: by, T: T };
     }
 
+    // Копия портфеля, в которой эти бумаги уже куплены сегодня: по ней считаем «станет» и её же
+    // открывает настройка портфеля, чтобы записать покупки. Своё имя у копии обязательно:
+    // calcPf в одном проходе помнит ответ по id, и копия с чужим id получила бы чужие суммы
+    function withBuys(p, X) {
+        var q = copy(p, { id: p.id + '~', holdings: (p.holdings || []).map(function (h) { return copy(h, { lots: PF.ensureLots(h).map(function (l) { return copy(l); }) }); }) });
+        X.forEach(function (x) {
+            var n = x.b ? C.nkd(x.t) : 0, l = { id: PF.genId('l'), buyDate: PF.todayStr(), buyPrice: Math.round((x.unit - n) * 100) / 100, qty: x.q, nkd: Math.round(n * 100) / 100, priceFromApi: true, nkdFromApi: !!x.b };
+            var h = q.holdings.filter(function (y) { return PF.ovx.same(y.ticker, x.t); })[0];
+            if (h) h.lots.push(l);
+            else q.holdings.push({ id: PF.genId('h'), ticker: x.t, name: x.n || PF.lookupName(x.t, x.b ? 'bond' : 'stock'), type: x.b ? 'bond' : 'stock', lots: [l], potAtBuy: x.b ? null : pot(x.t) });
+        });
+        return q;
+    }
+
     PF.ovs = { STR: STR, GT: GT, TIER: TIER, onlyB: onlyB, goalOf: goalOf, stOf: stOf, gtype: gtype, pickSt: pickSt, pickGt: pickGt, pickGoal: pickGoal,
-        ecOf: ecOf, pot: pot, cands: cands, tierV: tierV, plan: plan, pays: pays, invest: invest, copy: copy };
+        ecOf: ecOf, pot: pot, cands: cands, tierV: tierV, plan: plan, pays: pays, invest: invest, copy: copy, withBuys: withBuys };
 })();

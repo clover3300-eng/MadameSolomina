@@ -1571,6 +1571,8 @@
     //  ДЕЙСТВИЯ (inline onclick)
     // ====================================================================
     window.pfAddPortfolio = function () {
+        // на полной странице «Обзора» портфель собирают на своём экране, в список он попадает готовым
+        if (PF.ovxBigOn && PF.ovxBigOn() && PF.ove) { PF.ove.open(''); return; }
         if (PF.store.items.length >= MAX_CARDS) { toast('Максимум ' + MAX_CARDS + ' ' + PF.plural(MAX_CARDS, 'портфель', 'портфеля', 'портфелей') + ' на странице', true); return; }
         // до добавления: если видимый портфель был один, его дашборд жил «Обзором» —
         // на переходе 1→2 откроем чип и ему, ряд читается «две вкладки двух портфелей»
@@ -2174,6 +2176,7 @@
         }
         return { rows: rows, skipped: skipped };
     }
+    PF.lookupName = lookupName; PF.parseTradesCsv = parseTradesCsv;   // настройка портфеля на «Обзоре» (portfolios-overview-edit.js)
     // каждая строка CSV = отдельная покупка (лот); одинаковые тикеры сливаются в один актив
     function mergeRowsIntoPf(p, rows) {
         var tickers = {};
@@ -2227,6 +2230,7 @@
         reader.onerror = function () { toast('Ошибка чтения файла', true); input.value = ''; };
         reader.readAsText(f);
     }
+    PF.mergeRowsIntoPf = mergeRowsIntoPf;
     window.pfToggleMenu = function (pid) {
         if (PF.openMenu === pid) { PF.openMenu = null; }
         else {
